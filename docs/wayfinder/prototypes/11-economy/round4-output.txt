@@ -1,0 +1,17 @@
+days 28, seeds 30, cap 1.5, overflow False, food rescue True
+
+player   plan     hall2 day hall3 day hall4 day ppl   hungry rescue capD  end wallet f/w/s/g       top waits
+perfect  builder   7.0(1)   17.0(1)   -         12    0      4      0     230/180/175/1090         no-builder:78, prereq:mill,quarry:16, short:food:11
+perfect  economy   5.0(1)   18.0(1)   27.0(1)   10    0      2      0     1737/45/166/1010         no-builder:82, prereq:mill,quarry:15, locked:14
+perfect  hoarder   7.0(1)   16.0(1)   28.0(1)   7     0      4      0     543/207/181/1190         no-builder:55, hall-busy:18, short:food:8
+light    builder  22.5(4)   -         -         4     6      19     0     92/312/165/1249          no-builder:50, prereq:house:9, hall-not-open:7
+light    economy  22.3(11)  -         -         5     4      15     0     126/278/158/1188         no-builder:83, prereq:house:14, hall-not-open:5
+light    hoarder  22.5(4)   -         -         4     6      19     0     89/310/163/1243          no-builder:30, prereq:house:9, hall-not-open:7
+normal   builder   8.0(30)  21.5(26)  27.3(3)   12    0      6      3     535/390/246/1681         no-builder:79, prereq:mill,quarry:16, hall-busy:14
+normal   economy   6.6(30)  18.1(30)  26.7(18)  10    0      2      3     1337/121/170/1097        no-builder:85, locked:14, prereq:mill,quarry:14
+normal   hoarder   8.0(30)  19.0(28)  27.4(5)   6     0      4      3     445/430/231/1682         no-builder:53, hall-busy:17, short:food:10
+hard     builder   5.2(30)  12.5(30)  24.5(2)   12    0      4      57    546/1031/489/2920        no-builder:65, short:food:14, prereq:mill,quarry:12
+hard     economy   5.1(30)  12.6(30)  19.0(30)  10    0      0      57    1502/198/157/1017        no-builder:73, locked:12, prereq:mill,quarry:12
+hard     hoarder   5.2(30)  10.4(30)  23.7(30)  7     0      2      57    625/785/322/2301         no-builder:47, hall-busy:15, short:food:11
+
+(n) = seeds that reached it. Waits are average days per run.

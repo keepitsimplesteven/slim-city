@@ -41,3 +41,10 @@ All numbers live in `data.json`. Round 1 output: `round1-output.txt`. Round 2: `
 
 ## Correction after round 2
 There is no effort number. A Hall upgrade now pays `hall.cost` up front and its bars equal that cost (`data.json`, key `hall.cost`; it was `effort`). With the old effort values as costs, a normal player reaches Hall 2 on day 17 to 18, not day 8, because the cost must be saved first and people keep eating. The Hall costs need to come down in play tests or round 3. The tables above this section used the old rule.
+
+## Round 4: Hall costs lowered
+`hall.cost` is now level 2: food 200, wood 60, stone 24, gold 200. Level 3 is x2, level 4 x4, level 5 about x6.5. Output: `round4-output.txt`.
+- Normal player: Hall 2 on day 8, Hall 3 on day 19 to 21, Hall 4 rarely in 28 days.
+- Perfect player: Hall 2 on day 7, Hall 3 on day 17.
+- Hard player (150%): Hall 2 on day 5, Hall 3 on day 10 to 13.
+- Light player (50%): Hall 2 only around day 22, in 4 to 12 of 30 runs.

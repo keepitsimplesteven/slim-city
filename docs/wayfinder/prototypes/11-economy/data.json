@@ -23,10 +23,10 @@
     "construction_workers": 1,
     "requires": {"1": ["house", "farm"], "2": ["mill", "quarry"], "3": ["board"], "4": ["market", "bank"]},
     "cost": {
-      "2": {"food": 600,  "wood": 180, "stone": 72,  "gold": 600},
-      "3": {"food": 1200, "wood": 360, "stone": 144, "gold": 1200},
-      "4": {"food": 2400, "wood": 720, "stone": 288, "gold": 2400},
-      "5": {"food": 4000, "wood": 1200, "stone": 480, "gold": 4000}
+      "2": {"food": 200,  "wood": 60,  "stone": 24,  "gold": 200},
+      "3": {"food": 400,  "wood": 120, "stone": 48,  "gold": 400},
+      "4": {"food": 800,  "wood": 240, "stone": 96,  "gold": 800},
+      "5": {"food": 1300, "wood": 400, "stone": 160, "gold": 1300}
     }
   },
   "buildings": {
