@@ -2,6 +2,10 @@
 
 Read `requirements.md` and `design.md` first. Requirement numbers are `R<n>`. Design sections are `D<n>`.
 
+## Delivery
+
+Work ships as small stacked slices, each on its own branch `mvp/NN-short-name`, so the owner can review often without blocking progress. The slice table, branch layout, review-fix rule and command blocks are in [`delivery.md`](delivery.md). Each task below belongs to exactly one slice, listed in the slice table. Agents commit locally and never push. The owner pushes and opens the PRs.
+
 ## How to read the check tag
 
 Each task ends with a **Check** tag.
@@ -26,7 +30,7 @@ Rules for every task:
 
 ## Phase 1: Core model and the data file (tests first)
 
-- [ ] **1.1 Write the real data file.** Create `game-data.json` from `docs/wayfinder/prototypes/11-economy/data.json` using the mapping table in D2. Include all sections, the ten buildings (add `records`), starter unlock levels, footprints (placeholders for Bank, Workshop, Records), hints (R23), badges (R20), onboarding script (R16), and the `hooks` section, all false with notes (R30). (R2, R5, R11, R16, R20, R23, R30; D2) **Check: Headless** (loaded by 1.4 tests).
+- [ ] **1.1 Write the real data file.** Create `game-data.json` from `docs/wayfinder/prototypes/11-economy/data.json` using the mapping table in D2. Include all sections (`foodIntervalMinutes` 60, `maxWorkersPerScaffold` 3), the ten buildings (add `records`), starter unlock levels, footprints (2x2 placeholders for Bank, Workshop, Records), hints (R23), badges (R20), onboarding script with both Hall starts, `done` as the default and `scaffold` as the written alternative (R16), and the `hooks` section, all false with notes (R30). (R2, R5, R11, R16, R20, R23, R30; D2) **Check: Headless** (loaded by 1.4 tests).
 - [ ] **1.2 Resource types.** Change `ResourceType` to food, wood, stone, gold. Change `ResourceBundle` to four `Decimal` amounts with add, subtract, `canAfford`, scale, and a truncating `display`. Rewrite its tests: exact fractions, truncate not round, exact cost compare. (R1.6; D3) **Check: Headless.**
 - [ ] **1.3 Catalog and effect types.** Add `BuildingDefinition`, `UpgradeNode`, `Effect`, `Footprint`, art fields, `BuildingCatalog`. Remove `score` and `production`. (R5, R6; D3) **Check: Headless.**
 - [ ] **1.4 Data loader and validator.** Add `GameData` (`Codable`) and `GameData.load()` from `Bundle.module`. Validate: unknown building, resource, upgrade, stage-part or badge ids fail with a named error; `unlockLevel` is within the Hall levels; every Hall level has a node; hooks all present. Tests: the bundled file loads; a bad copy per rule fails. (R5.6, R30; D2) **Check: Headless.**
@@ -39,22 +43,22 @@ Rules for every task:
 
 - [ ] **2.1 Placement checks.** `Placement.check` and `PlacementError` cases: locked, resources, bounds, overlap, one Hall, needs buildings, upgrade in progress. Tests per case. (R9, R11.3, R11.5; D6) **Check: Headless.**
 - [ ] **2.2 Cost growth.** `baseCost x growth^copies`, shared default and per-building override. Test: deleting a copy lowers the next price. (R5.2) **Check: Headless.**
-- [ ] **2.3 Construction engine.** Start (charge, scaffold, log), cancel (refund, drop progress), ready, open, delete (refund copy and upgrades), Hall rules (one upgrade at a time, not deletable, top level has none), workers assign and remove with caps. Tests for every arrow in the D5 diagram. (R10.7 to R10.10, R11, R12.1 to R12.2, R12.7, R12.9, R13, R14; D5, D7) **Check: Headless.**
+- [ ] **2.3 Construction engine.** Start (charge, scaffold, log), cancel (refund, drop progress), ready, open, delete (refund copy and upgrades), Hall rules (one upgrade at a time, not deletable, top level has none), workers assign and remove with caps. An upgrade keeps the building open and working: tests that it keeps producing and keeps its people during the upgrade, that new effects start only at open, and that cancelling an upgrade refunds and leaves the building as it was. Tests for every arrow in the D5 diagram. (R10.7 to R10.10, R11, R12.1 to R12.2, R12.7, R12.9, R13, R14.3, R14.5; D5, D7) **Check: Headless.**
 - [ ] **2.4 People and the worker pool.** Total people, free pool, construction cap, effective workers, shrink on house delete (most recent assignment first). Tests including cap 3 with 2 people. (R7, R13.1 to R13.3; D7) **Check: Headless.**
 - [ ] **2.5 State log and replay.** `StateLog` with baseline, entries, `state(at:)`, `prune`; `StateLogStore` protocol; `InMemoryStateLogStore`. Tests: price at start time, a later delete still counts earlier, prune folds into baseline, 7-day retention. (R3.1, R3.2, R3.5, R3.6, R3.8; D3) **Check: Headless.**
 - [ ] **2.6 Earning engine.** `SyncInput`, `SourceReading`, `EarningEngine.apply`. Paid progress per source and day, cap, split by sample size, no-sample fallback, pricing by `state(at: sampleStart)`, bar fill by the construction rule, ready events, typed-in filter hook, ring overflow hook. Tests: ticket 03 example (60.5), repeat sync pays 0, progress never goes down, cap with multiplier passes the cap amount, workout spanning a change uses the old state, bar fill example (30 capped at 24), 0 workers fills nothing, hooks off by default. (R1, R2, R3, R12.4 to R12.8; D4) **Check: Headless.**
 - [ ] **2.7 Real-life work left.** Pure function from bar, worker count and goal to a display amount in the source unit. Tests with 0, 1, 2 workers. (R12.10; D4) **Check: Headless.**
 - [ ] **2.8 Days and catch-up.** `DailyGoalStore` rule (first goal seen wins), catch-up over `catchUpDays` oldest first, retroactive window with earlier days marked paid without credit. Tests with `FixedClock` and a time zone change at midnight. (R2.4, R2.5, R4, R16.5; D4) **Check: Headless.**
-- [ ] **2.9 Food service.** Interval walk, floor at 0, shortage and grace day, penalty hook off (does nothing), replay on a gap, free-people rate. Tests with a 60 minute default. (R8; D4) **Check: Headless.**
-- [ ] **2.10 Badges, hints, onboarding state.** `BadgeEvaluator` (`ready`, `needsWorkers`, `needsFood`), `HintEngine` (once, "Got it", tips off, show again), `OnboardingState` over the script. Tests per rule and a script swap (Hall starts ready) by data only. (R16.6, R20, R23, R30; D8) **Check: Headless.**
-- [ ] **2.11 Remove the old once-per-day code.** Delete `LedgerService`, `DailyLedgerEntry`, `ClaimResult`, `BalanceConfig`, `Economy`, `EconomyRates`, `HealthMetrics`, `GameState` (old), their tests, and `AntiCheat` (replaced by the filter in 2.6). Keep `DayKey` and its tests. (R1.7; D11, D13) **Check: Headless** (Core builds and tests pass).
+- [ ] **2.9 Food service.** Interval walk, floor at 0, shortage and grace day, penalty hook off (does nothing), replay on a gap, free-people rate. Tests with a 60 minute default, and a gap that replays each missed interval in order. (R8; D4) **Check: Headless.**
+- [ ] **2.10 Badges, hints, onboarding state.** `BadgeEvaluator` (`ready`, `needsWorkers`, `needsFood`), `HintEngine` (once, "Got it", tips off, show again), `OnboardingState` over the script. Tests per rule and a script swap between the `done` and `scaffold` Hall starts by data only. (R16.6, R20, R23; D8) **Check: Headless.**
+- [ ] **2.11 Remove the old once-per-day code.** Delete `LedgerService`, `DailyLedgerEntry`, `ClaimResult`, `BalanceConfig`, `Economy`, `EconomyRates`, `HealthMetrics`, `GameState` (old), their tests, and `AntiCheat` (replaced by the filter in 2.6). Keep `DayKey` and its tests. Delivery: done in slice 1, so Core compiles after `ResourceType` changes. (R1.7; D11, D13) **Check: Headless** (Core builds and tests pass).
 
 ## Phase 3: Persistence
 
 - [ ] **3.1 New models and snapshots.** `StoredCity`, `StoredBuilding` (with scaffold), `StoredPaidProgress`, `StoredLogEntry`, `StoredLogBaseline`, `StoredFeatureData`, `StoredSeenHint`, `StoredSettings`, CloudKit-shaped (defaults, no unique constraints). Round-trip snapshot tests. (R28; D10) **Check: Headless** (Persistence tests, same flags).
 - [ ] **3.2 `PersistenceController` calls.** Add the calls in D10; keep `init(inMemory:)`; conform to `StateLogStore`. Tests: save then load equals; log append, read, prune; feature data erased on delete; seen hints; settings. (R3.8, R28, R10.8; D10) **Check: Headless.**
 - [ ] **3.3 Wipe on schema change.** If the stored `schemaVersion` differs from the data file's, delete the store and start clean. Test with an in-memory store holding an old version. (R16.9; D10) **Check: Headless.**
-- [ ] **3.4 Remove old persistence.** Delete `StoredLedgerEntry`, `upsertLedgerEntry`, `loadLedgerEntries`, `saveGameState`, `loadGameState` and their tests. (D11, D13) **Check: Headless.**
+- [ ] **3.4 Remove old persistence.** (Delivery: done in slice 1.) Delete `StoredLedgerEntry`, `upsertLedgerEntry`, `loadLedgerEntries`, `saveGameState`, `loadGameState` and their tests. (D11, D13) **Check: Headless.**
 
 ## Phase 4: Live sync (app target)
 
@@ -77,10 +81,10 @@ Slots and behavior only. No styling choices. The owner shapes the look by hand a
 - [ ] **5.5 Collected modal.** Gains, food eaten, daily max marks, time since last, nothing on an empty sync, optional minimal "+N" form behind the data option. (R19; D9) **Check: Xcode / simulator.**
 - [ ] **5.6 Build carousel.** Locked entries with level, current cost, tap to start placement. (R21; D9) **Check: Xcode / simulator.**
 - [ ] **5.7 Placement preview and edit controls.** Tap a cell to move, rotate, valid or blocked, confirm and cancel; edit mode from both entry points, one building at a time, others locked, delete with a second confirm. In 3D the controls sit on the building. (R9.5, R10; D9) **Check: Simulator / device** (gestures, 3D).
-- [ ] **5.8 Building sheet.** One sheet, bodies for scaffold, ready, open, stub; plus and minus for workers; cancel with warning; Upgrade menu from data; Edit button; shared stub sheet and empty `featureId` registry. (R15, R22; D9) **Check: Simulator.**
+- [ ] **5.8 Building sheet.** One sheet, bodies for scaffold, ready, open, stub, and open plus upgrade progress (the normal card with the upgrade rings below it, per D9); plus and minus for workers; cancel with warning; Upgrade menu from data; Edit button; shared stub sheet and empty `featureId` registry. (R15, R22.1 to R22.5; D9) **Check: Simulator.**
 - [ ] **5.9 Badges and rings on buildings.** Render data-driven badges from `BadgeEvaluator`, rings per cost resource, worker heads, "!" hover; badge tap opens the sheet part. (R20; D8, D9) **Check: Simulator / device.**
 - [ ] **5.10 Dialog box, drawer, hints, Settings.** Reusable dialog with target highlight; drawer for the notification ask; five hints wired to triggers; Settings sheet with "Show tips" and "Show all tips again". (R23, R24.5, R16.8; D8, D9) **Check: Simulator.** Run the hint prototype beside it for comparison.
-- [ ] **5.11 First-run flow.** Intro screen, Health ask, ghost Hall, Confirm, retroactive payout, notification ask after the first scaffold, all driven by the onboarding script. (R16; D8) **Check: Device** (Health prompts, retroactive payout).
+- [ ] **5.11 First-run flow.** Intro screen, Health ask, ghost Hall, Confirm places the Hall done with its "!" ready (default `done` start; the `scaffold` start also works from data), retroactive payout, notification ask after the first scaffold, all driven by the onboarding script. (R16; D8) **Check: Device** (Health prompts, retroactive payout).
 - [ ] **5.12 Wire sync to the screen.** Payout to modal, ready events to badges and notifications, food to header and badges. (R14, R19, R20; D9) **Check: Simulator** with the fake feed; real Health on a device.
 
 ## Phase 6: Art
@@ -95,7 +99,7 @@ Slots and behavior only. No styling choices. The owner shapes the look by hand a
 ## Phase 7: Wrap-up
 
 - [ ] **7.1 Update the steering file.** Rewrite the "Frozen public API" section of `.kiro/steering/slim-city-constraints.md` to the list in D13. Fix the SceneKit mentions to RealityKit where the app uses RealityKit. Keep the architecture, build, current-state and device-deploy rules. Do this after the API tasks (1.x to 3.x) land, in the same branch or the next. (D13, D15) **Check: Docs.** Core and Persistence tests MUST pass first.
-- [ ] **7.2 Check the hooks.** Confirm every hook in R30 exists in the data file as false, has a one-line note, and has a test that proves the off behavior. (R30) **Check: Headless.**
+- [ ] **7.2 Check the hooks.** Confirm every hook in R30 (the Hall start is a script choice, not a hook) exists in the data file as false, has a one-line note, and has a test that proves the off behavior. (R30) **Check: Headless.**
 - [ ] **7.3 Full headless pass.** Run `SlimCityCore/scripts/test.sh` and the Persistence tests with the same flags. Report the counts. (all) **Check: Headless.**
 - [ ] **7.4 Device pass.** Run `scripts/deploy-device.sh`, then walk the first run, a sync, a build to "!", an open, an edit, and a delete on the phone. Report what worked and what failed, per step. (R14, R16, R17, R19, R27) **Check: Device only.**
 - [ ] **7.5 Tune from play tests.** Update numbers in `game-data.json` only (Hall costs, Workshop, food interval, worker curve). Re-run the sim in `docs/wayfinder/prototypes/11-economy/` if useful. (D15) **Check: Headless** for data checks; play feel needs a device.

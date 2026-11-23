@@ -52,7 +52,7 @@ Foundation `Bundle.module` is allowed in Core. It is not a UI or Apple-app frame
 | `resources` | Per resource: `source` (`move`, `exercise`, `stand`, `steps`), `goal` (`health` or a fixed number), `base`. | T07, T11 |
 | `earning` | `cap` (1.5), `overflow` {rate 0.5, maxRaw 2.0}, `catchUpDays` (7). | T03, T11 |
 | `construction` | `assemble` (2.0), `workerCurve` ([0, 1.0, 1.5, 1.8]), `maxWorkersPerScaffold` (3). | T12, T14, T11 |
-| `people` | `foodPerPersonDay` (12), `freeFoodPerPersonDay` (same), `foodIntervalMinutes` (open), `graceDays` (1). | T05, T15 |
+| `people` | `foodPerPersonDay` (12), `freeFoodPerPersonDay` (same), `foodIntervalMinutes` (60), `graceDays` (1). | T05, T15 |
 | `logRetentionDays` | 7. | T04 |
 | `grid` | `start` (8), `growthPerLevel` (1 ring). | T08 |
 | `costGrowth` | Shared default 1.2. | T02 |
@@ -112,10 +112,10 @@ Starting numbers are a first pass (T11). The owner tunes them in play tests.
 
 ### Gaps in the sim file the data file must fill
 
-- **Footprints.** The sim has none. Use the round 2 prototype sizes: Hall 3x3, House 2x2, Farm 3x3, Lumber mill 2x3, Quarry 4x2, Mission board 2x2, Marketplace 3x3. Bank, Workshop and Records have none yet. Placeholder: 2x2. (Open question 5.)
+- **Footprints.** The sim has none. Use the round 2 prototype sizes: Hall 3x3, House 2x2, Farm 3x3, Lumber mill 2x3, Quarry 4x2, Mission board 2x2, Marketplace 3x3. Bank, Workshop and Records have none yet. Placeholder: 2x2 (decided 2026-11-22).
 - **Records.** Not in the sim. Level 5, no effects. Placeholder cost.
 - **Level-up unlocks.** Starter list from T08, with the Workshop at level 2 (T11 placeholder).
-- **Hall cost on placement.** Sim: wood 15, gold 50. Starting wallet: wood 30, gold 100. That pays the Hall and one house.
+- **Hall on placement.** The Hall is placed at level 1, already built, and costs nothing (decided 2026-11-22). Starting wallet: wood 30, gold 100. That covers a first house (sim house cost: wood 15, gold 50). The sim's Hall cost on placement (wood 15, gold 50) is used only by the scaffold alternative in section 8.
 
 ## 3. Core model
 
@@ -143,7 +143,7 @@ All types are `Sendable` value types unless noted.
 - `wallet: ResourceBundle`
 - `buildings: [PlacedBuilding]`
 - `hallLevel` (derived from the Hall's opened upgrades)
-- `people: PeopleState` (total derived from open buildings' `people` effects, plus the pre-Hall base)
+- `people: PeopleState` (total derived from open buildings' `people` effects, plus the base of 1 until the Hall is opened)
 
 `PlacedBuilding`:
 
@@ -174,7 +174,7 @@ Scaffold {
 }
 ```
 
-A new building has `status == .scaffold` and a scaffold. An upgrade keeps `status == .open` and carries a scaffold. See open question 3.
+A new building has `status == .scaffold` and a scaffold. An upgrade keeps `status == .open` and carries a scaffold. The building stays fully functional while the upgrade builds (decided 2026-11-22, section 5).
 
 ### State log
 
@@ -269,31 +269,35 @@ For a bar with `remaining = cost - gathered`: `progressNeeded = remaining / (bas
 - On open after a gap, it walks the missed intervals in order, within `catchUpDays`.
 - Output is `FoodReport { eaten, shortage, graceStarted }` for the collected modal and badges.
 
-The interval length and the catch-up details are open (open question 1).
+The interval is 60 minutes, as data. After a gap, each missed interval is replayed in order (decided 2026-11-22).
 
 ## 5. Construction state machine
 
 ```
-              place / start upgrade
-   (none) ───────────────────────────► scaffold ──cancel/delete──► (refund, gone)
-                                          │ all bars full
-                                          ▼
-                                        ready ──cancel/delete──► (refund, gone)
-                                          │ tap "open"
-                                          ▼
-                                         open ◄───── upgrade finishes (ready then open)
-                                          │ start upgrade
-                                          ▼
-                                   open + scaffold(upgrade)
+New building
+              place
+   (none) ───────────► scaffold ──cancel/delete──► (refund, gone)
+                          │ all bars full
+                          ▼
+                        ready ──cancel/delete──► (refund, gone)
+                          │ tap "!" (cut ribbon)
+                          ▼
+                        open
+
+Upgrade (the building is open the whole time)
+   open ──start upgrade──► open + upgrade scaffold ──cancel──► open (refund, progress dropped)
+                                 │ all bars full
+                                 ▼
+                           open + upgrade ready ("!") ──tap──► open (node added, new effects start)
 ```
 
 Rules:
 
 - **Start:** check unlock level, required buildings (for a Hall upgrade, one of each building unlocked at the current level), grid fit, and exact wallet cost. Charge the cost. Create the scaffold. Log `placed` or `upgradeStarted`.
 - **Fill:** only the earning engine fills bars (section 4). Fill uses the worker count at the exercise start.
-- **Ready:** when every bar equals its cost. Workers are freed (log `workersChanged`). Status becomes `ready`. For an upgrade, the building keeps `open` and the scaffold gets a `ready` flag. The "!" shows in both cases.
-- **Open:** a tap logs `opened`. A new building turns `open`. An upgrade appends its node to `upgradesOwned`, clears the scaffold, and adds its cost to `costPaid`. Effects begin here.
-- **Cancel or delete:** refund `scaffold.cost`. Clear gathered progress. Delete also refunds the copy cost and open upgrades (`costPaid`). The app warns first.
+- **Ready:** when every bar equals its cost. Workers are freed (log `workersChanged`). For a new building, status becomes `ready`. For an upgrade, the building keeps `open` and the scaffold gets a `ready` flag. The "!" shows in both cases.
+- **Open:** a tap logs `opened`. A new building turns `open`. An upgrade appends its node to `upgradesOwned`, clears the scaffold, and adds its cost to `costPaid`. The upgrade's new effects begin here. Until then the building keeps producing with its old effects and keeps its people.
+- **Cancel or delete:** refund `scaffold.cost`. Clear gathered progress. Cancelling an upgrade leaves the open building as it was. Delete also refunds the copy cost and open upgrades (`costPaid`). The app warns first.
 - **Hall:** one Hall, not deletable. Only one Hall upgrade at a time. Level 5 has no upgrade node.
 - **Workers:** assign or remove up to `min(maxWorkersPerScaffold, free people, cap - used)`. Log `workersChanged`.
 - **Build progress for art:** `sum(gathered) / sum(cost)` over cost resources. Stages switch at 25, 50, 75 and 100 percent.
@@ -310,9 +314,9 @@ Rules:
 
 ## 7. People and workers
 
-- Total people: pre-Hall base (1) plus sum of `people` effects of open buildings. The Hall's level effects add people.
+- Total people: base (1, until the Hall is opened) plus sum of `people` effects of open buildings. The Hall's level effects add people.
 - `stationed` per building and `workers` per scaffold both draw from the same free pool. `free = total - stationed - construction workers`.
-- Construction cap: sum of `constructionWorkers` effects of open buildings, or 1 before the Hall exists.
+- Construction cap: sum of `constructionWorkers` effects of open buildings, or 1 until the Hall is opened.
 - Effective construction workers: `min(cap, people)`.
 - When people drop (house deleted), free first, then remove the most recently placed assignments. Log the changes.
 
@@ -338,11 +342,18 @@ Rules:
 |---|---|
 | `intro` | text, button label |
 | `healthAsk` | (none) |
-| `placeHall` | `ghost: true`, `startsReady: false` |
-| `start` | `wallet`, `people`, `constructionCap`, `retroactiveDays`, `autoAssignWorkers` |
+| `placeHall` | `ghost: true`, `hallStart: "done"` (default) or `"scaffold"` |
+| `start` | `wallet`, `people`, `constructionCap`, `retroactiveDays`, `autoAssignWorkers` (used only when `hallStart` is `"scaffold"`) |
 | `notificationAsk` | `after: firstScaffold`, `where: drawer` |
 
-`OnboardingState` (Core) is a pure state machine over the steps. The app maps each `kind` to a screen. The Hall-starts-ready alternative flips `startsReady` and adds a house to the wallet (hook, off).
+`OnboardingState` (Core) is a pure state machine over the steps. The app maps each `kind` to a screen. Two Hall starts exist. The onboarding data script picks one with `hallStart` (decided 2026-11-22). It is a script choice, not a hook.
+
+| `hallStart` | What happens |
+|---|---|
+| `done` (default) | The Hall is placed at level 1, free, with its ribbon ready. The "!" shows. The wallet (wood 30, gold 100) covers a first house. Until the player opens the Hall the player has 1 person and a cap of 1 (its effects have not started). Tracking and the retroactive payout for today start when the Hall is placed. |
+| `scaffold` (alternative, written, not default) | The Hall is a paid scaffold from the starting wallet (sim cost wood 15, gold 50), with 1 person and 1 construction worker auto-assigned (`autoAssignWorkers: 1`). Same tracking start. |
+
+Ticket 10's note ("start with exactly the resources for the Village Hall and maybe a house; 1 person and 1 construction worker before the Hall exists") now describes the `scaffold` start. The wayfinder files are not edited.
 
 ## 9. App target design
 
@@ -378,7 +389,17 @@ enum Route {
 | Popover | Anchored under its source. Dismiss on outside tap. |
 | Collected modal | Center. Lists gains, food eaten, daily-max marks, time since last. One dismiss action. |
 | Build carousel | Bottom. Entries: name, current cost, lock with level. Tap picks, then placement preview begins. |
-| Building sheet | One sheet. Body by state. Scroll target by `SheetPart`. |
+| Building sheet | One sheet. Body by state. Scroll target by `SheetPart`. Two bodies cover construction (below). |
+
+Building sheet bodies:
+
+| Body | When | Shows |
+|---|---|---|
+| Scaffold only | New building, status `scaffold` | Rings, "x of y", work left, workers plus and minus, Cancel with warning. |
+| Ready | New building, status `ready` | Open action. |
+| Building plus upgrade progress | Open building with an upgrade scaffold | The normal open card (effects, workers, Edit) and, below it, the upgrade part: rings, "x of y", work left, upgrade workers, Cancel upgrade with warning. When the upgrade is ready, the open action sits above the card. |
+| Open | Open, no upgrade running | Effects, workers, Edit, Upgrade button. |
+| Stub | Stub building | Shared stub sheet. |
 | Dialog | Text, optional portrait, tap to continue. Hint mode adds "Got it" and "Don't show tips". Highlights a target id. |
 | Drawer | Bottom, half to two thirds high. Takes any content. Used for the notification ask. |
 | Badges | A data-driven set per building, positioned by the render layer. Tap routes to the sheet part. |
@@ -458,6 +479,8 @@ Keep `HealthKitService`, `ActivitySummaryService`, `HealthDataProviding`. Extend
 | `AntiCheat` | Change into the typed-in filter hook. |
 | Watch app, `PhoneConnectivityManager`, `LedgerReconciler`, `WatchHealthPayload` | Leave. |
 
+Ticket 10's first-run note (1 person and 1 construction worker before the Hall exists, wallet for the Hall and maybe a house) now applies to the `scaffold` Hall start only. The default start places the Hall done, with its ribbon ready (section 8). The wayfinder ticket files are not edited.
+
 Existing tests for claim, ledger, wallet modes and the 1x1 grid are rewritten with the code they cover.
 
 ## 12. Art pipeline
@@ -507,16 +530,24 @@ Package changes: `SlimCityCore/Package.swift` gains a resource. The `tools-versi
 
 The steering file requires the headless tests to pass before `scripts/deploy-device.sh`. This spec change itself is docs only, so the deploy is skipped.
 
-## 15. Open questions and fog
+## 15. Decided and open
+
+### Decided (2026-11-22, owner)
+
+1. **Food interval.** Food is eaten every 60 minutes (`foodIntervalMinutes`, data). After a gap, each missed interval is replayed in order.
+2. **Workers per scaffold.** 3, as the single data number `maxWorkersPerScaffold`. The owner wanted no limit at first. Raise the number to loosen it.
+3. **Bank, Workshop and Records footprints.** 2x2 placeholders are fine.
+4. **Upgrade keeps the building running.** A building being upgraded stays open and fully functional: it keeps producing, keeps its people, keeps its old effects. New effects start when the upgrade is opened. Its sheet shows the normal building card plus the upgrade progress rings. Cancel still refunds resources and drops progress. (Replaces the old default of open question 3. Sections 3, 5 and 9 follow it.)
+5. **Hall level 1 is done by default.** The Hall is placed at first run with its ribbon ready ("!" shows), and the starting wallet covers a first house. The earlier version (Hall as a paid scaffold, 1 person, 1 construction worker) stays as a written alternative, chosen by `hallStart` in the onboarding data script. Tracking and the retroactive payout for today start when the Hall is placed. Section 8 and section 11 follow it.
+
+### Open
+
+Numbers keep their old ids so references hold. Decided items are listed above.
 
 These are not settled in the tickets. Each has a default so work can start. The owner can change any default.
 
-1. **Food interval length.** T15 says "intervals, data". The sim eats once a day. The round 2 prototype's popover reads "per hour". Default: 60 minutes, as data. How catch-up replays missed intervals is also open. Default: replay each interval in order.
 2. **Carpenter's Workshop numbers.** Level 2, cost wood 36 / stone 5 / gold 40, +1 construction worker. Placeholders (T11). Upgrade numbers do not exist.
-3. **What an upgrade does to a building while it builds.** Not in the tickets. Default: the building stays open and keeps its old effects, because the Hall must keep its own construction worker. Cancel refunds and drops progress, as T12 says. (T08's "cannot be cancelled" came from the old effort rule and is dropped.)
-4. **Workers per scaffold.** T12 says no limit. The prototype and sim use 3. Round 3 was meant to decide it. Default: 3, as data.
-5. **Footprints and cost for Bank, Workshop and Records.** None given. Default: 2x2 placeholders.
-6. **Do the retroactive and first-run workers get auto-assigned?** Nothing says who puts the first person on the Hall. Default: the onboarding script has `autoAssignWorkers: 1`, so the Hall starts filling. Bars do fill from the retroactive today.
+6. **Do first-run workers get auto-assigned?** Only matters for the `scaffold` Hall start. Default: `autoAssignWorkers: 1`. With the default `done` start no scaffold exists on day one, so nothing fills until the player places a house.
 7. **Food penalty.** Not decided. The hook exists, off.
 8. **Gaming the clock.** Phone clock for now. Skipped-day tracking uses the goal Health stored for that day, which may be the last goal, not the first (T03). Rework if exploitable.
 9. **The chase** (what happens when everything is built). Fog.

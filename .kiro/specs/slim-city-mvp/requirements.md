@@ -152,11 +152,11 @@ Rules that apply to every requirement:
 
 #### Acceptance Criteria
 
-1. The system SHALL take food at a regular interval through the day. The interval SHALL be data. The daily total SHALL be `people x food rate`, less any slower-drain effects. (T05, T15)
+1. The system SHALL take food at a regular interval through the day. The interval SHALL be data and SHALL start at 60 minutes. The daily total SHALL be `people x food rate`, less any slower-drain effects. (T05, T15)
 2. The system SHALL use a separate food rate for free people. It SHALL default to the same value. (T05)
 3. The system SHALL NOT let food go below 0. (T05)
 4. IF food cannot cover an interval THEN the system SHALL warn the player and start one grace day. (T05)
-5. WHEN the app opens after a gap THEN the system SHALL replay the missed intervals, within the 7-day window. (T15)
+5. WHEN the app opens after a gap THEN the system SHALL replay each missed interval in order, within the 7-day window. (T15)
 6. **[HOOK: OFF]** WHERE the food penalty is on THEN the system SHALL apply the penalty after the grace day. The penalty is not decided. The default SHALL be off, and no penalty SHALL run. (T05)
 
 ### Requirement 9: Grid, footprints and placement
@@ -234,10 +234,10 @@ Rules that apply to every requirement:
 #### Acceptance Criteria
 
 1. The construction worker cap SHALL be the sum of cap effects from open buildings. The Hall gives 1. The Workshop adds 1, and each Workshop upgrade adds more. All amounts SHALL be data. (T12)
-2. Before the Hall exists, the cap SHALL be 1 and the player SHALL have 1 person. (T10)
+2. Until the Hall is opened, the cap SHALL be 1 and the player SHALL have 1 person. (T10)
 3. A construction worker SHALL be a person from the same pool as production workers. A cap of 3 with 2 people SHALL give 2 workers. (T05, T12)
 4. WHEN workers are assigned or moved THEN the system SHALL write a state log entry. (T12)
-5. The system SHALL limit workers per scaffold by a data value (3 in the prototype data). See design open questions.
+5. The system SHALL limit workers per scaffold by one data number, `maxWorkersPerScaffold`, set to 3. The owner wanted no limit at first, so the number SHALL be easy to raise. (Decided 2026-11-22)
 
 ### Requirement 14: Opening a finished build
 
@@ -247,8 +247,9 @@ Rules that apply to every requirement:
 
 1. WHEN all ring bars are full THEN the system SHALL free the workers and set the building Ready. A Ready building SHALL show the "!" badge and earn and boost nothing. (T12)
 2. WHEN the player taps a Ready building and opens it THEN the system SHALL set it Open and start its effects, and write a state log entry. (T12)
-3. WHEN an upgrade finishes THEN the same Ready and open flow SHALL apply. (T12)
+3. WHEN an upgrade finishes THEN the same Ready and open flow SHALL apply, except that the building stays Open the whole time. The upgrade's new effects SHALL start when the player opens it. (T12, decided 2026-11-22)
 4. WHEN the app is not open and a build becomes Ready THEN the system MAY send a local notification (Requirement 26). (T15)
+5. WHILE an upgrade is being built THEN the building SHALL stay Open and fully functional: it keeps producing, keeps its people, and keeps its old effects. Cancelling the upgrade SHALL refund its resources and drop its progress, and SHALL NOT touch the building. (Decided 2026-11-22)
 
 ### Requirement 15: Stubs
 
@@ -270,10 +271,10 @@ Rules that apply to every requirement:
 
 1. WHEN the app is first installed THEN the system SHALL show one intro screen, once per install, with no skip. It SHALL say all Health data is read only and nothing is written. It SHALL have one button that starts the Health ask. (T16)
 2. The system SHALL request read access only, for: activity summary, workouts, active energy, exercise minutes, stand hours and step count. (T16)
-3. WHEN access is given THEN the system SHALL show an empty grid with a ghost Village Hall. Confirm SHALL place it as a scaffold, paid from the starting wallet. (T16, T10)
-4. The starting wallet (wood 30, gold 100 in the starter data), starting people and construction cap SHALL be data. (T10, T11)
-5. WHEN the Hall scaffold is placed THEN the system SHALL start tracking and pay today's progress so far, priced at the state at placement. How many past days pay SHALL be data (default: today only). (T16)
-6. The whole first run SHALL be an ordered script in data: steps, text, starting wallet, people, workers, retroactive days, and whether the Hall starts ready to open. The default SHALL be a retroactive today and a normal Hall scaffold. (T16)
+3. WHEN access is given THEN the system SHALL show an empty grid with a ghost Village Hall. Confirm SHALL place the Hall at level 1, already built, with its ribbon ready to cut: the "!" shows and the Hall earns and boosts nothing until the player taps it open. The Hall costs nothing. (T16, T10, decided 2026-11-22)
+4. The starting wallet (wood 30, gold 100 in the starter data), starting people and construction cap SHALL be data. The starting wallet SHALL cover a first house. (T10, T11, decided 2026-11-22)
+5. WHEN the Hall is placed THEN the system SHALL start tracking and pay today's progress so far, priced at the state at placement. How many past days pay SHALL be data (default: today only). (T16)
+6. The whole first run SHALL be an ordered script in data: steps, text, starting wallet, people, workers, retroactive days, and which Hall start to use. The default SHALL be a retroactive today and the Hall already done (ready to cut). The alternative SHALL be a Hall paid as a normal scaffold, with 1 person and 1 construction worker. The data script SHALL pick between them. (T16, decided 2026-11-22)
 7. WHEN a returning player has a wiped save THEN the system SHALL treat them as new. It SHALL skip the Health ask if the system already has an answer. (T16)
 8. WHEN the first scaffold is placed THEN the system SHALL ask once, in the drawer, for notification permission. There SHALL be no second ask. (T16)
 9. WHEN the new version first launches THEN the system SHALL wipe old saves. Nothing old SHALL be kept. (T10)
@@ -346,12 +347,13 @@ Rules that apply to every requirement:
 
 #### Acceptance Criteria
 
-1. The system SHALL use one sheet with a body per state: scaffold, ready, open, stub. (T13)
-2. The scaffold body SHALL show the rings, "x of y", real-life work left, workers plus and minus, and Cancel with its warning. (T12, T14)
-3. The ready body SHALL show the open action. (T12)
+1. The system SHALL use one sheet with a body per state: scaffold, ready, open, stub. An open building with an upgrade in progress SHALL use the open body plus the upgrade progress part. (T13, decided 2026-11-22)
+2. The scaffold body (a new building only) SHALL show the rings, "x of y", real-life work left, workers plus and minus, and Cancel with its warning. (T12, T14)
+3. The ready body SHALL show the open action. For a finished upgrade it SHALL show the open action above the normal building card. (T12)
 4. The open body SHALL show effects, workers plus and minus, an Edit button, and an Upgrade button. Upgrade SHALL show a menu of choices in the sheet. (T14)
-5. The upgrade menu content beyond the data SHALL be left for a later ticket. (T14)
-6. The Edit button SHALL start edit mode for that building. (T13)
+5. WHILE an upgrade is in progress THEN the sheet SHALL show the normal open body and, below it, the upgrade progress part: rings, "x of y", real-life work left, upgrade workers plus and minus, and Cancel upgrade with its warning. The Upgrade button SHALL be replaced by that part. (Decided 2026-11-22)
+6. The upgrade menu content beyond the data SHALL be left for a later ticket. (T14)
+7. The Edit button SHALL start edit mode for that building. (T13)
 
 ### Requirement 23: Hints and Settings
 
@@ -448,7 +450,7 @@ Rules that apply to every requirement:
 #### Acceptance Criteria
 
 1. The data file SHALL contain a `hooks` section listing each hook below with a boolean, all false.
-2. The hooks SHALL be: food penalty (R8.6), neighbor bonuses (R6.5), typed-in filter (R3.9), ring overflow (R1.8), alternative fill rules (R12.12), Hall starts ready (R16.6), minimal payout form (R19.3).
+2. The hooks SHALL be: food penalty (R8.6), neighbor bonuses (R6.5), typed-in filter (R3.9), ring overflow (R1.8), alternative fill rules (R12.12), minimal payout form (R19.3).
 3. Each hook SHALL have a one-line note in the data saying what turns it on.
 4. The system SHALL NOT show a placeholder screen for any hook. (T09)
 5. WHEN a hook is false THEN the system SHALL behave as if the hook does not exist.
