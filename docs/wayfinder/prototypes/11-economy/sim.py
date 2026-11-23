@@ -77,8 +77,9 @@ def run(cfg, persona, steps, seed, log=None):
                     if hall_lv < 1: st["hall-not-open"] += 1; continue
                     miss = [n for n in cfg["hall"]["requires"].get(str(hall_lv), []) if not have_open(n)]
                     if miss: st["prereq:" + ",".join(miss)] += 1; continue
-                    e = cfg["hall"]["effort"][str(hall_lv + 1)]
-                    place("hall", "hall", {}, e, "hall -> level %d" % (hall_lv + 1)); done.add(i)
+                    e = cfg["hall"]["cost"][str(hall_lv + 1)]
+                    if not afford(e): st["short:" + short(e)] += 1; break
+                    place("hall", "hall", e, e, "hall -> level %d" % (hall_lv + 1)); done.add(i)
                 elif len(tasks) >= cw_cap() and cfg["limit_scaffolds_to_workers"]:
                     st["no-builder"] += 1; continue
                 elif kind == "build":
