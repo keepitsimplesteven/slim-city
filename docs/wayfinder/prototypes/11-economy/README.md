@@ -48,3 +48,9 @@ There is no effort number. A Hall upgrade now pays `hall.cost` up front and its 
 - Perfect player: Hall 2 on day 7, Hall 3 on day 17.
 - Hard player (150%): Hall 2 on day 5, Hall 3 on day 10 to 13.
 - Light player (50%): Hall 2 only around day 22, in 4 to 12 of 30 runs.
+
+## Round 5: food eaten halved
+People now eat 12 food a day (was 24). Hall costs went up x1.5 to keep a normal player at Hall 2 near day 8 (level 2: food 300, wood 90, stone 36, gold 300). Output: `round5-output.txt`.
+- Light player (50%): Hall 2 around day 18 (was 22 and rare). Hungry days fall to about 1 and food rescue to about 4.
+- Light player is now held back by wood and stone, not food.
+- Floor: even with free food a light player needs about day 11, since bars fill from half-closed rings.
