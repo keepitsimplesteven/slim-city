@@ -1,7 +1,16 @@
 # Prototype implementation decisions
 
 Where the MVP spec leaves a detail open, the prototype picks the first reasonable option and logs it here.
-Later stacks append entries. Format: date, stack, task, decision, why, how to change it.
+Format: task, decision, why, how to change it. Grouped by stack, in build order. The list of calls the owner
+most likely wants to rule on is at the end: "Open for owner review".
+
+| Stack | Branch | Sections |
+|---|---|---|
+| 1 | `proto/1-core-model` | setup, removed code, decimals, upgrades that replace a multiplier, effect scopes, data file layout |
+| 2 | `proto/2-engines-persistence` | placement errors, refunds, people, earning, days, food, badges and hints, persistence |
+| 3 | `proto/3-sync-app-core` | Health reads, sync coordinator, notifications, debug tools, router and view model, scene |
+| 4 | `proto/4-ui-slots` | slots, popovers, modal, carousel, sheet, hints, first run |
+| 5 | `proto/5-art-wrapup` | USDZ route, layouts, stages, parts limit, frame-rate test, steering, hooks, tuning |
 
 ## 2026-11-30, stack 1
 
@@ -323,3 +332,91 @@ Later stacks append entries. Format: date, stack, task, decision, why, how to ch
 - **Decision:** Nothing new in the sync path. `CityViewModel.handle` already feeds the wallet, badges, hints, modal and notification kinds. Tests cover it with hand-built reports.
 - **Why:** Done in stack 3.
 - **Change:** n/a.
+
+## 2026-11-30, stack 5
+
+### Stage models are written as USD text, not through SceneKit
+- **Task:** 6.2.
+- **Decision:** `scripts/build_building.py` writes the USD itself (one `Xform` per stage, one `Mesh` each, one shared `UsdPreviewSurface` material with `colormap.png`) and packs it as an aligned, uncompressed USDZ with the main layer converted to binary `usdc` by `usdcat`. `scripts/obj_to_usdz.swift` stays for the old one-tile house and for debugging.
+- **Why:** The planned route (OBJ, then `obj_to_usdz.swift`) was tried first. SceneKit's OBJ importer merged all four `stageN` objects into one mesh named `stage1_colormap`, so the node names the renderer needs were lost (checked with `scripts/inspect_usdz.swift`). The USD route keeps `stage1`..`stage4` (checked the same way, plus `usdchecker` passes on all five models). No Blender, trimesh or numpy was available, and none was needed.
+- **Change:** `scripts/build_building.py`. Text-only USDZ (no `usdcat`) is the automatic fallback and is about 5 times bigger.
+
+### Layouts are generated, then plain data
+- **Task:** 6.2 to 6.4.
+- **Decision:** `scripts/gen_layouts.py` writes `art/layouts/<id>.json` (parts with piece, turn, scale, position; four stage lists). The JSON is committed, so a layout can be edited by hand and rebuilt without the generator. Hall, House, Farm, Lumber mill and Quarry have layouts at 2 pieces per tile side. Every stage lists 8 to 38 parts, under the limit of 40. Walls and roofs are scaled to the cell; roofs and base planks cover 2x2 cells each, which is what keeps a 3x3 Hall under 40 parts. Stage 1 is a base plus poles, stage 2 adds the walls, stage 3 adds the first roofs, stage 4 is finished.
+- **Why:** The spec asks for a script that builds from a layout in data (R25.8).
+- **Change:** Edit a layout, then `python3 scripts/build_building.py <id> --install --update-data`.
+
+### Stage thresholds
+- **Task:** 6.1.
+- **Decision:** Stage k shows once build progress reaches k x 25% (25% = stage 1, 50% = stage 2, 75% = stage 3, 100% = stage 4). Below 25% the shared scaffold shows, even for a model with stage parts. A ready or open building, including one with an upgrade running, shows stage 4. A building with no stage parts uses the shared scaffold while building and its box when done.
+- **Why:** R25.1 names the four percentages. The first 25% needed a look.
+- **Change:** `ArtPlan.visual` in `ViewModel/PresentationModels.swift`.
+
+### Shared scaffold
+- **Task:** 6.1.
+- **Decision:** A pad, four corner poles and 1 to 3 plank rails, built from boxes by code from the footprint, tinted brown to green by progress. No texture.
+- **Why:** R25.3, "plain" on purpose.
+- **Change:** `Render/SharedScaffold.swift`.
+
+### Parts limit check
+- **Task:** 6.5.
+- **Decision:** `GameData.validate` fails with `tooManyStageParts(building, stage, count, limit)` when a stage lists more parts than `art.partsLimit` (40). `build_building.py` refuses the same case before it writes anything.
+- **Why:** R25.6, D2.
+- **Change:** `Data/GameData+Loading.swift`.
+
+### Frame-rate test
+- **Task:** 6.6.
+- **Decision:** DEBUG builds can load a 30-building scene (1 Hall, 8 houses, 7 farms, 7 lumber mills, 7 quarries, packed on the level 5 grid, every fifth finished and the rest scaffolds at about 10, 35, 60 and 85%) that is never saved or logged. A display-link meter measures 10 seconds after a 5 second settle and prints one `STRESS_RESULT` line (average fps, worst 1% fps, frames, device, iOS, pieces per tile side, most parts per stage). It runs from the debug panel or by launching with `-slimcityStress`. A run with fewer than 200 frames prints `STRESS_INVALID_SCREEN_OFF` instead, because a dark screen stops the display link.
+- **Why:** R25.9 says not to claim a number that was not measured. A first device run printed 9 frames in 10 seconds (the screen was off), so that reading was thrown away. It is NOT in the report as a result.
+- **Change:** `Debug/FrameRateMeter.swift`, `AppContainer.runStressTest`.
+
+### Steering file
+- **Task:** 7.1.
+- **Decision:** Rewritten to the list in design section 13, SceneKit changed to RealityKit (including the look-at note), the build and art scripts added, and a line that UI work is slots only.
+- **Why:** D13, D15 item 21.
+- **Change:** `.kiro/steering/slim-city-constraints.md`.
+
+### Hooks check
+- **Task:** 7.2.
+- **Decision:** `HooksTests` lists the six hooks (all false, one-line notes) and covers `alternativeFillRules` and `neighborBonuses`. The other four were already proven in earlier suites; the table in the test file's header names where.
+- **Why:** R30.
+- **Change:** `HooksTests.swift`.
+
+### Tuning (7.5)
+- **Task:** 7.5.
+- **Decision:** No numbers were changed. There is no play-test evidence. `scripts/check_data_vs_sim.py` shows game-data.json agrees with the economy sim on every number it carries (bases, cap, overflow, assemble, curve, worker limit, food rate, building and upgrade costs, unlock levels, capacities, Hall costs and requirements). Records, the Workshop upgrade numbers and the hooks are not in the sim.
+- **Why:** The brief: tune only with sim evidence.
+- **Change:** n/a.
+
+### Header text size
+- **Task:** found in the simulator.
+- **Decision:** The header text is `footnote` size with one line and a minimum scale so four 3-digit resources, people and two icons fit on one row. The stress scene showed the numbers wrapping to three lines at the earlier size.
+- **Why:** A fit problem, not a style choice. The owner restyles it.
+- **Change:** `Views/HeaderView.swift`.
+
+---
+
+## Open for owner review
+
+These are choices the spec left open or that I made a call on. Each can be changed later. The ones marked (R) change what a player sees.
+
+1. **People (R).** Total people = 1 + effects, so the base person stays after the Hall opens (stack 2). The spec text reads two ways.
+2. **Upgrades replace multipliers.** `Effect.replaces` lets the farm upgrade turn x1.1 per person into x1.2 (stack 1). The other way is a second x1.1, which gives x1.21.
+3. **Hall requirements.** Taken from the sim: house + farm, then mill + quarry, then board, then market + bank. The Workshop is not required (stack 1).
+4. **Food (R).** Missed intervals use today's people and buildings, not the log. `foodDrain` is a multiplier. The penalty hook only flags (stack 2).
+5. **Retroactive first payout** pays today only, priced at the state at placement (stack 2/3).
+6. **Stage look (R).** Stage k at k x 25%, shared scaffold below 25%, stage 4 for finished (stack 5). The layouts and models were generated and never looked at on a device. Layout quality is a guess.
+7. **Parts limit and detail.** Limit stays 40, pieces per tile side stays 2. The Hall uses 36 parts only because roofs and base planks cover 2x2 cells. Raising detail needs a measured frame rate first (6.6 is not measured).
+8. **Delete during edit (R).** A second press of "Delete?" (open question 15, "double dare").
+9. **Footer Edit (R).** Enters a pick mode: tap the building to edit. The sheet's Edit button goes straight in (stack 4).
+10. **Minimal payout form.** Syncs within 30 seconds merge; shown 3 seconds. Both are code constants (stack 4).
+11. **"x collected today"** is saved in UserDefaults, not in the database (stack 4). It could move into the city snapshot.
+12. **First run (R).** Intro once per install, then the Health ask, then the ghost Hall. The Health ask is skipped if the system already answered. "Blocked" means an empty read after the ask (stack 3/4).
+13. **Watch.** The relay files keep their own copy of the removed ledger types and are not wired to the new sync. The watch is still not embedded (stack 3).
+14. **Settings** holds only the two tips controls; the debug panel is separate (stack 4).
+15. **Notification permission** is asked once from the drawer after the first scaffold. The per-day limit lives in UserDefaults (stack 3).
+16. **Shared scaffold** is boxes by code, no art direction (stack 5).
+17. **Debug stress scene** needs the phone awake and unlocked. The 6.6 number is not measured yet (stack 5).
+18. **Core API names I added** the spec did not list: `StateChange.ready`, `Effect.id` and `replaces`, `PaidProgress`, `FoodState`, `Days`, `Onboarding.confirmHall`, `SyncResult` and `FoodReport` public initializers.
+19. **Spec questions still open** in design section 15 (numbers 2 and 6 to 21) are untouched except 21 (steering file, done) and 20 (frame rate, not measured).
