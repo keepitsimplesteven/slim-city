@@ -20,3 +20,14 @@ enum T {
         CityState(buildings: buildings)
     }
 }
+
+extension GameData {
+    /// A copy with other buildings, for tests that need a custom definition.
+    init(replacingBuildings buildings: [BuildingDefinition], of d: GameData) {
+        self.init(
+            schemaVersion: d.schemaVersion, resources: d.resources, earning: d.earning,
+            construction: d.construction, people: d.people, logRetentionDays: d.logRetentionDays,
+            grid: d.grid, costGrowth: d.costGrowth, buildings: buildings, badges: d.badges,
+            hints: d.hints, onboarding: d.onboarding, hud: d.hud, art: d.art, hooks: d.hooks)
+    }
+}
