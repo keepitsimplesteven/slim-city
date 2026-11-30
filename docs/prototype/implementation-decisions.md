@@ -249,3 +249,77 @@ Later stacks append entries. Format: date, stack, task, decision, why, how to ch
 - **Decision:** Added `com.apple.developer.healthkit.background-delivery` to `SlimCity/SlimCity.entitlements`. Signing settings, the bundle id and the watch embed were not touched. The device build signed and installed with it.
 - **Why:** R27.3.
 - **Change:** n/a.
+
+## 2026-11-30, stack 4
+
+### No styling
+- **Task:** 5.3 to 5.12.
+- **Decision:** Every view uses system controls, system symbols, `.ultraThinMaterial` backgrounds and default fonts. The only color choices are semantic: red for food at or below 0, the data-named cap color, red for an unaffordable cost. No custom art, spacing system or theme. Each slot is its own small view in `SlimCity/SlimCity/Views/`, so the owner can restyle one at a time.
+- **Why:** The spec and steering say the owner styles by hand.
+- **Change:** `Views/*.swift`, `CityScreen.swift`, `RouteHost.swift`.
+
+### "x collected today"
+- **Task:** 5.4.
+- **Decision:** The popover's "x collected today" is what syncs paid for that resource today, saved in `UserDefaults` as `CollectedToday` (day plus amounts), so it survives a relaunch and resets on a new day. "y% remaining" is `(cap - today's progress) / cap`, cut off. At the cap it reads "Daily max reached" with no base-rate line. The retroactive first payout counts as collected.
+- **Why:** Paid progress is a ring fraction, not resource units, and the log keeps no payouts.
+- **Change:** `ViewModel/PresentationModels.swift`, `CityViewModel.noteCollected`.
+
+### People popover numbers
+- **Task:** 5.4.
+- **Decision:** Working = stationed plus construction workers. Food per person per interval is rate x drain x interval minutes / 1440, multiplied before dividing so fractions stay exact. "Build a house for more people" shows when nobody is free.
+- **Why:** R18.5.
+- **Change:** `PeoplePopover.make`.
+
+### Minimal payout form
+- **Task:** 5.5.
+- **Decision:** `hud.payoutForm` equal to `"minimal"` skips the modal. The header shows a "+N" beside each gained resource. Syncs landing within 30 seconds merge into one (a code constant, not data). The view clears it after 3 seconds. Any other value shows the modal.
+- **Why:** R19.3 says the option is data; the merge window was not specified.
+- **Change:** `CityViewModel.mergeFloating`.
+
+### Carousel and sheet are not iOS sheets
+- **Task:** 5.6, 5.8.
+- **Decision:** The build carousel replaces the footer at the bottom of the city (not a sheet). The building sheet, Settings and the notification drawer are one SwiftUI `.sheet` switched on the router. Popovers hang off the header numbers. The collected modal, dialog box, intro and blocked screen are overlays above the city. The blocked overlay cannot be swiped away.
+- **Why:** Matches R21.1, R24.1, D9 slots.
+- **Change:** `RouteHost.swift`.
+
+### Controls and badges sit on the building
+- **Task:** 5.7, 5.9.
+- **Decision:** Placement controls (Rotate, Confirm, Cancel) and edit controls (Rotate, Done, Delete) float at the projected footprint center, lifted above it. `CameraRig.screenPoint` is the inverse of `groundPoint` and is unit tested. Delete shows "Delete?" with a second press. The first Hall has no Cancel. Badges, one ring per cost resource, and one head per worker float above each building and follow pan and zoom. A badge tap opens the sheet at its `opens` part. Buildings other than the edited one fade and their badges are disabled during edit.
+- **Why:** R10.4, R20.7. 3D controls on the building, not a footer.
+- **Change:** `Views/SceneOverlays.swift`, `Render/CameraRig.swift`.
+
+### Footer Edit picks a building
+- **Task:** 5.7.
+- **Decision:** Footer Edit starts a pick mode ("Tap a building to edit"). The next tapped building enters edit mode. A tap on empty ground, or Cancel, leaves the pick. The sheet's Edit button enters edit mode directly. Both end in the same state.
+- **Why:** R10.1 wants two entry points, one at a time.
+- **Change:** `CityViewModel.beginEditPicking`.
+
+### Upgrade menu
+- **Task:** 5.8.
+- **Decision:** The Upgrade button expands a list of every upgrade not yet owned, each with cost, effects and, when blocked, the reason (needs buildings, upgrade running and so on). Only an available choice can be tapped. Real menu content beyond data is the later ticket.
+- **Why:** R22.4, R22.6.
+- **Change:** `CityViewModel.upgradeChoices`, `Views/BuildingSheetView.swift`.
+
+### Work left needs a goal
+- **Task:** 5.8.
+- **Decision:** Real-life work left needs today's goal for the source. It uses the goal fixed by the latest sync, else the fixed goal in data (steps). With neither, and workers present, the sheet says "Work left: unknown". With 0 workers it says "No workers". It never shows an effort number.
+- **Why:** R12.10; the goal is only known after a sync.
+- **Change:** `CityViewModel.workLeft`, `WorkLeftText`.
+
+### Hints
+- **Task:** 5.10.
+- **Decision:** A hint shows in the dialog box at the bottom of the screen, with a pulsing outline on the view that registered its id with `.hintTarget`. Registered ids: `header.resources`, `header.food`, `building.rings` (first scaffold), `building.badge` (needs workers), `building.readyBadge`. Hints queue behind any open presentation and show one at a time. A test checks every `target` in the data file is one of these ids. Settings holds only "Show tips" and "Show all tips again". The reusable `DialogBox` takes text, an optional portrait and a tap to continue; hint mode adds "Got it" and "Don't show tips". `BottomDrawer` takes any content and rises to half or two thirds.
+- **Why:** R23, R24.5.
+- **Change:** `Views/OverlayViews.swift`, `Views/HintTargets.swift`.
+
+### First run
+- **Task:** 5.11.
+- **Decision:** The intro is the script's first step, once per install (a `UserDefaults` flag survives a wiped save). The button runs the Health ask (skipped when the system already has an answer), then the ghost Hall appears; Confirm places it per the script's Hall start and runs a sync, which pays today so far. The notification ask stays a drawer after the first scaffold. A player with a saved city skips all of it. Debug reset brings the intro back. `AppContainer` no longer asks for Health on launch, except for a saved city that was never asked.
+- **Why:** R16.
+- **Change:** `CityViewModel.firstRunPhase`, `AppContainer.askForHealthAccess`.
+
+### Wired sync
+- **Task:** 5.12.
+- **Decision:** Nothing new in the sync path. `CityViewModel.handle` already feeds the wallet, badges, hints, modal and notification kinds. Tests cover it with hand-built reports.
+- **Why:** Done in stack 3.
+- **Change:** n/a.
