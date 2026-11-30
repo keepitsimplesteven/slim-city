@@ -2,177 +2,68 @@
 import SwiftUI
 import SlimCityCore
 
-/// Developer-only debug menu for exercising the economy/claim loop without
-/// walking around. DEBUG builds only. Pure UI + intent forwarding: every action
-/// goes through `CityViewModel`'s debug intents or `AppContainer`'s debug
-/// actions, which in turn use the frozen core APIs. No game rules live here.
+/// Developer-only debug menu (R29). DEBUG builds only. It fakes progress inside
+/// today, adds resources, resets, and resets the seen hints. It never fakes
+/// whole days and never edits paid progress.
 struct DebugPanel: View {
     let viewModel: CityViewModel
-    /// Optional: reset/simulate need the persistence store the container owns.
-    /// When nil (e.g. previews or a store-less container), those rows are
-    /// disabled and only in-memory crediting is available.
     let container: AppContainer?
 
     @Environment(\.dismiss) private var dismiss
-
-    // Add X of Y
-    @State private var creditType: ResourceType = .material
+    @State private var creditType: ResourceType = .wood
     @State private var creditAmount = 10
-
-    // Simulate
-    @State private var simDays = 1
-    @State private var lastSimResult: String?
-
-    // Reset
+    @State private var progress = 25
     @State private var showResetConfirm = false
-
-    // Resource mode (mirrors the container; the VM is the source of truth)
-    private var mode: ResourceMode { viewModel.resourceMode }
+    @State private var status = ""
 
     var body: some View {
         NavigationStack {
             Form {
-                modeSection
-                addResourceSection
-                simulateSection
-                resetSection
+                Section("Health feed") {
+                    Toggle("Use fake feed", isOn: Binding(
+                        get: { container?.useFakeFeed ?? false },
+                        set: { container?.setUseFakeFeed($0) }))
+                        .disabled(container == nil)
+                    Stepper("Progress: \(progress)% of every ring", value: $progress, in: 5...100, step: 5)
+                    Button("Add fake progress, then sync") {
+                        Task {
+                            container?.debugActions?.addFakeProgress(Decimal(progress) / 100)
+                            await container?.syncNow()
+                            status = "Synced."
+                        }
+                    }
+                    .disabled(container?.useFakeFeed != true)
+                    Button("Sync now") { Task { await container?.syncNow(); status = "Synced." } }
+                        .disabled(container == nil)
+                    if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
+                }
+                Section("Add resource") {
+                    Picker("Type", selection: $creditType) {
+                        ForEach(ResourceType.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    }
+                    Stepper("Amount: \(creditAmount)", value: $creditAmount, in: 1...10_000, step: 10)
+                    Button("Add \(creditAmount) \(creditType.rawValue)") {
+                        viewModel.debugAdd(creditType, amount: Decimal(creditAmount))
+                    }
+                }
+                Section {
+                    Button("Reset seen hints") { viewModel.debugResetHints() }
+                    Button("Reset all", role: .destructive) { showResetConfirm = true }
+                        .confirmationDialog("Reset the city?", isPresented: $showResetConfirm, titleVisibility: .visible) {
+                            Button("Reset everything", role: .destructive) {
+                                container?.debugResetFeed()
+                                viewModel.debugReset()
+                                viewModel.beginPlacement(GameData.hallID)
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Wipes the city, the log, paid progress and seen hints. This can't be undone.")
+                        }
+                }
             }
             .navigationTitle("Debug Menu")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
-
-    // MARK: Resource mode
-
-    private var modeSection: some View {
-        Section {
-            Picker("Mode", selection: Binding(
-                get: { mode },
-                set: { newMode in
-                    if let container { container.debugSetResourceMode(newMode) }
-                    else { viewModel.setResourceMode(newMode) }
-                }
-            )) {
-                Text("HealthKit").tag(ResourceMode.healthKit)
-                Text("Manual").tag(ResourceMode.manual)
-            }
-            .pickerStyle(.segmented)
-            if mode == .healthKit, let container {
-                Button("Sync HealthKit now") {
-                    Task { await container.syncHealthKit() }
-                }
-                Text(container.healthKitStatus)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            Text("Resource mode")
-        } footer: {
-            Text("HealthKit: Move ring -> up to 100 gold, Exercise -> up to 30 food, Stand -> up to 12 material per day. Each mode keeps its own wallet. Only the HealthKit wallet is saved; Manual resets when the app restarts.")
-        }
-    }
-
-    // MARK: Add X of Y resource
-
-    private var addResourceSection: some View {
-        Section {
-            Picker("Type", selection: $creditType) {
-                ForEach(ResourceType.allCases, id: \.self) { type in
-                    Text(label(for: type)).tag(type)
-                }
-            }
-            Stepper("Amount: \(creditAmount)", value: $creditAmount, in: 1...10_000, step: 10)
-            Button("Add \(creditAmount) \(label(for: creditType))") {
-                viewModel.debugCredit(creditType, amount: creditAmount)
-            }
-            .disabled(mode == .healthKit)
-        } header: {
-            Text("Add resource")
-        } footer: {
-            if mode == .healthKit {
-                Text("Manual mode only. In HealthKit mode, resources come from your activity.")
-            }
-        }
-    }
-
-    // MARK: Simulate X days
-
-    private var simulateSection: some View {
-        Section {
-            Stepper("Days: \(simDays)", value: $simDays, in: 1...30)
-            Button("Simulate \(simDays) day\(simDays == 1 ? "" : "s")") {
-                Task {
-                    let grant = await container?.debugSimulate(days: simDays)
-                    lastSimResult = describe(grant)
-                }
-            }
-            .disabled(container == nil)
-            if let lastSimResult {
-                Text(lastSimResult)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            Text("Simulate days")
-        } footer: {
-            Text("Credits yesterday's ring earnings times the number of days to the live wallet. Yesterday with no ring data earns nothing.")
-        }
-    }
-
-    // MARK: Reset all
-
-    private var resetSection: some View {
-        Section {
-            Button("Reset all", role: .destructive) {
-                showResetConfirm = true
-            }
-            .disabled(container == nil)
-            .confirmationDialog(
-                "Reset the city?",
-                isPresented: $showResetConfirm,
-                titleVisibility: .visible
-            ) {
-                Button("Reset everything", role: .destructive) {
-                    container?.debugReset()
-                    lastSimResult = nil
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Wipes the city, wallet, and ledger back to a fresh start. This can't be undone.")
-            }
-        } footer: {
-            Text("Starts a fresh game and clears saved state. Ledger rows are zeroed (the persistence API has no row delete).")
-        }
-    }
-
-    // MARK: Helpers
-
-    private func label(for type: ResourceType) -> String {
-        switch type {
-        case .material: return "Material"
-        case .gold:     return "Gold"
-        case .food:     return "Food"
-        }
-    }
-
-    private func describe(_ grant: ResourceBundle?) -> String {
-        guard let grant else { return "Couldn't read Health data." }
-        if grant.isEmpty { return "Nothing earned: no ring data for yesterday." }
-        return "Granted ⛏\(grant[.material]) 💰\(grant[.gold]) 🍃\(grant[.food])."
-    }
-}
-
-#Preview {
-    DebugPanel(
-        viewModel: CityViewModel(
-            state: GameState(wallet: ResourceBundle(material: 100, gold: 100, food: 100)),
-            catalog: .default
-        ),
-        container: nil
-    )
 }
 #endif
