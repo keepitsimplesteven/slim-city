@@ -2,49 +2,29 @@
 import Foundation
 import SlimCityCore
 
-/// App-layer debug actions that need the persistence store. DEBUG builds only;
-/// pure orchestration over the injected `LedgerStore`, with no new game rules
-/// and no new core or persistence APIs.
+/// Debug tools that need the fake Health feed (R29). DEBUG builds only.
 ///
-/// (Simulating days lives in `AppContainer.debugSimulate`: it reads yesterday's
-/// Activity rings and uses `ActivityGrant`, so it needs no store.)
-struct DebugActions: Sendable {
-    private let store: any LedgerStore
+/// They fake PROGRESS inside today, never whole days, and they never touch paid
+/// progress: the normal sync reads the fake feed and pays from it, exactly as it
+/// would from Health. Add-resources, reset and reset-hints live on `CityViewModel`.
+struct DebugActions {
+    let feed: FakeHealthProvider
+    let clock: Clock
+    let calendar: Calendar
 
-    init(store: any LedgerStore) {
-        self.store = store
+    init(feed: FakeHealthProvider, clock: Clock = SystemClock(), calendar: Calendar = .current) {
+        self.feed = feed
+        self.clock = clock
+        self.calendar = calendar
     }
 
-    /// Clears persisted game state and the ledger as far as the frozen
-    /// persistence API allows.
-    ///
-    /// Game state: fully reset by saving a fresh `GameState` — `saveGameState`
-    /// replaces the single stored city, so no delete API is needed. The fresh
-    /// wallet is one day's worth of each resource (`ActivityGrant.startingWallet`).
-    ///
-    /// Ledger: the frozen `LedgerStore` surface exposes `upsert` + `load` but NO
-    /// delete, so rows cannot be physically removed. We neutralize every entry
-    /// instead — zero metrics, unclaimed — which clears all claim state and
-    /// grant value. A truly empty table would need a new persistence API; per
-    /// the TODO we note that gap rather than widen the frozen set.
-    ///
-    /// - Returns: the fresh state that was persisted.
-    @discardableResult
-    func resetPersistedState(
-        freshWallet: ResourceBundle = ActivityGrant.startingWallet
-    ) throws -> GameState {
-        let fresh = GameState(wallet: freshWallet)
-        try store.saveGameState(fresh)
-
-        // Neutralize the ledger (no delete API — see doc comment).
-        for entry in try store.loadLedgerEntries() {
-            var cleared = entry
-            cleared.metrics = .zero
-            cleared.isClaimed = false
-            cleared.containsUserEnteredData = false
-            try store.upsertLedgerEntry(cleared)
-        }
-        return fresh
+    /// Adds a fraction of each ring to today (0.25 = a quarter of every ring),
+    /// stamped now, so the next sync pays it.
+    func addFakeProgress(_ fraction: Decimal) {
+        feed.addRingProgress(fraction, on: Days.today(clock, calendar: calendar), at: clock.now)
     }
+
+    /// Empties the fake feed.
+    func clearFeed() { feed.clear() }
 }
 #endif

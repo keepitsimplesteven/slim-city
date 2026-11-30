@@ -50,27 +50,28 @@ public final class BuildingEntityFactory {
     /// Builds an entity for a catalog model name: a clone of the loaded USDZ,
     /// otherwise a primitive placeholder. Never returns nil: a missing asset
     /// degrades to a box rather than an empty scene.
-    public func entity(forModelName modelName: String) -> Entity {
+    public func entity(forModelName modelName: String, footprint: Footprint = Footprint(w: 1, h: 1)) -> Entity {
         if let template = templates[modelName] {
             let container = Entity()
             container.addChild(template.clone(recursive: true))
             container.name = "building:\(modelName)"
             return container
         }
-        return primitiveEntity(for: modelName)
+        return primitiveEntity(for: modelName, footprint: footprint)
     }
 
-    /// Convenience overload that resolves the model name from a definition.
+    /// Convenience overload that resolves the model name from a definition. A
+    /// building with no USDZ draws a box the size of its footprint.
     public func entity(for definition: BuildingDefinition) -> Entity {
-        entity(forModelName: definition.modelName)
+        entity(forModelName: definition.modelName, footprint: definition.footprint)
     }
 
     /// A simple colored box used until real art is dropped in. Color is derived
     /// deterministically from the name so the three default buildings are
     /// visually distinct without hard-coding a per-building palette.
-    private func primitiveEntity(for modelName: String) -> Entity {
+    private func primitiveEntity(for modelName: String, footprint: Footprint) -> Entity {
         let mesh = MeshResource.generateBox(
-            width: 0.8, height: placeholderHeight, depth: 0.8, cornerRadius: 0.05
+            width: Float(footprint.w) - 0.2, height: placeholderHeight, depth: Float(footprint.h) - 0.2, cornerRadius: 0.05
         )
         let material = SimpleMaterial(
             color: Self.placeholderColor(for: modelName), roughness: 0.8, isMetallic: false
