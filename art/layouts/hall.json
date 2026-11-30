@@ -1,0 +1,561 @@
+{
+ "id": "hall",
+ "modelName": "hall",
+ "footprint": {
+  "w": 3,
+  "h": 3
+ },
+ "piecesPerTileSide": 2,
+ "parts": [
+  {
+   "id": "base_0_0",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -1.0,
+   "y": 0,
+   "z": -1.0
+  },
+  {
+   "id": "base_0_2",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -1.0,
+   "y": 0,
+   "z": 0.0
+  },
+  {
+   "id": "base_0_4",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -1.0,
+   "y": 0,
+   "z": 1.0
+  },
+  {
+   "id": "base_2_0",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.0,
+   "y": 0,
+   "z": -1.0
+  },
+  {
+   "id": "base_2_2",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.0,
+   "y": 0,
+   "z": 0.0
+  },
+  {
+   "id": "base_2_4",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.0,
+   "y": 0,
+   "z": 1.0
+  },
+  {
+   "id": "base_4_0",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 1.0,
+   "y": 0,
+   "z": -1.0
+  },
+  {
+   "id": "base_4_2",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 1.0,
+   "y": 0,
+   "z": 0.0
+  },
+  {
+   "id": "base_4_4",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 1.0,
+   "y": 0,
+   "z": 1.0
+  },
+  {
+   "id": "pole0_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "pole1_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "pole2_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "pole3_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_w0_0",
+   "piece": "wall",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_n0_0",
+   "piece": "wall",
+   "turn": 90,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_w0_1",
+   "piece": "wall-window-small",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_w0_2",
+   "piece": "wall",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": -0.25
+  },
+  {
+   "id": "w0_w0_3",
+   "piece": "wall-window-small",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_w0_4",
+   "piece": "wall",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_w0_5",
+   "piece": "wall-window-small",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_s0_5",
+   "piece": "wall-window-shutters",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -1.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_n1_0",
+   "piece": "wall-window-small",
+   "turn": 90,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_s1_5",
+   "piece": "wall-window-shutters",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_n2_0",
+   "piece": "wall",
+   "turn": 90,
+   "scale": 0.5,
+   "x": -0.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_s2_5",
+   "piece": "wall-door",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -0.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_n3_0",
+   "piece": "wall-window-small",
+   "turn": 90,
+   "scale": 0.5,
+   "x": 0.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_s3_5",
+   "piece": "wall-door",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 0.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_n4_0",
+   "piece": "wall",
+   "turn": 90,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_s4_5",
+   "piece": "wall-window-shutters",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_e5_0",
+   "piece": "wall",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_n5_0",
+   "piece": "wall-window-small",
+   "turn": 90,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": -1.25
+  },
+  {
+   "id": "w0_e5_1",
+   "piece": "wall-window-small",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_e5_2",
+   "piece": "wall",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": -0.25
+  },
+  {
+   "id": "w0_e5_3",
+   "piece": "wall-window-small",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_e5_4",
+   "piece": "wall",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_e5_5",
+   "piece": "wall-window-small",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "w0_s5_5",
+   "piece": "wall-window-shutters",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 1.25,
+   "y": 0.0,
+   "z": 1.25
+  },
+  {
+   "id": "roof_0_0",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": -1.0,
+   "y": 0.5,
+   "z": -1.0
+  },
+  {
+   "id": "roof_0_2",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": -1.0,
+   "y": 0.5,
+   "z": 0.0
+  },
+  {
+   "id": "roof_0_4",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": -1.0,
+   "y": 0.5,
+   "z": 1.0
+  },
+  {
+   "id": "roof_2_0",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 0.0,
+   "y": 0.5,
+   "z": -1.0
+  },
+  {
+   "id": "roof_2_2",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 0.0,
+   "y": 0.5,
+   "z": 0.0
+  },
+  {
+   "id": "roof_2_4",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 0.0,
+   "y": 0.5,
+   "z": 1.0
+  },
+  {
+   "id": "roof_4_0",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 1.0,
+   "y": 0.5,
+   "z": -1.0
+  },
+  {
+   "id": "roof_4_2",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 1.0,
+   "y": 0.5,
+   "z": 0.0
+  },
+  {
+   "id": "roof_4_4",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 1.0,
+   "y": 0.5,
+   "z": 1.0
+  },
+  {
+   "id": "banner_l",
+   "piece": "banner-red",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0,
+   "z": 1.7
+  },
+  {
+   "id": "banner_r",
+   "piece": "banner-red",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0,
+   "z": 1.7
+  },
+  {
+   "id": "chimney",
+   "piece": "chimney",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.5,
+   "y": 0.45,
+   "z": -0.5
+  }
+ ],
+ "stages": [
+  [
+   "base_0_0",
+   "base_0_2",
+   "base_0_4",
+   "base_2_0",
+   "base_2_2",
+   "base_2_4",
+   "base_4_0",
+   "base_4_2",
+   "base_4_4",
+   "pole0_0",
+   "pole1_0",
+   "pole2_0",
+   "pole3_0"
+  ],
+  [
+   "base_0_0",
+   "base_0_2",
+   "base_0_4",
+   "base_2_0",
+   "w0_w0_0",
+   "w0_n0_0",
+   "w0_w0_1",
+   "w0_w0_2",
+   "w0_w0_3",
+   "w0_w0_4",
+   "w0_w0_5",
+   "w0_s0_5",
+   "w0_n1_0",
+   "w0_s1_5",
+   "w0_n2_0",
+   "w0_s2_5",
+   "pole0_0",
+   "pole1_0",
+   "pole2_0",
+   "pole3_0"
+  ],
+  [
+   "base_0_0",
+   "base_0_2",
+   "w0_w0_0",
+   "w0_n0_0",
+   "w0_w0_1",
+   "w0_w0_2",
+   "w0_w0_3",
+   "w0_w0_4",
+   "w0_w0_5",
+   "w0_s0_5",
+   "w0_n1_0",
+   "w0_s1_5",
+   "w0_n2_0",
+   "w0_s2_5",
+   "w0_n3_0",
+   "w0_s3_5",
+   "w0_n4_0",
+   "w0_s4_5",
+   "w0_e5_0",
+   "w0_n5_0",
+   "w0_e5_1",
+   "w0_e5_2",
+   "w0_e5_3",
+   "w0_e5_4",
+   "w0_e5_5",
+   "w0_s5_5",
+   "roof_0_0",
+   "roof_0_2",
+   "roof_0_4",
+   "roof_2_0"
+  ],
+  [
+   "w0_w0_0",
+   "w0_n0_0",
+   "w0_w0_1",
+   "w0_w0_2",
+   "w0_w0_3",
+   "w0_w0_4",
+   "w0_w0_5",
+   "w0_s0_5",
+   "w0_n1_0",
+   "w0_s1_5",
+   "w0_n2_0",
+   "w0_s2_5",
+   "w0_n3_0",
+   "w0_s3_5",
+   "w0_n4_0",
+   "w0_s4_5",
+   "w0_e5_0",
+   "w0_n5_0",
+   "w0_e5_1",
+   "w0_e5_2",
+   "w0_e5_3",
+   "w0_e5_4",
+   "w0_e5_5",
+   "w0_s5_5",
+   "roof_0_0",
+   "roof_0_2",
+   "roof_0_4",
+   "roof_2_0",
+   "roof_2_2",
+   "roof_2_4",
+   "roof_4_0",
+   "roof_4_2",
+   "roof_4_4",
+   "banner_l",
+   "banner_r",
+   "chimney"
+  ]
+ ]
+}

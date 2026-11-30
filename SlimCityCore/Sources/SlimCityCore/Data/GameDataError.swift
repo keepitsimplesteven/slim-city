@@ -13,6 +13,8 @@ public enum GameDataError: Error, Equatable, Sendable {
     case unknownEffectTarget(building: String, target: String)
     case unknownStagePart(building: String, part: String)
     case wrongStageCount(building: String, count: Int)
+    /// A stage lists more parts than `art.partsLimit` (R25.6).
+    case tooManyStageParts(building: String, stage: Int, count: Int, limit: Int)
     case invalidFootprint(building: String)
     case unknownBadge(String)
     case unknownHintTrigger(hint: String, trigger: String)
