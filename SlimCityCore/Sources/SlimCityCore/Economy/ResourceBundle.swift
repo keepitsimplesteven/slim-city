@@ -77,9 +77,7 @@ public struct ResourceBundle: Equatable, Codable, Sendable, Hashable {
         var amounts: [ResourceType: Decimal] = [:]
         for (key, value) in raw {
             guard let type = ResourceType(rawValue: key) else {
-                throw DecodingError.dataCorrupted(.init(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "unknown resource \(key)"))
+                throw GameDataError.unknownResource(key)
             }
             amounts[type] = value
         }
