@@ -162,8 +162,11 @@ final class AppContainer {
         try? await Task.sleep(for: .seconds(5))        // let the scene build and settle
         let result = await FrameRateMeter().measure(seconds: 10)
         let maxParts = data.buildings.flatMap(\.art.stages).map(\.count).max() ?? 0
+        // A screen that is off (a locked phone) stops the display link: far fewer
+        // frames than a real run. Say so instead of printing a fake number.
+        let valid = result.frames >= 200
         let line = String(
-            format: "STRESS_RESULT buildings=%d fps_avg=%.1f fps_worst1pct=%.1f frames=%d seconds=%.1f device=%@ ios=%@ "
+            format: (valid ? "STRESS_RESULT" : "STRESS_INVALID_SCREEN_OFF") + " buildings=%d fps_avg=%.1f fps_worst1pct=%.1f frames=%d seconds=%.1f device=%@ ios=%@ "
                 + "pieces_per_tile_side=2 max_parts_per_stage=%d",
             placed, result.averageFPS, result.worstOnePercentFPS, result.frames, result.seconds,
             DeviceInfo.model, UIDevice.current.systemVersion, maxParts)
