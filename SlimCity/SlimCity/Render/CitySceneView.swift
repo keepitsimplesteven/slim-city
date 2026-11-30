@@ -172,7 +172,12 @@ final class CitySceneController {
         buildingsRoot.children.removeAll()
         for placed in viewModel.state.buildings {
             guard let definition = viewModel.definition(of: placed) else { continue }
-            let entity = factory.entity(for: definition)
+            let entity: Entity
+            switch viewModel.visual(for: placed) {
+            case .scaffold(let progress): entity = factory.scaffoldEntity(for: definition, progress: progress)
+            case .stage(let n): entity = factory.entity(for: definition, stage: n)
+            case .finished: entity = factory.entity(for: definition)
+            }
             place(entity, definition: definition, anchor: placed.anchor, rotation: placed.rotation)
             buildingsRoot.addChild(entity)
         }
