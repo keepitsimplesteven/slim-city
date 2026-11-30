@@ -22,6 +22,15 @@ enum T {
 }
 
 extension GameData {
+    /// A copy with other hooks, for tests that switch a hook on.
+    init(replacingHooks hooks: [String: Hook], of d: GameData) {
+        self.init(
+            schemaVersion: d.schemaVersion, resources: d.resources, earning: d.earning,
+            construction: d.construction, people: d.people, logRetentionDays: d.logRetentionDays,
+            grid: d.grid, costGrowth: d.costGrowth, buildings: d.buildings, badges: d.badges,
+            hints: d.hints, onboarding: d.onboarding, hud: d.hud, art: d.art, hooks: hooks)
+    }
+
     /// A copy with other buildings, for tests that need a custom definition.
     init(replacingBuildings buildings: [BuildingDefinition], of d: GameData) {
         self.init(
