@@ -2,8 +2,8 @@
 ///
 /// The platform-agnostic domain core for Slim City.
 ///
-/// This module contains ALL game logic: the resource economy, game/city state,
-/// build rules, the building catalog, and the daily health ledger. It has NO
+/// This module contains ALL game logic: the resource economy, city state,
+/// build rules, and the building catalog. It has NO
 /// dependencies on UIKit, SwiftUI, SceneKit, HealthKit, or SwiftData, so it can
 /// be unit-tested in isolation and reused unchanged as the rendering layer
 /// migrates (SwiftUI placeholder -> SceneKit isometric) and as persistence and
