@@ -25,6 +25,8 @@ public struct FoodReport: Equatable, Sendable {
     public var penaltyDue = false
     /// Intervals walked.
     public var intervals = 0
+
+    public init() {}
 }
 
 /// Food eaten at regular intervals (R8). Pure.
