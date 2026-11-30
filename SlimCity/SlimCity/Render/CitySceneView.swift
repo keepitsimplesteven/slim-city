@@ -58,6 +58,13 @@ final class CitySceneController {
         return mapper.gridPosition(atWorld: ground)
     }
 
+    /// The screen point of a footprint's center, for floating controls and badges.
+    func screenPoint(anchor: GridPosition, rotation: Int, footprint: Footprint, viewSize: CGSize) -> CGPoint {
+        let size = Grid.size(footprint, rotation: rotation)
+        let world = mapper.worldCenter(anchor: anchor, width: size.w, height: size.h)
+        return rig.screenPoint(ground: world, viewWidth: Double(viewSize.width), viewHeight: Double(viewSize.height))
+    }
+
     /// Aims the camera at the focus from the fixed isometric offset, and sets zoom.
     private func applyRig() {
         let focus = SIMD3<Float>(Float(rig.focus.x), 0, Float(rig.focus.y))
@@ -209,11 +216,13 @@ struct CitySceneView: View {
     @State private var controller: CitySceneController?
     @State private var lastDrag = CGSize.zero
     @State private var lastMagnification = 1.0
+    @State private var cameraTick = 0
 
     var body: some View {
         // Read what the scene draws here so SwiftUI re-runs `update` when it changes.
         let observed = (viewModel.state, viewModel.preview, viewModel.editingID)
         GeometryReader { geometry in
+            ZStack {
             RealityView { content in
                 let controller = CitySceneController(data: viewModel.data, bounds: viewModel.bounds)
                 await controller.preload()
@@ -244,6 +253,7 @@ struct CitySceneView: View {
                     )
                     lastDrag = drag.translation
                     controller?.pan(dx: step.width, dy: step.height, viewWidth: geometry.size.width)
+                    cameraTick += 1
                 }
                 .onEnded { _ in lastDrag = .zero }
             )
@@ -251,9 +261,14 @@ struct CitySceneView: View {
                 MagnifyGesture().onChanged { pinch in
                     controller?.zoom(by: pinch.magnification / lastMagnification)
                     lastMagnification = pinch.magnification
+                    cameraTick += 1
                 }
                 .onEnded { _ in lastMagnification = 1 }
             )
+            if let controller {
+                SceneOverlays(viewModel: viewModel, controller: controller, size: geometry.size, cameraTick: cameraTick)
+            }
+            }
         }
     }
 }
