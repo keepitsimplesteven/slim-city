@@ -32,6 +32,19 @@ public enum EffectsEngine {
         return product
     }
 
+    /// How many people a building can hold: its definition plus `capacity` adds.
+    public static func capacity(of building: PlacedBuilding, in state: CityState, catalog: BuildingCatalog) -> Int {
+        guard let def = catalog.definition(for: building.definitionID) else { return 0 }
+        let open = state.buildings.filter { $0.status == .open }
+        return capacity(def: def, effective: effects(of: building, def: def, among: open))
+    }
+
+    private static func capacity(def: BuildingDefinition, effective: [Effect]) -> Int {
+        def.workerCapacity + effective
+            .filter { $0.kind == .add && $0.target == "capacity" && !$0.perPerson }
+            .reduce(0) { $0 + Int(truncating: $1.amount as NSDecimalNumber) }
+    }
+
     /// Every effect that counts for a target, with how many times it repeats.
     private static func applied(
         target: String, in state: CityState, catalog: BuildingCatalog
@@ -41,9 +54,7 @@ public enum EffectsEngine {
         for building in open {
             guard let def = catalog.definition(for: building.definitionID) else { continue }
             let effective = effects(of: building, def: def, among: open)
-            let capacity = def.workerCapacity + effective
-                .filter { $0.kind == .add && $0.target == "capacity" && !$0.perPerson }
-                .reduce(0) { $0 + Int(truncating: $1.amount as NSDecimalNumber) }
+            let capacity = capacity(def: def, effective: effective)
             let people = min(building.stationed, capacity)
             for effect in effective where effect.target == target {
                 let repeats = effect.perPerson ? people : 1
