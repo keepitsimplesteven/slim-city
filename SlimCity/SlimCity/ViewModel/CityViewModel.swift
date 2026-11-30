@@ -110,6 +110,12 @@ public final class CityViewModel {
         paid = (try? store.loadPaid()) ?? PaidProgress()
         log = (try? StateLog(store: store)) ?? StateLog()
         hintState = (try? store.hintState()) ?? HintState()
+        if !needsFirstRun { fastForwardOnboarding() }
+    }
+
+    /// The first-run steps up to the notification ask are done once a city exists.
+    private func fastForwardOnboarding() {
+        while let step = onboarding.current, step.kind != "notificationAsk" { onboarding.advance() }
     }
 
     /// True until the first Hall is placed (R16.3).
@@ -211,6 +217,7 @@ public final class CityViewModel {
                 let result = try Onboarding.confirmHall(at: p.anchor, script: data.onboarding, data: data)
                 trackingStartedAt = clock.now
                 commit(result)
+                fastForwardOnboarding()
                 raise("hallPlaced")
             } else {
                 let result = try ConstructionEngine.place(
