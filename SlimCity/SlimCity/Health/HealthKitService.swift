@@ -2,52 +2,54 @@ import Foundation
 import SlimCityCore
 #if canImport(HealthKit)
 import HealthKit
-#endif
 
-/// Live `HealthDataProviding` backed by HealthKit.
+/// Live `HealthDataProviding` backed by HealthKit (R27).
 ///
-/// Reads three metrics — step count, active energy, exercise minutes — tallied
-/// per LOCAL day via `HKStatisticsCollectionQuery` anchored at local midnight
-/// with a 1-day interval, and supports passive updates via an observer query +
-/// background delivery. Results are converted to `DailyHealthSample` and are
-/// meant to be written into the ledger by `DailyClaimCoordinator` /
-/// `PersistenceController.upsertLedgerEntry(_:)`.
+/// Reads, all read-only:
+/// - the Move, Exercise and Stand rings and their goals (activity summaries);
+/// - active energy, exercise minutes, steps and stand hours as samples with
+///   start and end times, each flagged when the user typed it in;
+/// - the daily step total.
 ///
-/// The manual-entry anti-cheat predicate is recorded only: each day's
-/// `containsUserEnteredData` is set from `HKMetadataKeyWasUserEntered`, but the
-/// policy stays `.passthrough` (OFF) per the spec — the frozen `AntiCheatPolicy`
-/// decides whether to act on it later.
+/// Background delivery is enabled hourly on the sample types. Health may deliver
+/// less often, and background delivery for the activity summary itself is not
+/// documented, so a wake re-reads everything.
 ///
-/// Compiled only where HealthKit exists; the whole type is behind
-/// `#if canImport(HealthKit)` so the module still builds on platforms without it.
-#if canImport(HealthKit)
+/// NOT VERIFIED HEADLESS. HealthKit needs a device or a simulator with data, and
+/// background wake needs a real phone with the
+/// `com.apple.developer.healthkit.background-delivery` entitlement. The pure
+/// mapping to the Core engine is `SyncInputAdapter`, which is unit tested.
 public final class HealthKitService: HealthDataProviding, @unchecked Sendable {
     private let store: HKHealthStore
     private let calendar: Calendar
+    private let rings: ActivitySummaryService
 
     private let stepType = HKQuantityType(.stepCount)
     private let energyType = HKQuantityType(.activeEnergyBurned)
     private let exerciseType = HKQuantityType(.appleExerciseTime)
+    private let standType = HKCategoryType(.appleStandHour)
 
-    private var readTypes: Set<HKObjectType> { [stepType, energyType, exerciseType] }
+    private var readTypes: Set<HKObjectType> {
+        [HKObjectType.activitySummaryType(), HKObjectType.workoutType(), stepType, energyType, exerciseType, standType]
+    }
+
+    /// Sample types that can wake the app. The activity summary cannot.
+    private var observedTypes: [HKSampleType] { [stepType, energyType, exerciseType, standType] }
 
     public init(store: HKHealthStore = HKHealthStore(), calendar: Calendar = .current) {
         self.store = store
         self.calendar = calendar
+        self.rings = ActivitySummaryService(store: store, calendar: calendar)
     }
 
     public var isHealthDataAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
+    /// HealthKit never says whether read access was given. `.authorized` means
+    /// the ask was already made. Whether data comes back decides "blocked" (R17).
     public func authorizationStatus() async -> HealthAuthorizationStatus {
         guard isHealthDataAvailable else { return .denied }
-        // Read authorization can't be introspected directly; infer from the
-        // step type's request status.
-        let status = store.authorizationStatus(for: stepType)
-        switch status {
-        case .sharingAuthorized: return .authorized
-        case .sharingDenied:     return .denied
-        default:                 return .notDetermined
-        }
+        let status = try? await store.statusForAuthorizationRequest(toShare: [], read: readTypes)
+        return status == .unnecessary ? .authorized : .notDetermined
     }
 
     @discardableResult
@@ -57,113 +59,127 @@ public final class HealthKitService: HealthDataProviding, @unchecked Sendable {
         return await authorizationStatus()
     }
 
-    public func dailySamples(from start: DayKey, to end: DayKey) async throws -> [DailyHealthSample] {
+    public func days(from start: DayKey, to end: DayKey) async throws -> [HealthDay] {
         guard isHealthDataAvailable else { throw HealthDataError.unavailable }
-        guard let startDate = start.startOfDay(in: calendar) else {
-            throw HealthDataError.queryFailed("invalid start day")
-        }
-        let steps = try await collect(stepType, unit: .count(), from: startDate)
-        let energy = try await collect(energyType, unit: .kilocalorie(), from: startDate)
-        let exercise = try await collect(exerciseType, unit: .minute(), from: startDate)
+        guard let startDate = start.startOfDay(in: calendar),
+              let endDay = end.startOfDay(in: calendar),
+              let endDate = calendar.date(byAdding: .day, value: 1, to: endDay)
+        else { throw HealthDataError.queryFailed("invalid day range") }
 
-        // Merge the three per-day dictionaries into samples across [start, end].
-        var samples: [DailyHealthSample] = []
+        let ringDays = try await rings.rings(from: start, to: end)
+        let steps = try await dailySteps(from: startDate, to: endDate)
+        var samples: [RawSample] = []
+        samples += try await quantitySamples(energyType, .move, .kilocalorie(), startDate, endDate)
+        samples += try await quantitySamples(exerciseType, .exercise, .minute(), startDate, endDate)
+        samples += try await quantitySamples(stepType, .steps, .count(), startDate, endDate)
+        samples += try await standSamples(startDate, endDate)
+
+        var result: [HealthDay] = []
         var cursor = start
         while cursor <= end {
-            let metrics = HealthMetrics(
-                stepCount: Int(steps[cursor]?.value ?? 0),
-                activeEnergyKilocalories: energy[cursor]?.value ?? 0,
-                exerciseMinutes: exercise[cursor]?.value ?? 0
-            )
-            let userEntered =
-                (steps[cursor]?.userEntered ?? false) ||
-                (energy[cursor]?.userEntered ?? false) ||
-                (exercise[cursor]?.userEntered ?? false)
-            samples.append(DailyHealthSample(day: cursor, metrics: metrics, containsUserEnteredData: userEntered))
-            guard let nextDate = startOfNextDay(after: cursor) else { break }
-            cursor = DayKey(date: nextDate, calendar: calendar)
+            var day = HealthDay(day: cursor)
+            if let ring = ringDays.first(where: { $0.day == cursor }) {
+                day.moveKilocalories = ring.moveKilocalories
+                day.moveGoalKilocalories = ring.moveGoalKilocalories
+                day.exerciseMinutes = ring.exerciseMinutes
+                day.exerciseGoalMinutes = ring.exerciseGoalMinutes
+                day.standHours = ring.standHours
+                day.standGoalHours = ring.standGoalHours
+            }
+            day.steps = steps[cursor] ?? 0
+            day.samples = samples.filter { DayKey(date: $0.start, calendar: calendar) == cursor }
+            result.append(day)
+            guard let next = cursor.startOfDay(in: calendar).flatMap({ calendar.date(byAdding: .day, value: 1, to: $0) })
+            else { break }
+            cursor = DayKey(date: next, calendar: calendar)
         }
-        return samples
+        return result
     }
 
-    public func startObserving(onUpdate: @escaping @Sendable ([DailyHealthSample]) -> Void) async throws {
+    public func startObserving(onWake: @escaping @Sendable () -> Void) async throws {
         guard isHealthDataAvailable else { throw HealthDataError.unavailable }
-        for type in [stepType, energyType, exerciseType] {
-            let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, completion, _ in
-                guard let self else { completion(); return }
-                Task {
-                    let today = DayKey(date: Date(), calendar: self.calendar)
-                    let weekStartDate = self.startOfDay(daysAgo: 6, from: today)
-                    let week = weekStartDate.map { DayKey(date: $0, calendar: self.calendar) } ?? today
-                    if let samples = try? await self.dailySamples(from: week, to: today) {
-                        onUpdate(samples)
-                    }
-                    completion()
-                }
+        for type in observedTypes {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, _ in
+                onWake()
+                completion()
             }
             store.execute(query)
-            try await store.enableBackgroundDelivery(for: type, frequency: .daily)
+            try await store.enableBackgroundDelivery(for: type, frequency: .hourly)
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Queries
 
-    private struct DayValue { let value: Double; let userEntered: Bool }
-
-    /// Runs an anchored 1-day `HKStatisticsCollectionQuery` and returns a
-    /// per-DayKey sum. The user-entered flag is detected with a separate
-    /// predicate so the result carries the anti-cheat hint.
-    private func collect(_ type: HKQuantityType, unit: HKUnit, from startDate: Date) async throws -> [DayKey: DayValue] {
-        let anchor = calendar.startOfDay(for: startDate)
-        var interval = DateComponents(); interval.day = 1
-
-        let sum: [DayKey: Double] = try await withCheckedThrowingContinuation { continuation in
+    private func dailySteps(from start: Date, to end: Date) async throws -> [DayKey: Decimal] {
+        var interval = DateComponents()
+        interval.day = 1
+        let cal = calendar
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        return try await withCheckedThrowingContinuation { continuation in
             let query = HKStatisticsCollectionQuery(
-                quantityType: type,
-                quantitySamplePredicate: nil,
-                options: .cumulativeSum,
-                anchorDate: anchor,
-                intervalComponents: interval
-            )
+                quantityType: stepType, quantitySamplePredicate: predicate, options: .cumulativeSum,
+                anchorDate: cal.startOfDay(for: start), intervalComponents: interval)
             query.initialResultsHandler = { _, results, error in
-                if let error { continuation.resume(throwing: HealthDataError.queryFailed(error.localizedDescription)); return }
-                var out: [DayKey: Double] = [:]
-                results?.enumerateStatistics(from: anchor, to: Date()) { stat, _ in
-                    let key = DayKey(date: stat.startDate, calendar: self.calendar)
-                    out[key] = stat.sumQuantity()?.doubleValue(for: unit) ?? 0
+                if let error {
+                    continuation.resume(throwing: HealthDataError.queryFailed(error.localizedDescription))
+                    return
+                }
+                var out: [DayKey: Decimal] = [:]
+                results?.enumerateStatistics(from: start, to: end) { stat, _ in
+                    let count = stat.sumQuantity()?.doubleValue(for: .count()) ?? 0
+                    out[DayKey(date: stat.startDate, calendar: cal)] = Decimal(count)
                 }
                 continuation.resume(returning: out)
             }
             store.execute(query)
         }
-
-        // Second pass: flag days containing any manually-entered sample.
-        let entered = try await userEnteredDays(type, from: anchor)
-        return sum.reduce(into: [:]) { acc, pair in
-            acc[pair.key] = DayValue(value: pair.value, userEntered: entered.contains(pair.key))
-        }
     }
 
-    private func userEnteredDays(_ type: HKQuantityType, from anchor: Date) async throws -> Set<DayKey> {
-        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyWasUserEntered, operatorType: .equalTo, value: true)
+    private func quantitySamples(
+        _ type: HKQuantityType, _ source: Source, _ unit: HKUnit, _ start: Date, _ end: Date
+    ) async throws -> [RawSample] {
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
         return try await withCheckedThrowingContinuation { continuation in
-            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, error in
-                if error != nil { continuation.resume(returning: []); return }
-                let days = Set((samples ?? []).map { DayKey(date: $0.startDate, calendar: self.calendar) })
-                continuation.resume(returning: days)
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) {
+                _, results, error in
+                if let error {
+                    continuation.resume(throwing: HealthDataError.queryFailed(error.localizedDescription))
+                    return
+                }
+                let mapped = (results as? [HKQuantitySample] ?? []).map { sample in
+                    RawSample(
+                        source: source, start: sample.startDate, end: sample.endDate,
+                        value: Decimal(sample.quantity.doubleValue(for: unit)),
+                        userEntered: (sample.metadata?[HKMetadataKeyWasUserEntered] as? Bool) ?? false)
+                }
+                continuation.resume(returning: mapped)
             }
             store.execute(query)
         }
     }
 
-    private func startOfNextDay(after key: DayKey) -> Date? {
-        guard let date = key.startOfDay(in: calendar) else { return nil }
-        return calendar.date(byAdding: .day, value: 1, to: date)
-    }
-
-    private func startOfDay(daysAgo: Int, from key: DayKey) -> Date? {
-        guard let date = key.startOfDay(in: calendar) else { return nil }
-        return calendar.date(byAdding: .day, value: -daysAgo, to: date)
+    /// One sample per hour the user stood, worth 1 stand hour.
+    private func standSamples(_ start: Date, _ end: Date) async throws -> [RawSample] {
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(sampleType: standType, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) {
+                _, results, error in
+                if let error {
+                    continuation.resume(throwing: HealthDataError.queryFailed(error.localizedDescription))
+                    return
+                }
+                let stood = (results as? [HKCategorySample] ?? []).filter {
+                    $0.value == HKCategoryValueAppleStandHour.stood.rawValue
+                }
+                let mapped = stood.map {
+                    RawSample(
+                        source: .stand, start: $0.startDate, end: $0.endDate, value: 1,
+                        userEntered: ($0.metadata?[HKMetadataKeyWasUserEntered] as? Bool) ?? false)
+                }
+                continuation.resume(returning: mapped)
+            }
+            store.execute(query)
+        }
     }
 }
 #endif
