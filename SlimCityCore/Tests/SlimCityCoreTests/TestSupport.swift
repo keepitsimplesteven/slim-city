@@ -22,6 +22,15 @@ enum T {
 }
 
 extension GameData {
+    /// A copy with other people rules.
+    init(replacingPeople people: PeopleRules, of d: GameData) {
+        self.init(
+            schemaVersion: d.schemaVersion, resources: d.resources, earning: d.earning,
+            construction: d.construction, people: people, logRetentionDays: d.logRetentionDays,
+            grid: d.grid, costGrowth: d.costGrowth, buildings: d.buildings, badges: d.badges,
+            hints: d.hints, onboarding: d.onboarding, hud: d.hud, art: d.art, hooks: d.hooks)
+    }
+
     /// A copy with other hooks, for tests that switch a hook on.
     init(replacingHooks hooks: [String: Hook], of d: GameData) {
         self.init(
