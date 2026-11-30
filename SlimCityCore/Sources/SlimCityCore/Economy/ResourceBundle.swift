@@ -1,76 +1,93 @@
-/// An immutable, non-negative quantity of each resource type.
-///
-/// `ResourceBundle` is the core value type for the economy. It is used for
-/// wallet balances, building costs, and daily grants. All arithmetic returns a
-/// new bundle (value semantics) and quantities are clamped at zero so a wallet
-/// can never go negative.
-///
-/// Amounts are integers: resources are whole units, which keeps the economy
-/// deterministic and avoids floating-point drift in save files.
-public struct ResourceBundle: Equatable, Codable, Sendable, Hashable {
-    private var amounts: [ResourceType: Int]
+import Foundation
 
-    /// An empty bundle (zero of every resource).
+/// A non-negative quantity of each resource.
+///
+/// Amounts are `Decimal` so fractions stay exact and a cost check compares the
+/// exact amount (R1.6). Arithmetic returns a new bundle. `display` is the only
+/// place amounts are cut to whole numbers, and it truncates.
+///
+/// shortcut: Decimal is slower than Double. Fine at this scale; switch only if
+/// profiling says so.
+public struct ResourceBundle: Equatable, Codable, Sendable, Hashable {
+    private var amounts: [ResourceType: Decimal]
+
     public static let zero = ResourceBundle()
 
-    /// Creates a bundle. Missing resource types default to zero; any negative
-    /// input is clamped to zero.
-    public init(_ amounts: [ResourceType: Int] = [:]) {
-        var cleaned: [ResourceType: Int] = [:]
+    public init(_ amounts: [ResourceType: Decimal] = [:]) {
+        var cleaned: [ResourceType: Decimal] = [:]
         for type in ResourceType.allCases {
             cleaned[type] = max(0, amounts[type] ?? 0)
         }
         self.amounts = cleaned
     }
 
-    /// Convenience initializer for the three MVP resources.
-    public init(material: Int = 0, gold: Int = 0, food: Int = 0) {
-        self.init([.material: material, .gold: gold, .food: food])
+    public init(food: Decimal = 0, wood: Decimal = 0, stone: Decimal = 0, gold: Decimal = 0) {
+        self.init([.food: food, .wood: wood, .stone: stone, .gold: gold])
     }
 
-    /// The quantity of a single resource type (always >= 0).
-    public subscript(_ type: ResourceType) -> Int {
+    /// The exact amount of one resource (always >= 0).
+    public subscript(_ type: ResourceType) -> Decimal {
         amounts[type] ?? 0
     }
 
-    /// True when every resource is zero.
     public var isEmpty: Bool {
         ResourceType.allCases.allSatisfy { self[$0] == 0 }
     }
 
-    /// Returns a new bundle with `other` added component-wise.
+    /// The amount cut off (not rounded) to a whole number, for the screen.
+    public func display(_ type: ResourceType) -> Int {
+        var value = self[type]
+        var result = Decimal()
+        NSDecimalRound(&result, &value, 0, .down)
+        return NSDecimalNumber(decimal: result).intValue
+    }
+
     public func adding(_ other: ResourceBundle) -> ResourceBundle {
-        var result: [ResourceType: Int] = [:]
-        for type in ResourceType.allCases {
-            result[type] = self[type] + other[type]
-        }
-        return ResourceBundle(result)
+        combine(other) { $0 + $1 }
     }
 
-    /// Returns a new bundle with `other` subtracted component-wise, clamped at
-    /// zero. Use `canAfford(_:)` first if you need to know whether the full
-    /// amount was available.
+    /// Component-wise subtraction, clamped at zero. Call `canAfford` first when
+    /// the full amount must be there.
     public func subtracting(_ other: ResourceBundle) -> ResourceBundle {
-        var result: [ResourceType: Int] = [:]
-        for type in ResourceType.allCases {
-            result[type] = self[type] - other[type]
-        }
-        // ResourceBundle.init clamps negatives to zero.
-        return ResourceBundle(result)
+        combine(other) { $0 - $1 }
     }
 
-    /// True when this bundle has at least as much of every resource as `cost`.
+    public func scaled(by factor: Decimal) -> ResourceBundle {
+        ResourceBundle(amounts.mapValues { $0 * factor })
+    }
+
+    /// True when every resource is at least the cost, compared exactly.
     public func canAfford(_ cost: ResourceBundle) -> Bool {
         ResourceType.allCases.allSatisfy { self[$0] >= cost[$0] }
     }
 
-    // MARK: Operators
+    public static func + (lhs: ResourceBundle, rhs: ResourceBundle) -> ResourceBundle { lhs.adding(rhs) }
+    public static func - (lhs: ResourceBundle, rhs: ResourceBundle) -> ResourceBundle { lhs.subtracting(rhs) }
 
-    public static func + (lhs: ResourceBundle, rhs: ResourceBundle) -> ResourceBundle {
-        lhs.adding(rhs)
+    private func combine(_ other: ResourceBundle, _ op: (Decimal, Decimal) -> Decimal) -> ResourceBundle {
+        var result: [ResourceType: Decimal] = [:]
+        for type in ResourceType.allCases { result[type] = op(self[type], other[type]) }
+        return ResourceBundle(result)
     }
 
-    public static func - (lhs: ResourceBundle, rhs: ResourceBundle) -> ResourceBundle {
-        lhs.subtracting(rhs)
+    // MARK: Codable (a plain object keyed by resource id; missing keys are 0)
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode([String: Decimal].self)
+        var amounts: [ResourceType: Decimal] = [:]
+        for (key, value) in raw {
+            guard let type = ResourceType(rawValue: key) else {
+                throw DecodingError.dataCorrupted(.init(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "unknown resource \(key)"))
+            }
+            amounts[type] = value
+        }
+        self.init(amounts)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(Dictionary(uniqueKeysWithValues: amounts.map { ($0.key.rawValue, $0.value) }))
     }
 }
