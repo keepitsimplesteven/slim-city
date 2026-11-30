@@ -11,8 +11,8 @@ struct HeaderView: View {
 
     var body: some View {
         let model = viewModel.header
-        HStack(spacing: 12) {
-            HStack(spacing: 12) {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
                 ForEach(ResourceType.allCases, id: \.self) { type in
                     resourceButton(type, model: model)
                 }
@@ -24,8 +24,10 @@ struct HeaderView: View {
             Button { viewModel.openSettings() } label: { Image(systemName: "gearshape") }
                 .accessibilityLabel("Settings")
         }
-        .font(.headline.monospacedDigit())
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .font(.footnote.monospacedDigit())
+        .lineLimit(1)                       // a number never wraps to a second line
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, 12).padding(.vertical, 10)
         .background(.ultraThinMaterial, in: Capsule())
         .task(id: model.floatingGains) {
             // The minimal payout form: show "+N" for a moment, then clear it.
