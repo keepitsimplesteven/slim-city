@@ -78,6 +78,10 @@ extension GameData {
             if b.art.stages.count != 4 {
                 throw GameDataError.wrongStageCount(building: b.id, count: b.art.stages.count)
             }
+            for (index, stage) in b.art.stages.enumerated() where stage.count > art.partsLimit {
+                throw GameDataError.tooManyStageParts(
+                    building: b.id, stage: index + 1, count: stage.count, limit: art.partsLimit)
+            }
             for part in b.art.stages.flatMap({ $0 }) where !b.art.parts.contains(part) {
                 throw GameDataError.unknownStagePart(building: b.id, part: part)
             }
