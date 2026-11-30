@@ -38,3 +38,19 @@ All numbers live in `data.json`. Round 1 output: `round1-output.txt`. Round 2: `
 - A light player is short on food on 5 to 7 days and in rescue on 14 to 19 days. Food is the thing that stops a light player.
 - Gold still piles up (2,500 at the end for a normal player), even at 100 a day. Costs in gold are small. Next: either raise gold costs or cut the Bank/gold use.
 - With one construction worker, side work barely happens. The Carpenter is the unlock for building while the Hall builds.
+
+## Correction after round 2
+There is no effort number. A Hall upgrade now pays `hall.cost` up front and its bars equal that cost (`data.json`, key `hall.cost`; it was `effort`). With the old effort values as costs, a normal player reaches Hall 2 on day 17 to 18, not day 8, because the cost must be saved first and people keep eating. The Hall costs need to come down in play tests or round 3. The tables above this section used the old rule.
+
+## Round 4: Hall costs lowered
+`hall.cost` is now level 2: food 200, wood 60, stone 24, gold 200. Level 3 is x2, level 4 x4, level 5 about x6.5. Output: `round4-output.txt`.
+- Normal player: Hall 2 on day 8, Hall 3 on day 19 to 21, Hall 4 rarely in 28 days.
+- Perfect player: Hall 2 on day 7, Hall 3 on day 17.
+- Hard player (150%): Hall 2 on day 5, Hall 3 on day 10 to 13.
+- Light player (50%): Hall 2 only around day 22, in 4 to 12 of 30 runs.
+
+## Round 5: food eaten halved
+People now eat 12 food a day (was 24). Hall costs went up x1.5 to keep a normal player at Hall 2 near day 8 (level 2: food 300, wood 90, stone 36, gold 300). Output: `round5-output.txt`.
+- Light player (50%): Hall 2 around day 18 (was 22 and rare). Hungry days fall to about 1 and food rescue to about 4.
+- Light player is now held back by wood and stone, not food.
+- Floor: even with free food a light player needs about day 11, since bars fill from half-closed rings.

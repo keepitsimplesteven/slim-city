@@ -40,3 +40,5 @@ How does gold work? Steps are the proxy. Decide: how steps map to gold, the cap,
 - `11`: base values (gold 1,000, others 100).
 - `10`: steps need their own progress source in the sync path, with a data goal.
 - New fog: gold exchange (see map).
+
+**Update from ticket 11:** the gold base is now 100 per full ring (10,000 steps), which is 100 steps per gold. The 1,000 above is superseded. Other bases are food 100, wood 30, stone 12.

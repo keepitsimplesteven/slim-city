@@ -14,7 +14,7 @@
   "worker_curve": [0, 1.0, 1.5, 1.8],
   "max_workers_per_scaffold": 3,
   "limit_scaffolds_to_workers": true,
-  "food_per_person_day": 24,
+  "food_per_person_day": 12,
   "food_rescue": {"enabled": true, "trigger_days": 1.0, "max_auto_farms": 4},
   "start": {"people": 1, "wallet": {"food": 0, "wood": 30, "stone": 0, "gold": 100}},
   "hall": {
@@ -22,11 +22,11 @@
     "people_per_level": 1,
     "construction_workers": 1,
     "requires": {"1": ["house", "farm"], "2": ["mill", "quarry"], "3": ["board"], "4": ["market", "bank"]},
-    "effort": {
-      "2": {"food": 600,  "wood": 180, "stone": 72,  "gold": 600},
-      "3": {"food": 1200, "wood": 360, "stone": 144, "gold": 1200},
-      "4": {"food": 2400, "wood": 720, "stone": 288, "gold": 2400},
-      "5": {"food": 4000, "wood": 1200, "stone": 480, "gold": 4000}
+    "cost": {
+      "2": {"food": 300,  "wood": 90,  "stone": 36,  "gold": 300},
+      "3": {"food": 600,  "wood": 180, "stone": 72,  "gold": 600},
+      "4": {"food": 1200, "wood": 360, "stone": 144, "gold": 1200},
+      "5": {"food": 2000, "wood": 600, "stone": 240, "gold": 2000}
     }
   },
   "buildings": {

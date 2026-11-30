@@ -68,3 +68,5 @@ Neither is built in the MVP. They are listed in ticket 11.
 ## Amended by ticket 14 (round 2)
 
 Effort is not a visible metric. The player sees, per cost resource, "x of y gathered" and the real-life work left. A builder assembles at 2x the gathering rate (data). Worker count changes the time left.
+
+**Clarification (Steven):** there is no separate effort number anywhere, including the Hall. The bar for each resource is the cost of that resource. A Hall upgrade pays its (large) resource cost up front and fills ring bars like any build.
