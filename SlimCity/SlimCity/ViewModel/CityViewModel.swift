@@ -30,7 +30,11 @@ public struct HeaderModel: Equatable, Sendable {
     public let peopleTotal: Int
     /// Food at or below 0 shows red.
     public let foodIsRed: Bool
+    /// Resources at today's daily max: the header number changes color (R18.3).
+    public let capReached: Set<ResourceType>
     public let lastSyncAt: Date?
+    /// The floating "+N" of the minimal payout form (R19.3). Empty by default.
+    public let floatingGains: ResourceBundle
 }
 
 /// The bridge between the UI and the Core engines for the city screen (D9).
@@ -70,32 +74,58 @@ public final class CityViewModel {
     /// Hints waiting for the dialog box.
     public private(set) var hintQueue: [HintRule] = []
     public private(set) var onboarding: OnboardingState
+    /// Footer Edit was pressed: the next building tapped is the one to edit (R10.1).
+    public private(set) var editPicking = false
+    /// The floating "+N" gains, only with the minimal payout form (R19.3).
+    public private(set) var floatingGains: ResourceBundle = .zero
+    private var floatingSince: Date?
+    private var collectedToday = CollectedToday()
 
     public let data: GameData
     public let router: Router
     /// Set by the app: asks the system for notification permission (R16.8).
     public var requestNotifications: (@MainActor () async -> Bool)?
+    /// Set by the app: shows the system Health ask (R16.2). Skips itself when
+    /// the system already has an answer.
+    public var requestHealthAccess: (@MainActor () async -> Void)?
+    /// Set by the app: runs a sync right after the first Hall is placed, which
+    /// pays today's progress so far (R16.5).
+    public var onHallPlaced: (@MainActor () -> Void)?
     private let store: PersistenceController?
     private let clock: Clock
     private let defaults: UserDefaults
+    private let calendar: Calendar
     private static let notificationAskedKey = "slimcity.notificationAsked"
+    private static let introSeenKey = "slimcity.introSeen"
+    private static let collectedTodayKey = "slimcity.collectedToday"
+    /// Syncs landing within this many seconds merge into one floating "+N".
+    private static let floatingMergeSeconds: TimeInterval = 30
 
     /// - Parameter store: nil keeps everything in memory (previews, tests).
     public init(
         data: GameData, store: PersistenceController? = nil, router: Router,
-        clock: Clock = SystemClock(), defaults: UserDefaults = .standard
+        clock: Clock = SystemClock(), defaults: UserDefaults = .standard, calendar: Calendar = .current
     ) {
         self.data = data
         self.store = store
         self.router = router
         self.clock = clock
         self.defaults = defaults
+        self.calendar = calendar
         self.state = CityState()
         self.log = StateLog()
         self.paid = PaidProgress()
         self.hintState = HintState()
         self.onboarding = OnboardingState(script: data.onboarding)
+        self.collectedToday = defaults.data(forKey: Self.collectedTodayKey)
+            .flatMap { try? JSONDecoder().decode(CollectedToday.self, from: $0) } ?? CollectedToday()
         reload()
+        // The intro shows once per install, even for a wiped save (R16.1, R16.7).
+        if needsFirstRun, defaults.bool(forKey: Self.introSeenKey) { skipToPlaceHall() }
+    }
+
+    private func skipToPlaceHall() {
+        while let step = onboarding.current, step.kind != "placeHall" { onboarding.advance() }
     }
 
     /// Reads everything saved. No saved city means first run.
@@ -130,8 +160,45 @@ public final class CityViewModel {
             peopleUsed: people.stationed + people.working,
             peopleTotal: people.total,
             foodIsRed: state.wallet[.food] <= 0,
-            lastSyncAt: lastSyncAt)
+            capReached: Set(ResourceType.allCases.filter { resourceMaxReached($0) }),
+            lastSyncAt: lastSyncAt,
+            floatingGains: floatingGains)
     }
+
+    private var todayKey: DayKey { DayKey(date: clock.now, calendar: calendar) }
+
+    private func resourceProgress(_ type: ResourceType) -> Decimal {
+        guard let rule = data.rule(for: type) else { return 0 }
+        return paid.paidAmount(rule.source, todayKey)
+    }
+
+    private func resourceMaxReached(_ type: ResourceType) -> Bool {
+        resourceProgress(type) >= data.earning.cap
+    }
+
+    /// The popover under a resource number (R18.2).
+    public func resourcePopover(_ type: ResourceType) -> ResourcePopoverModel {
+        let cap = data.earning.cap
+        let progress = min(resourceProgress(type), cap)
+        let remaining = cap > 0 ? (cap - progress) / cap * 100 : 0
+        return ResourcePopoverModel(
+            resource: type,
+            collectedToday: collectedToday.amounts(on: todayKey).display(type),
+            percentRemaining: remaining.truncatedInt,
+            maxReached: progress >= cap)
+    }
+
+    /// The popover under the people count (R18.5).
+    public var peoplePopover: PeoplePopoverModel { PeoplePopover.make(state: state, data: data) }
+
+    /// The sync-icon text and fade (R18.6).
+    public func syncAgeText(now: Date) -> String { SyncAge.text(last: lastSyncAt, now: now) }
+    public func syncAgeOpacity(now: Date) -> Double {
+        SyncAge.opacity(last: lastSyncAt, now: now, fadeMinutes: data.hud.syncFadeMinutes)
+    }
+
+    /// The color name for a resource at its daily max, from data (R18.3).
+    public var capColorName: String { data.hud.capColor }
 
     public var badges: [UUID: [BadgeInstance]] {
         BadgeEvaluator.all(in: state, hungry: state.wallet[.food] <= 0, data: data)
@@ -197,7 +264,9 @@ public final class CityViewModel {
         } else if let id = editingID {
             editMove(to: cell, id: id)
         } else if let b = state.buildings.first(where: { cells(of: $0).contains(cell) }) {
-            openSheet(b.id)
+            if editPicking { beginEdit(b.id) } else { openSheet(b.id) }
+        } else if editPicking {
+            editPicking = false     // a tap on empty ground leaves the pick
         }
     }
 
@@ -219,6 +288,7 @@ public final class CityViewModel {
                 commit(result)
                 fastForwardOnboarding()
                 raise("hallPlaced")
+                onHallPlaced?()
             } else {
                 let result = try ConstructionEngine.place(
                     p.definitionID, anchor: p.anchor, rotation: p.rotation, in: state, data: data)
@@ -249,8 +319,8 @@ public final class CityViewModel {
     public func removeWorker(_ id: UUID) { run { try ConstructionEngine.removeWorker(id, in: self.state) } }
     public func addStationed(_ id: UUID) { run { try ConstructionEngine.addStationed(id, in: self.state, data: self.data) } }
     public func removeStationed(_ id: UUID) { run { try ConstructionEngine.removeStationed(id, in: self.state) } }
-    public func startUpgrade(_ id: UUID) {
-        run { try ConstructionEngine.startUpgrade(id, in: self.state, data: self.data) }
+    public func startUpgrade(_ id: UUID, node: String? = nil) {
+        run { try ConstructionEngine.startUpgrade(id, node: node, in: self.state, data: self.data) }
         afterPlacement()
     }
     /// Cancels a scaffold. The UI warns first (R12.9).
@@ -258,10 +328,77 @@ public final class CityViewModel {
     /// The "!" tap: cut the ribbon.
     public func openBuilding(_ id: UUID) { run { try ConstructionEngine.open(id, in: self.state) } }
 
+    // MARK: Building sheet models (R22)
+
+    /// Which body the sheet shows, and the upgrade parts (R22.1, R22.5).
+    public func sheetModel(for b: PlacedBuilding) -> SheetModel {
+        let upgrade: Bool = { if case .upgrade = b.scaffold?.target { return true } else { return false } }()
+        let kind: SheetBodyKind
+        switch b.status {
+        case .scaffold: kind = .scaffold
+        case .ready: kind = .ready
+        case .open:
+            let feature = definition(of: b)?.featureId
+            kind = (feature != nil && !FeatureRegistry.isRegistered(feature!)) ? .stub : .open
+        }
+        return SheetModel(
+            kind: kind, upgradeInProgress: upgrade && b.status == .open && b.scaffold?.ready == false,
+            upgradeReady: upgrade && b.scaffold?.ready == true)
+    }
+
+    /// The Upgrade menu: every upgrade not yet owned, with why it cannot start
+    /// (R22.4). Menu content beyond the data is a later ticket (R22.6).
+    public func upgradeChoices(for id: UUID) -> [UpgradeChoice] {
+        guard let b = state.building(id), let def = definition(of: b) else { return [] }
+        return def.upgrades.filter { !b.upgradesOwned.contains($0.id) }.map { node in
+            do {
+                try Placement.checkUpgrade(buildingID: id, nodeID: node.id, in: state, data: data)
+                return UpgradeChoice(node: node, blockedBy: nil)
+            } catch {
+                return UpgradeChoice(node: node, blockedBy: error as? PlacementError ?? .wrongStatus)
+            }
+        }
+    }
+
+    /// Today's goal for a source: the one fixed for today, else the data value.
+    private func goal(for source: Source) -> Decimal? {
+        if let fixed = paid.goals[PaidKey(source: source, day: todayKey)], fixed > 0 { return fixed }
+        for type in ResourceType.allCases {
+            if let rule = data.rule(for: type), rule.source == source, case .fixed(let n) = rule.goal { return n }
+        }
+        return nil
+    }
+
+    /// Real-life work left for one cost bar (R12.10). Nil when the goal is not
+    /// known yet (no sync has seen today's goal).
+    public func workLeft(_ scaffold: Scaffold, _ resource: ResourceType) -> WorkLeft? {
+        guard let rule = data.rule(for: resource), let goal = goal(for: rule.source) else {
+            return scaffold.workers == 0 && scaffold.cost[resource] > scaffold.gathered[resource] ? .noWorkers : nil
+        }
+        return RealLifeWork.left(resource, scaffold: scaffold, goal: goal, data: data)
+    }
+
+    /// Build progress for the art stages: gathered over cost (R25.1).
+    public func buildProgress(_ scaffold: Scaffold) -> Decimal {
+        let cost = ResourceType.allCases.reduce(Decimal(0)) { $0 + scaffold.cost[$1] }
+        guard cost > 0 else { return 0 }
+        return ResourceType.allCases.reduce(Decimal(0)) { $0 + scaffold.gathered[$1] } / cost
+    }
+
     // MARK: Edit mode (R10)
+
+    /// The footer Edit button: pick the building to edit by tapping it.
+    public func beginEditPicking() {
+        guard editingID == nil, preview == nil, !state.buildings.isEmpty else { return }
+        editPicking = true
+        router.dismiss()
+    }
+
+    public func cancelEditPicking() { editPicking = false }
 
     public func beginEdit(_ id: UUID) {
         guard editingID == nil, state.building(id) != nil else { return }
+        editPicking = false
         editingID = id
         deleteArmed = false
         preview = nil
@@ -299,6 +436,35 @@ public final class CityViewModel {
         deleteArmed = false
     }
 
+    // MARK: First run (R16)
+
+    /// What the first-run flow shows now. Driven by the onboarding script.
+    public var firstRunPhase: FirstRunPhase {
+        guard needsFirstRun else { return .done }
+        switch onboarding.current?.kind {
+        case "intro":
+            let step = onboarding.current
+            return .intro(text: step?.text ?? "", button: step?.button ?? "Continue")
+        case "healthAsk": return .healthAsk
+        default: return .ghostHall
+        }
+    }
+
+    /// The intro button: ask for Health access, then show the ghost Hall.
+    public func continueFromIntro() async {
+        guard case .intro = firstRunPhase else { return }
+        defaults.set(true, forKey: Self.introSeenKey)
+        onboarding.advance()                 // intro -> healthAsk
+        await requestHealthAccess?()
+        onboarding.advance()                 // healthAsk -> placeHall
+        beginPlacement(GameData.hallID)
+    }
+
+    /// Shows the ghost Hall when the first run has reached it.
+    public func ensureGhostHall() {
+        if firstRunPhase == .ghostHall, preview == nil { beginPlacement(GameData.hallID) }
+    }
+
     // MARK: Sync results
 
     /// Takes the outcome of a live sync. Returns the notification kinds the app
@@ -322,14 +488,44 @@ public final class CityViewModel {
             food = report.food
             lastSyncAt = report.at
             log = report.log
+            noteCollected(report)
             if !report.collected.isEmpty {
-                collected = report.collected
-                if !router.isBlocked { router.present(.collected(report.collected)) }
+                if data.hud.payoutForm == "minimal" {
+                    mergeFloating(report.collected.gained, at: report.at)
+                } else {
+                    collected = report.collected
+                    if !router.isBlocked { router.present(.collected(report.collected)) }
+                }
             }
             if !report.result.readyIDs.isEmpty { raise("firstReady") }
             if state.wallet[.food] <= 0 { raise("foodZero") }
             return NotificationPlanner.kinds(for: report)
         }
+    }
+
+    /// Adds this sync to "x collected today" and saves it.
+    private func noteCollected(_ report: SyncReport) {
+        let day = DayKey(date: report.at, calendar: calendar)
+        collectedToday = collectedToday.adding(report.result.payout, on: day)
+        if let encoded = try? JSONEncoder().encode(collectedToday) {
+            defaults.set(encoded, forKey: Self.collectedTodayKey)
+        }
+    }
+
+    /// Syncs close together merge into one floating "+N" (R19.3).
+    private func mergeFloating(_ gained: ResourceBundle, at time: Date) {
+        if let since = floatingSince, time.timeIntervalSince(since) <= Self.floatingMergeSeconds {
+            floatingGains = floatingGains + gained
+        } else {
+            floatingGains = gained
+        }
+        floatingSince = time
+    }
+
+    /// The view calls this when the "+N" has been shown.
+    public func clearFloating() {
+        floatingGains = .zero
+        floatingSince = nil
     }
 
     public func dismissCollected() {
@@ -369,6 +565,8 @@ public final class CityViewModel {
         hintQueue = []
         router.dismiss()
     }
+
+    public func openSettings() { router.present(.settings) }
 
     /// Settings: the "Show tips" switch.
     public func setTips(_ on: Bool) {
@@ -468,6 +666,11 @@ public final class CityViewModel {
         hintQueue = []
         onboarding = OnboardingState(script: data.onboarding)
         defaults.removeObject(forKey: Self.notificationAskedKey)
+        defaults.removeObject(forKey: Self.introSeenKey)
+        defaults.removeObject(forKey: Self.collectedTodayKey)
+        collectedToday = CollectedToday()
+        floatingGains = .zero
+        editPicking = false
         router.dismiss()
     }
 
