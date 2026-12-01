@@ -91,7 +91,7 @@ struct HeaderPopoverTests {
         #expect(model.collectedToday == 60)
         #expect(model.percentRemaining == 66)             // (1.5 - 0.5) / 1.5
         #expect(!model.maxReached)
-        #expect(model.text == "60 collected today, 66% remaining")
+        #expect(model.text.hasPrefix("Food: 60 collected today, 66% remaining"))
         #expect(!vm.header.capReached.contains(.food))
     }
 
@@ -101,7 +101,7 @@ struct HeaderPopoverTests {
         var paid = PaidProgress()
         paid.paid[PaidKey(source: .move, day: today)] = Decimal(string: "1.5")!
         vm.handle(.synced(report(vm, payout: ResourceBundle(food: 150), paid: paid, capReached: [.food])))
-        #expect(vm.resourcePopover(.food).text == "Daily max reached")
+        #expect(vm.resourcePopover(.food).text.hasPrefix("Food: Daily max reached"))
         #expect(vm.header.capReached == [.food])
         #expect(vm.capColorName == data.hud.capColor)
     }
@@ -735,5 +735,76 @@ struct SyncWiringTests {
         s.wallet = .zero
         vm.handle(.synced(report(vm, state: s)))
         #expect(vm.router.current == .dialog(data.hints.first { $0.id == "food" }!))
+    }
+}
+
+// MARK: - Feedback 1
+
+@Suite("Feedback 1 UI models")
+@MainActor
+struct Feedback1Tests {
+    @Test("a resource popover names the resource and the ring that feeds it")
+    func popoverNames() throws {
+        let vm = try vmWithHall()
+        var paid = PaidProgress()
+        paid.paid[PaidKey(source: .exercise, day: today)] = Decimal(string: "0.5")!
+        vm.handle(.synced(report(vm, payout: ResourceBundle(wood: 12), paid: paid)))
+        let m = vm.resourcePopover(.wood)
+        #expect(m.name == "Wood")
+        #expect(m.ring == "Exercise ring")
+        #expect(m.ringPercent == 50)
+        #expect(m.maxPercent == 150)
+        #expect(m.text.contains("Wood"))
+        #expect(m.text.contains("Exercise ring"))
+        #expect(vm.resourcePopover(.wood).icon == "res_wood")
+    }
+
+    @Test("at the daily max the popover still names the resource")
+    func maxNamed() throws {
+        let vm = try vmWithHall()
+        var paid = PaidProgress()
+        paid.paid[PaidKey(source: .move, day: today)] = Decimal(string: "1.5")!
+        vm.handle(.synced(report(vm, paid: paid, capReached: [.food])))
+        #expect(vm.resourcePopover(.food).text.hasPrefix("Food: Daily max reached"))
+    }
+
+    @Test("the daily summary lists every resource with its ring, progress and max")
+    func dailySummary() throws {
+        let vm = try vmWithHall()
+        var paid = PaidProgress()
+        paid.paid[PaidKey(source: .move, day: today)] = Decimal(string: "0.5")!
+        vm.handle(.synced(report(vm, payout: ResourceBundle(food: 60), paid: paid)))
+        let rows = vm.dailySummary.rows
+        #expect(rows.map(\.resourceName) == ["Food", "Wood", "Stone", "Gold"])
+        #expect(rows[0].ring == "Move ring")
+        #expect(rows[0].ringPercent == 50)
+        #expect(rows[0].collectedToday == 60)
+        #expect(rows[0].maxPercent == 150)
+        vm.openDailySummary()
+        #expect(vm.router.current == .dailySummary)
+    }
+
+    @Test("an upgrade shows its display name, effects, unlocked buildings and a bigger area")
+    func upgradeText() throws {
+        let vm = try vmWithHall()
+        let hall = try #require(vm.state.buildings.first)
+        let choice = try #require(vm.upgradeChoices(for: hall.id).first)
+        #expect(choice.title == "Village Hall Lv 2")
+        #expect(choice.unlocks.contains("Unlocks: Lumber mill, Quarry, Carpenter's Workshop"))  // from unlockLevel in data
+        #expect(choice.unlocks.contains("Build area: 10 x 10 (now 8 x 8)"))
+        let lv3 = try #require(vm.upgradeChoices(for: hall.id).first { $0.node.id == "hall.3" })
+        #expect(lv3.unlocks.contains("Unlocks: Mission board"))
+        #expect(lv3.needs == ["Lumber mill", "Quarry"])
+    }
+
+    @Test("stale data shows the note from the data file")
+    func stale() throws {
+        let vm = try vmWithHall()
+        #expect(vm.syncNote == data.hud.staleNote)                      // never synced
+        vm.handle(.synced(report(vm, at: t0)))
+        #expect(vm.syncNote == nil)
+        #expect(SyncAge.isStale(last: t0, now: t0.addingTimeInterval(Double(data.hud.staleSyncMinutes) * 60 + 1),
+                                staleMinutes: data.hud.staleSyncMinutes))
+        #expect(!SyncAge.isStale(last: t0, now: t0.addingTimeInterval(60), staleMinutes: data.hud.staleSyncMinutes))
     }
 }

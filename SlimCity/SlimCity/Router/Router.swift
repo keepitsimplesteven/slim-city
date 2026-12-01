@@ -27,6 +27,7 @@ public enum Route: Equatable, Sendable {
     case resourcePopover(ResourceType)
     case peoplePopover
     case syncPopover
+    case dailySummary
     case collected(CollectedPayload)
     case settings
     case drawer(DrawerContent)
