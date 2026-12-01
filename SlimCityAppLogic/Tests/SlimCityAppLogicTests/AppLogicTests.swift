@@ -584,10 +584,12 @@ struct CityViewModelTests {
         #expect(vm.state.building(farm.id)?.scaffold?.workers == 1)
         #expect(vm.header.peopleUsed == 1)
         #expect(vm.header.peopleTotal == 2)
-        vm.addWorker(farm.id)                       // cap is 1 until a workshop
+        vm.addWorker(farm.id)                       // the Hall gives a cap of 2
+        #expect(vm.state.building(farm.id)?.scaffold?.workers == 2)
+        vm.addWorker(farm.id)                       // 2 people, both working
         #expect(vm.lastError == .noWorkersFree)
         vm.removeWorker(farm.id)
-        #expect(vm.state.building(farm.id)?.scaffold?.workers == 0)
+        #expect(vm.state.building(farm.id)?.scaffold?.workers == 1)
     }
 
     @Test("tapping a building opens its sheet; edit mode locks every other building")
