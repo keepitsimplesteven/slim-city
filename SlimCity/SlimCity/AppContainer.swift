@@ -26,7 +26,7 @@ final class AppContainer {
     private let calendar = Calendar.current
 
     /// False while the app is in the background, so a background wake may notify.
-    var appIsActive = true
+    var appIsActive = false   // true once the app is in the foreground; a background wake leaves it false
 
     #if DEBUG
     /// The fake Health feed for DEBUG builds (R17.4).
@@ -117,13 +117,18 @@ final class AppContainer {
     }
 
     /// Background delivery wakes the app. Needs a device to verify.
-    private func startObservingIfNeeded() {
+    func startObservingIfNeeded() {
         guard !observing else { return }
         observing = true
         Task { [weak self] in
             guard let self else { return }
-            try? await self.provider.startObserving { [weak self] in
-                Task { @MainActor in await self?.syncNow() }
+            do {
+                try await self.provider.startObserving { [weak self] in
+                    await self?.syncNow()
+                }
+            } catch {
+                // Not authorized yet, for example. The next foreground tries again.
+                self.observing = false
             }
         }
     }

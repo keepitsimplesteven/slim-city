@@ -183,7 +183,7 @@ struct FakeHealthProviderTests {
         let fake = FakeHealthProvider()
         let box = WakeBox()
         try await fake.startObserving { box.hit() }
-        fake.triggerWake()
+        await fake.triggerWake()
         #expect(box.count == 1)
     }
 }
@@ -328,7 +328,7 @@ struct LiveSyncCoordinatorTests {
             func authorizationStatus() async -> HealthAuthorizationStatus { .authorized }
             func requestAuthorization() async throws -> HealthAuthorizationStatus { .authorized }
             func days(from start: DayKey, to end: DayKey) async throws -> [HealthDay] { throw HealthDataError.queryFailed("boom") }
-            func startObserving(onWake: @escaping @Sendable () -> Void) async throws {}
+            func startObserving(onWake: @escaping @Sendable () async -> Void) async throws {}
         }
         let r = try rig()
         let coordinator = LiveSyncCoordinator(provider: Broken(), store: r.store, data: data, clock: FixedClock(t0), calendar: utc)
