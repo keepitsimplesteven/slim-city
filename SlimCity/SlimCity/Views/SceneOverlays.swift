@@ -79,7 +79,7 @@ private struct BuildingMarkers: View {
                 HStack(spacing: 4) {
                     ForEach(ResourceType.allCases.filter { s.cost[$0] > 0 }, id: \.self) { type in
                         RingView(progress: progress(s, type)).frame(width: 20, height: 20)
-                            .overlay(Image(systemName: HeaderView.icon(type)).font(.system(size: 8)))
+                            .overlay(ResourceIcon(type: type, data: viewModel.data, size: 11))
                     }
                 }
                 .modifier(BadgeHintTarget(id: isFirstScaffold ? "building.rings" : nil))

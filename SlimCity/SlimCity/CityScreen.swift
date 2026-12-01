@@ -22,6 +22,13 @@ struct CityScreen: View {
 
             VStack(spacing: 8) {
                 HeaderView(viewModel: viewModel)
+                if !viewModel.needsFirstRun, let note = viewModel.syncNote {
+                    Text(note)
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
                 Spacer()
                 if let error = viewModel.lastError {
                     Text(Self.message(error))
@@ -77,6 +84,7 @@ struct CityScreen: View {
                 Button("Build") { viewModel.router.present(.buildCarousel) }
                 Button("Edit") { viewModel.beginEditPicking() }
                     .disabled(viewModel.state.buildings.isEmpty)
+                Button("Daily summary") { viewModel.openDailySummary() }
             }
             .buttonStyle(.borderedProminent)
         }
