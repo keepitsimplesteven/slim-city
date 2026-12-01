@@ -96,16 +96,25 @@ public final class HealthKitService: HealthDataProviding, @unchecked Sendable {
         return result
     }
 
-    public func startObserving(onWake: @escaping @Sendable () -> Void) async throws {
+    /// Registers an observer and hourly background delivery for every sample
+    /// type. One type failing does not stop the others. The wake is reported
+    /// to Health as handled only after the sync finishes, so iOS keeps the app
+    /// running long enough to finish it.
+    public func startObserving(onWake: @escaping @Sendable () async -> Void) async throws {
         guard isHealthDataAvailable else { throw HealthDataError.unavailable }
+        var firstError: Error?
         for type in observedTypes {
-            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, _ in
-                onWake()
-                completion()
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
+                guard error == nil else { completion(); return }
+                Task {
+                    await onWake()
+                    completion()
+                }
             }
             store.execute(query)
-            try await store.enableBackgroundDelivery(for: type, frequency: .hourly)
+            do { try await store.enableBackgroundDelivery(for: type, frequency: .hourly) } catch { firstError = firstError ?? error }
         }
+        if let firstError { throw HealthDataError.queryFailed(firstError.localizedDescription) }
     }
 
     // MARK: - Queries

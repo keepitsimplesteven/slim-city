@@ -3,7 +3,7 @@ import SwiftUI
 /// Root content for the iOS app. Hosts the city screen; app-level wiring
 /// (persistence, live sync, notifications) is assembled in `AppContainer`.
 struct ContentView: View {
-    @State private var container = AppContainer()
+    let container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {

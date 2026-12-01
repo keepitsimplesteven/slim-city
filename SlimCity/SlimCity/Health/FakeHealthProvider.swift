@@ -8,7 +8,7 @@ public final class FakeHealthProvider: HealthDataProviding, @unchecked Sendable 
     private let lock = NSLock()
     private var stored: [DayKey: HealthDay] = [:]
     private var status: HealthAuthorizationStatus
-    private var wake: (@Sendable () -> Void)?
+    private var wake: (@Sendable () async -> Void)?
     private let available: Bool
 
     public init(status: HealthAuthorizationStatus = .authorized, available: Bool = true) {
@@ -33,7 +33,7 @@ public final class FakeHealthProvider: HealthDataProviding, @unchecked Sendable 
         }
     }
 
-    public func startObserving(onWake: @escaping @Sendable () -> Void) async throws {
+    public func startObserving(onWake: @escaping @Sendable () async -> Void) async throws {
         lock.withLock { wake = onWake }
     }
 
@@ -81,8 +81,8 @@ public final class FakeHealthProvider: HealthDataProviding, @unchecked Sendable 
     public func clear() { lock.withLock { stored = [:] } }
 
     /// Calls the observer, as a background-delivery wake would.
-    public func triggerWake() {
+    public func triggerWake() async {
         let callback = lock.withLock { wake }
-        callback?()
+        await callback?()
     }
 }

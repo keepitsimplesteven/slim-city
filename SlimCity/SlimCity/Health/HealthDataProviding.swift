@@ -88,8 +88,10 @@ public protocol HealthDataProviding: Sendable {
     func days(from start: DayKey, to end: DayKey) async throws -> [HealthDay]
 
     /// Starts passive background delivery. `onWake` runs when Health reports new
-    /// samples, so the app can sync (R27.2). A no-op where unsupported.
-    func startObserving(onWake: @escaping @Sendable () -> Void) async throws
+    /// samples, so the app can sync (R27.2). Health is told the wake is handled
+    /// only after `onWake` returns, so the sync gets its background time.
+    /// A no-op where unsupported.
+    func startObserving(onWake: @escaping @Sendable () async -> Void) async throws
 }
 
 /// Errors surfaced by a health provider.
@@ -106,5 +108,5 @@ public struct UnavailableHealthProvider: HealthDataProviding {
     public func authorizationStatus() async -> HealthAuthorizationStatus { .denied }
     public func requestAuthorization() async throws -> HealthAuthorizationStatus { .denied }
     public func days(from start: DayKey, to end: DayKey) async throws -> [HealthDay] { [] }
-    public func startObserving(onWake: @escaping @Sendable () -> Void) async throws {}
+    public func startObserving(onWake: @escaping @Sendable () async -> Void) async throws {}
 }
