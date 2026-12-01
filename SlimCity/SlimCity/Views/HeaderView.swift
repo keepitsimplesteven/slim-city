@@ -46,16 +46,21 @@ struct HeaderView: View {
         let plus = model.floatingGains.display(type)
         return Button { router.present(.resourcePopover(type)) } label: {
             HStack(spacing: 2) {
-                Label("\(model.wallet[type] ?? 0)", systemImage: Self.icon(type))
+                ResourceIcon(type: type, data: viewModel.data)
+                Text("\(model.wallet[type] ?? 0)")
                 if plus > 0 { Text("+\(plus)").font(.caption) }
             }
             .foregroundStyle(color)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(viewModel.resourcePopover(type).name)
         .modifier(OptionalHintTarget(id: type == .food ? "header.food" : nil))
         .popover(isPresented: binding(.resourcePopover(type))) {
-            Text(viewModel.resourcePopover(type).text)
-                .padding()
+            HStack(alignment: .top, spacing: 8) {
+                ResourceIcon(type: type, data: viewModel.data)
+                Text(viewModel.resourcePopover(type).text)
+            }
+            .padding()
                 .presentationCompactAdaptation(.popover)
         }
     }
@@ -97,15 +102,6 @@ struct HeaderView: View {
         Binding(
             get: { router.current == route },
             set: { if !$0, router.current == route { router.dismiss() } })
-    }
-
-    static func icon(_ type: ResourceType) -> String {
-        switch type {
-        case .food: return "leaf.fill"
-        case .wood: return "tree.fill"
-        case .stone: return "mountain.2.fill"
-        case .gold: return "dollarsign.circle.fill"
-        }
     }
 }
 

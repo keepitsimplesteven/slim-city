@@ -11,7 +11,7 @@ struct RouteSheets: ViewModifier {
 
     private var sheetShowing: Bool {
         switch router.current {
-        case .buildingSheet, .settings, .drawer: return true
+        case .buildingSheet, .settings, .drawer, .dailySummary: return true
         default: return false
         }
     }
@@ -26,6 +26,8 @@ struct RouteSheets: ViewModifier {
                 BuildingSheetView(viewModel: viewModel, id: id, part: part)
             case .settings:
                 SettingsView(viewModel: viewModel)
+            case .dailySummary:
+                DailySummaryView(viewModel: viewModel)
             case .drawer(.notificationAsk):
                 NotificationAskView(viewModel: viewModel)
             default:
@@ -49,7 +51,7 @@ struct RouteOverlays: View {
                 switch viewModel.router.current {
                 case .collected(let payload):
                     Color.black.opacity(0.25).ignoresSafeArea().onTapGesture { viewModel.dismissCollected() }
-                    CollectedModalView(payload: payload) { viewModel.dismissCollected() }
+                    CollectedModalView(payload: payload, data: viewModel.data) { viewModel.dismissCollected() }
                 case .dialog(let hint):
                     if let anchor = targets[hint.target] {
                         let rect = proxy[anchor].insetBy(dx: -4, dy: -4)

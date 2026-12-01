@@ -121,11 +121,14 @@ struct BuildingSheetView: View {
             ForEach(viewModel.upgradeChoices(for: id)) { choice in
                 VStack(alignment: .leading, spacing: 2) {
                     Button { viewModel.startUpgrade(id, node: choice.id); showUpgrades = false } label: {
-                        Text("\(choice.node.id)  \(ResourceText.cost(choice.node.cost))")
+                        Text("\(choice.title)  \(ResourceText.cost(choice.node.cost))")
                     }
                     .disabled(choice.blockedBy != nil)
-                    ForEach(Array(choice.node.effects.enumerated()), id: \.offset) { _, e in
-                        Text(EffectText.describe(e)).font(.footnote)
+                    ForEach(choice.unlocks, id: \.self) { line in
+                        Text(line).font(.footnote)
+                    }
+                    if !choice.needs.isEmpty {
+                        Text("Needs: \(choice.needs.joined(separator: ", "))").font(.footnote)
                     }
                     if let why = choice.blockedBy { Text(CityScreen.message(why)).font(.footnote).foregroundStyle(.secondary) }
                 }

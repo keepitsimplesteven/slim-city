@@ -53,10 +53,27 @@ enum ResourceText {
     }
 }
 
+/// A resource's icon from the asset catalog. The image name is data
+/// (`resources.<id>.icon`); the icons are the Kenney Board Game Icons (CC0).
+struct ResourceIcon: View {
+    let type: ResourceType
+    let data: GameData
+    var size: CGFloat = 18
+
+    var body: some View {
+        Image(data.rule(for: type)?.icon ?? "")
+            .renderingMode(.template)
+            .resizable().scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 /// Centered collected modal (R19): gains, food eaten, daily max, time since the
 /// last collect. No build bars, no day ledger.
 struct CollectedModalView: View {
     let payload: CollectedPayload
+    let data: GameData
     let onDismiss: () -> Void
 
     var body: some View {
@@ -64,11 +81,14 @@ struct CollectedModalView: View {
         VStack(spacing: 10) {
             Text("Collected").font(.title2.bold())
             ForEach(view.gained, id: \.type) { entry in
-                Label("+\(entry.amount) \(entry.type.rawValue)", systemImage: HeaderView.icon(entry.type))
+                HStack {
+                    ResourceIcon(type: entry.type, data: data)
+                    Text("+\(entry.amount) \(data.rule(for: entry.type)?.displayName ?? entry.type.rawValue)")
+                }
             }
             if view.foodEaten > 0 { Label("Food eaten: \(view.foodEaten)", systemImage: "fork.knife") }
             ForEach(view.maxReached, id: \.self) { type in
-                Text("\(type.rawValue.capitalized): \(CollectedView.maxReachedText)").font(.footnote)
+                Text("\(data.rule(for: type)?.displayName ?? type.rawValue.capitalized): \(CollectedView.maxReachedText)").font(.footnote)
             }
             if let since = view.sinceLastText { Text(since).font(.footnote).foregroundStyle(.secondary) }
             Button("OK", action: onDismiss).buttonStyle(.borderedProminent)
