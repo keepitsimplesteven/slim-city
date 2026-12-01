@@ -78,7 +78,7 @@
         {
           "kind": "add",
           "target": "constructionWorkers",
-          "amount": 1,
+          "amount": 2,
           "scope": "self"
         }
       ],
@@ -1363,7 +1363,7 @@
           "gold": 100
         },
         "people": 1,
-        "constructionCap": 1,
+        "constructionCap": 2,
         "retroactiveDays": 1
       },
       {

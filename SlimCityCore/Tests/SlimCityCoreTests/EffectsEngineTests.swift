@@ -60,7 +60,7 @@ struct EffectsEngineTests {
     func nonResourceTargets() {
         let s = T.state(T.building("hall"), T.building("house"), T.building("house", upgrades: ["house.1"]))
         #expect(EffectsEngine.total(target: "people", in: s, catalog: T.catalog) == Decimal(6)) // hall 1 + house 2 + upgraded house 3
-        #expect(EffectsEngine.total(target: "constructionWorkers", in: s, catalog: T.catalog) == 1)
+        #expect(EffectsEngine.total(target: "constructionWorkers", in: s, catalog: T.catalog) == 2)
     }
 
     @Test("type scope reaches every open copy; the upgrade node counts once per copy")
