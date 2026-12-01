@@ -11,6 +11,15 @@ import SlimCityCore
 /// reached". It shows no base-rate line (R18.2).
 public struct ResourcePopoverModel: Equatable, Sendable {
     public let resource: ResourceType
+    /// "Wood": the name the player reads, from the data file.
+    public let name: String
+    /// Asset catalog image name for the icon, from the data file.
+    public let icon: String
+    /// The ring that feeds it, such as "Exercise ring".
+    public let ring: String
+    /// Today's ring progress and the daily max, in percent of the ring goal.
+    public let ringPercent: Int
+    public let maxPercent: Int
     /// What today's syncs paid for this resource, cut off to whole numbers.
     public let collectedToday: Int
     /// Share of today's daily max still open, 0 to 100, cut off.
@@ -18,10 +27,42 @@ public struct ResourcePopoverModel: Equatable, Sendable {
     public let maxReached: Bool
 
     public var text: String {
-        maxReached
-            ? "Daily max reached"
-            : "\(collectedToday) collected today, \(percentRemaining)% remaining"
+        let first = maxReached
+            ? "\(name): Daily max reached"
+            : "\(name): \(collectedToday) collected today, \(percentRemaining)% remaining"
+        return first + "\nFed by your \(ring): \(ringPercent)% of \(maxPercent)% daily max"
     }
+}
+
+/// What the player reads for each Health source (the rings, and steps).
+public enum RingText {
+    public static func label(_ source: Source) -> String {
+        switch source {
+        case .move: return "Move ring"
+        case .exercise: return "Exercise ring"
+        case .stand: return "Stand ring"
+        case .steps: return "Steps"
+        }
+    }
+}
+
+/// One line of the daily summary: a resource, the ring behind it, and today's
+/// progress against the daily max.
+public struct DailySummaryRow: Equatable, Sendable, Identifiable {
+    public let resource: ResourceType
+    public let resourceName: String
+    public let icon: String
+    public let ring: String
+    public let ringPercent: Int
+    public let maxPercent: Int
+    public let collectedToday: Int
+    public let maxReached: Bool
+    public var id: ResourceType { resource }
+}
+
+/// The daily summary screen: each ring and how it maps to a resource today.
+public struct DailySummaryModel: Equatable, Sendable {
+    public let rows: [DailySummaryRow]
 }
 
 /// The people popover (R18.5): food per interval, free people with their food,
@@ -77,6 +118,12 @@ public enum SyncAge {
         case ..<86_400: return "Last synced \(seconds / 3600) h ago"
         default: return "Last synced \(seconds / 86_400) d ago"
         }
+    }
+
+    /// True when never synced, or the last sync is older than `staleMinutes`.
+    public static func isStale(last: Date?, now: Date, staleMinutes: Int) -> Bool {
+        guard let last else { return true }
+        return now.timeIntervalSince(last) > Double(staleMinutes) * 60
     }
 
     /// 1 while fresh, lower once older than `fadeMinutes` (data, about 60).
@@ -173,7 +220,38 @@ public enum FeatureRegistry {
 public struct UpgradeChoice: Equatable, Sendable, Identifiable {
     public let node: UpgradeNode
     public let blockedBy: PlacementError?
+    /// The display name, such as "Village Hall Lv 2".
+    public let title: String
+    /// What the upgrade gives: effects, buildings it unlocks, a bigger area.
+    public let unlocks: [String]
+    /// Display names of the buildings the city must own first.
+    public let needs: [String]
     public var id: String { node.id }
+
+    public init(node: UpgradeNode, blockedBy: PlacementError?, title: String? = nil,
+                unlocks: [String] = [], needs: [String] = []) {
+        self.node = node
+        self.blockedBy = blockedBy
+        self.title = title ?? node.title
+        self.unlocks = unlocks
+        self.needs = needs
+    }
+}
+
+public enum UpgradeText {
+    /// Effects, newly buildable buildings and area growth for one upgrade node.
+    /// A Hall upgrade node `hall.N` makes Hall level N (data: `unlockLevel`,
+    /// `grid`).
+    public static func unlocks(_ node: UpgradeNode, of building: BuildingDefinition, state: CityState, data: GameData) -> [String] {
+        var lines = node.effects.map(EffectText.describe)
+        guard building.id == GameData.hallID, let level = Int(node.id.split(separator: ".").last ?? "") else { return lines }
+        let names = data.buildings.filter { $0.unlockLevel == level }.map(\.displayName)
+        if !names.isEmpty { lines.append("Unlocks: " + names.joined(separator: ", ")) }
+        let old = Grid.side(data.grid, hallLevel: max(1, state.hallLevel))
+        let new = Grid.side(data.grid, hallLevel: level)
+        if new > old { lines.append("Build area: \(new) x \(new) (now \(old) x \(old))") }
+        return lines
+    }
 }
 
 public enum EffectText {
