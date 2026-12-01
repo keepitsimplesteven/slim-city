@@ -122,6 +122,9 @@ public struct OnboardingScript: Equatable, Codable, Sendable {
 public struct HudRules: Equatable, Codable, Sendable {
     public let capColor: String
     public let syncFadeMinutes: Int
+    /// Minutes since the last sync after which the stale-data note shows.
+    public let staleSyncMinutes: Int
+    public let staleNote: String
     public let payoutForm: String
     public let notificationsPerDay: Int
 }

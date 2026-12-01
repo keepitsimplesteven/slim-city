@@ -1393,6 +1393,8 @@
   "hud": {
     "capColor": "gold",
     "syncFadeMinutes": 60,
+    "staleSyncMinutes": 180,
+    "staleNote": "Open the Health app to sync the latest updates, then come back.",
     "payoutForm": "modal",
     "notificationsPerDay": 1
   },
