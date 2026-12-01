@@ -71,11 +71,16 @@ public struct UpgradeNode: Equatable, Codable, Sendable, Hashable, Identifiable 
     public let blocks: [String]
     /// Building ids the city must own to start this upgrade.
     public let requiredBuildings: [String]
+    /// What the player reads, such as "Village Hall Lv 2". Falls back to the id.
+    public let displayName: String?
+    public var title: String { displayName ?? id }
 
     public init(
         id: String, cost: ResourceBundle, effects: [Effect] = [],
-        needs: [String] = [], blocks: [String] = [], requiredBuildings: [String] = []
+        needs: [String] = [], blocks: [String] = [], requiredBuildings: [String] = [],
+        displayName: String? = nil
     ) {
+        self.displayName = displayName
         self.id = id
         self.cost = cost
         self.effects = effects
@@ -92,7 +97,8 @@ public struct UpgradeNode: Equatable, Codable, Sendable, Hashable, Identifiable 
             effects: try c.decodeIfPresent([Effect].self, forKey: .effects) ?? [],
             needs: try c.decodeIfPresent([String].self, forKey: .needs) ?? [],
             blocks: try c.decodeIfPresent([String].self, forKey: .blocks) ?? [],
-            requiredBuildings: try c.decodeIfPresent([String].self, forKey: .requiredBuildings) ?? [])
+            requiredBuildings: try c.decodeIfPresent([String].self, forKey: .requiredBuildings) ?? [],
+            displayName: try c.decodeIfPresent(String.self, forKey: .displayName))
     }
 }
 

@@ -2,21 +2,29 @@
   "schemaVersion": 1,
   "resources": {
     "food": {
+      "displayName": "Food",
+      "icon": "res_food",
       "source": "move",
       "goal": "health",
       "base": 100
     },
     "wood": {
+      "displayName": "Wood",
+      "icon": "res_wood",
       "source": "exercise",
       "goal": "health",
       "base": 30
     },
     "stone": {
+      "displayName": "Stone",
+      "icon": "res_stone",
       "source": "stand",
       "goal": "health",
       "base": 12
     },
     "gold": {
+      "displayName": "Gold",
+      "icon": "res_gold",
       "source": "steps",
       "goal": 10000,
       "base": 100
@@ -85,6 +93,7 @@
       "upgrades": [
         {
           "id": "hall.2",
+          "displayName": "Village Hall Lv 2",
           "cost": {
             "food": 300,
             "wood": 90,
@@ -108,6 +117,7 @@
         },
         {
           "id": "hall.3",
+          "displayName": "Village Hall Lv 3",
           "cost": {
             "food": 600,
             "wood": 180,
@@ -133,6 +143,7 @@
         },
         {
           "id": "hall.4",
+          "displayName": "Village Hall Lv 4",
           "cost": {
             "food": 1200,
             "wood": 360,
@@ -157,6 +168,7 @@
         },
         {
           "id": "hall.5",
+          "displayName": "Village Hall Lv 5",
           "cost": {
             "food": 2000,
             "wood": 600,
@@ -372,6 +384,7 @@
       "upgrades": [
         {
           "id": "house.1",
+          "displayName": "House Lv 2",
           "cost": {
             "wood": 24,
             "gold": 20
@@ -601,6 +614,7 @@
       "upgrades": [
         {
           "id": "farm.1",
+          "displayName": "Farm Lv 2",
           "cost": {
             "wood": 24,
             "gold": 20
@@ -804,6 +818,7 @@
       "upgrades": [
         {
           "id": "mill.1",
+          "displayName": "Lumber mill Lv 2",
           "cost": {
             "wood": 24,
             "stone": 5
@@ -974,6 +989,7 @@
       "upgrades": [
         {
           "id": "quarry.1",
+          "displayName": "Quarry Lv 2",
           "cost": {
             "wood": 24,
             "stone": 5
@@ -1207,6 +1223,7 @@
       "upgrades": [
         {
           "id": "bank.1",
+          "displayName": "Bank Lv 2",
           "cost": {
             "wood": 30,
             "gold": 40

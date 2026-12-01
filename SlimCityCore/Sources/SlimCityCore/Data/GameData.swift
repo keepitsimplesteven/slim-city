@@ -32,6 +32,10 @@ public enum GoalRule: Equatable, Codable, Sendable {
 }
 
 public struct ResourceRule: Equatable, Codable, Sendable {
+    /// What the player reads: "Food", "Wood".
+    public let displayName: String
+    /// Asset catalog image name for the resource icon.
+    public let icon: String
     public let source: Source
     public let goal: GoalRule
     /// Resources paid for one full ring (100%).
