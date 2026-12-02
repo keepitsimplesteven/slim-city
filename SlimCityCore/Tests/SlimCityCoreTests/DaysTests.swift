@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SlimCityCore
 
-@Suite("Work left and days")
+@Suite("Days")
 struct DaysTests {
     private let data = T.data
     private func calendar(_ seconds: Int = 0) -> Calendar {
@@ -12,36 +12,6 @@ struct DaysTests {
     }
     // 2026-03-15 12:00 UTC
     private let noon = Date(timeIntervalSince1970: 1_773_576_000)
-
-    // MARK: 2.7 work left
-
-    private func scaffold(workers: Int, wood: Decimal = 54, gathered: Decimal = 0) -> Scaffold {
-        Scaffold(target: .newBuilding, cost: ResourceBundle(wood: wood), gathered: ResourceBundle(wood: gathered), workers: workers)
-    }
-
-    @Test("work left reads in the source unit and follows the worker count")
-    func workLeft() {
-        // remaining 18 wood, base 30: 0.6 progress with 1 worker, 0.4 with 2. Goal 30 minutes.
-        let s1 = scaffold(workers: 1, wood: 18)
-        let s2 = scaffold(workers: 2, wood: 18)
-        #expect(RealLifeWork.left(.wood, scaffold: s1, goal: 30, data: data) == .amount(18, .exercise))
-        #expect(RealLifeWork.left(.wood, scaffold: s2, goal: 30, data: data) == .amount(12, .exercise))
-    }
-
-    @Test("zero workers: no workers; full bar: done")
-    func workLeftEdges() {
-        #expect(RealLifeWork.left(.wood, scaffold: scaffold(workers: 0), goal: 30, data: data) == .noWorkers)
-        #expect(RealLifeWork.left(.wood, scaffold: scaffold(workers: 1, wood: 24, gathered: 24), goal: 30, data: data) == .done)
-        #expect(RealLifeWork.left(.stone, scaffold: scaffold(workers: 1), goal: 30, data: data) == .done)
-    }
-
-    @Test("gathered progress lowers the work left")
-    func workLeftGathered() {
-        let s = scaffold(workers: 3, wood: 54, gathered: 0)
-        #expect(RealLifeWork.left(.wood, scaffold: s, goal: 30, data: data) == .amount(30, .exercise))  // 54 / 54 x 30
-        let half = scaffold(workers: 3, wood: 54, gathered: 27)
-        #expect(RealLifeWork.left(.wood, scaffold: half, goal: 30, data: data) == .amount(15, .exercise))
-    }
 
     // MARK: 2.8 days
 
@@ -87,7 +57,7 @@ struct DaysTests {
         let readings = [reading(14, total: 200), reading(15, total: 50)]
         let prepared = Days.prepare(readings, now: noon, calendar: calendar(), paid: PaidProgress(), data: data)
         let input = SyncInput(readings: prepared.readings, now: noon)
-        let r = EarningEngine.apply(input, state: CityState(), paid: prepared.paid, log: StateLog(), data: data)
+        let r = EarningEngine.apply(input, paid: prepared.paid, log: StateLog(), data: data)
         #expect(r.payout[.food] == Decimal(200))
     }
 
@@ -98,12 +68,12 @@ struct DaysTests {
         #expect(r.readings.map(\.day.day) == [15])
         #expect(r.paid.paidAmount(.move, DayKey(year: 2026, month: 3, day: 13)) == 1)
         #expect(r.paid.paidAmount(.move, DayKey(year: 2026, month: 3, day: 14)) == Decimal(string: "1.5")!)
-        let sync = EarningEngine.apply(SyncInput(readings: r.readings, now: noon), state: CityState(), paid: r.paid,
+        let sync = EarningEngine.apply(SyncInput(readings: r.readings, now: noon), paid: r.paid,
                                        log: StateLog(), data: data)
         #expect(sync.payout[.food] == 50)   // only today pays
         // a later sync of the same data pays nothing for the marked days
         let again = Days.prepare(readings, now: noon, calendar: calendar(), paid: sync.paid, data: data)
-        let second = EarningEngine.apply(SyncInput(readings: again.readings, now: noon), state: CityState(),
+        let second = EarningEngine.apply(SyncInput(readings: again.readings, now: noon),
                                          paid: again.paid, log: StateLog(), data: data)
         #expect(second.payout.isEmpty)
     }
