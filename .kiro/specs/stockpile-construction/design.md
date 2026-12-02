@@ -164,7 +164,7 @@ The sync already reads the last 7 days and pays `ring total - already paid` on e
 | Core new | `Allocator`, `ConstructionReplay`, `ConstructionMode`, `EarnEvent`, `OvernightReport`. |
 | Core `FoodService` | Adds a single-interval `step`. `consume(to:...)` is built on it and keeps working. |
 | App render | `art.buildingScale` read from data; no Core API change. |
-| Persistence | `CitySnapshot`/`StoredCity`: add `lastPullAt`, `lastOpenedDay`, `todayRings`. Schema version bump with migration (Task 8.1). |
+| Persistence | `CitySnapshot`/`StoredCity`: add `lastPullAt`, `lastOpenedDay`, `todayRings`. Schema version bump. Old saves are wiped. |
 
 Nothing else in the public API of Core or Persistence changes. Core stays free of UIKit, SwiftUI, SceneKit, HealthKit, WatchConnectivity and SwiftData. Persistence still depends one way on Core.
 
@@ -203,18 +203,18 @@ All numbers are examples for the tests, not balance.
 - Food now shares the replay timeline. Behavior of `FoodServiceTests` must not change for the old call.
 - Many scaffolds with tiny shares: bounded by `maxOpenScaffolds`.
 - Clock changes by the player move time forward: bounded by stock, because time cannot create resources.
-- Old saves: handled by Task 8.1.
+- Old saves: wiped on the schema bump (owner confirmed).
 - The economy simulator assumes the old fill rate. It needs updating (Task 11.1) before anyone trusts balance.
 - App views and the watch-ring match on a real device cannot be verified headless. Say so in reports.
 
 ## 8. Defaults chosen by the author, for the owner to confirm
 
-These were not directly ruled on. Each is data or a small change.
+These were not directly ruled on, except 5 and 7, which the owner confirmed. Each is data or a small change.
 
 1. **Cap counts upgrades and the Hall.** All scaffolds share the 3 slots.
 2. **Food reserve.** People eat first. Earned food tops up the reserve before scaffolds get any.
 3. **Cancel refunds what is on the scaffold**, not the full cost.
 4. **Base weight 0.** A scaffold with no workers gets no earned share. Data lever.
-5. **Old in-flight scaffolds** keep their `gathered` and get the unpulled part of the old up-front payment back to the stockpile.
+5. **Old saves are wiped** on the schema bump (owner confirmed). No migration.
 6. **Ready still needs a tap to open.** Same in instant mode.
-7. **"Base max yield"** in `pullPerDay` means each resource's `base` at a 100% ring. Using `base x cap` (1.5) instead would be a data change.
+7. **"Base max yield"** in `pullPerDay` means each resource's `base` at a 100% ring, not the 1.5 cap (owner confirmed).
