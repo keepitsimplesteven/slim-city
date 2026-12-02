@@ -11,7 +11,7 @@ Branch `proto/5-art-wrapup`, cut from `proto/4-ui-slots`. Worktree: `/Users/stev
 | 6.3 Hall and House art | **Done** (look not reviewed) | Layouts, USDZ, `art.stages` in data at 2 pieces per tile side |
 | 6.4 Farm, Lumber mill, Quarry art | **Done** (look not reviewed) | Same method |
 | 6.5 Parts limit check | **Done** | Load error `tooManyStageParts`. 4 tests |
-| 6.6 Frame rate at 30 staged buildings | **NOT DONE** (tool built, no valid number) | See below |
+| 6.6 Frame rate at 30 staged buildings | **DONE by the owner** (on-device run) | [stress-result.md](stress-result.md) |
 | 7.1 Steering file | **Done** | `.kiro/steering/slim-city-constraints.md` follows D13, says RealityKit |
 | 7.2 Hooks check | **Done** | 5 tests. The table in `HooksTests.swift` names where each hook's off behavior is proven |
 | 7.3 Full headless pass | **Done** | Counts below |
