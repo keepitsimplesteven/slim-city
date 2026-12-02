@@ -1318,6 +1318,13 @@
       "priority": 40,
       "reason": "Your people are hungry.",
       "opens": "people"
+    },
+    {
+      "id": "starved",
+      "icon": "hourglass",
+      "priority": 45,
+      "reason": "Waiting for resources.",
+      "opens": "workers"
     }
   ],
   "hints": [

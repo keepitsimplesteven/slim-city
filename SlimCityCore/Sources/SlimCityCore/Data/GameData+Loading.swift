@@ -2,7 +2,7 @@ import Foundation
 
 extension GameData {
     /// Badge ids the code has a predicate for (R20.3). A new id needs code.
-    public static let knownBadgeIDs: Set<String> = ["ready", "needsWorkers", "needsFood"]
+    public static let knownBadgeIDs: Set<String> = ["ready", "needsWorkers", "needsFood", "starved"]
     /// Hint triggers the app can raise (R23.2).
     public static let knownHintTriggers: Set<String> = [
         "hallPlaced", "firstScaffold", "scaffoldNoWorkers", "firstReady", "foodZero",
