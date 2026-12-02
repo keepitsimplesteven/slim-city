@@ -498,3 +498,11 @@ Section 8 defaults (default, owner may change):
 12. **`WorkLeft` and `RealLifeWork`** are deleted. Replacements are `ScaffoldStatus.waitingOn(scaffold, stock:)` (needed resources with no stock, only when workers > 0) and `ScaffoldStatus.etaHours(scaffold, stock:, data:)` (nil when workers = 0 or the stock cannot cover a needed resource). The ETA ignores other scaffolds drawing on the same stock (shortcut noted in code).
 13. **`starved` badge.** Data row `starved` (icon `hourglass`, priority 45, opens `workers`, text "Waiting for resources."). It shows for an open scaffold with workers and a needed resource at zero stock. `BadgeEvaluator.badges(for:hungry:stock:data:)` takes an optional `stock` (nil: never starved); `all(in:)` passes the wallet. Slice f needs an `hourglass` icon and the wording review.
 14. **AppLogic** no longer compiles (it uses `WorkLeft`, `SyncResult.state` and friends). Slice e fixes it.
+
+### Slice d decisions (persistence)
+
+1. **New saved fields.** `CitySnapshot` and `StoredCity` gain `lastPullAt: Date?`, `lastOpenedDay: DayKey?` and `todayRings: TodayRings?`. All are optional with a nil default, so old call sites still compile and a city without them loads nil.
+2. **Storage shape.** `lastPullAt` is a date column. `lastOpenedDay` and `todayRings` are JSON `Data?`, like the other small nested values in `StoredCity` (the file's "promote to a column only if a query needs it" shortcut).
+3. **`TodayRings` lives in Persistence** (`day`, `move`, `exercise`, `stand` fractions where 1 is a full ring, `asOf`). Design section 4 lists no Core type for it. Slice e may move it into Core if the ring model needs it there; that is a rename-level change.
+4. **Wipe.** No code change was needed. The data file's `schemaVersion` was bumped to 2 in slice a, and `PersistenceController` already wipes every table when the stored city has another version (and deletes a store the schema cannot open). Tested: an old-version save and its log are discarded and a fresh city loads with nil new fields.
+5. **Log storage.** The log stores a change as JSON plus a `kind` text. `pulled` and `earned` kinds were added in slice b so it compiled; this slice adds the tests (save, reload, order, replay).
