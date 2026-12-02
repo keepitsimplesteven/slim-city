@@ -27,12 +27,81 @@ struct GameDataTests {
         #expect(throws: error) { try load(edit) }
     }
 
+    // MARK: stockpile construction rules
+
+    private func editConstruction(_ json: inout [String: Any], _ edit: (inout [String: Any]) -> Void) {
+        var c = json["construction"] as! [String: Any]
+        edit(&c)
+        json["construction"] = c
+    }
+
+    @Test("maxOpenScaffolds below 1 fails")
+    func badMaxOpen() throws {
+        try expect(.invalidMaxOpenScaffolds(0)) { j in editConstruction(&j) { $0["maxOpenScaffolds"] = 0 } }
+    }
+
+    @Test("a negative scaffoldBaseWeight fails")
+    func badBaseWeight() throws {
+        try expect(.invalidScaffoldBaseWeight(-1)) { j in editConstruction(&j) { $0["scaffoldBaseWeight"] = -1 } }
+    }
+
+    @Test("a missing or zero pullPerDay entry fails")
+    func badPull() throws {
+        try expect(.invalidPullPerDay(resource: "wood")) { j in
+            editConstruction(&j) { c in
+                var p = c["pullPerDay"] as! [String: Any]
+                p["wood"] = 0
+                c["pullPerDay"] = p
+            }
+        }
+        try expect(.invalidPullPerDay(resource: "gold")) { j in
+            editConstruction(&j) { c in
+                var p = c["pullPerDay"] as! [String: Any]
+                p.removeValue(forKey: "gold")
+                c["pullPerDay"] = p
+            }
+        }
+    }
+
+    @Test("a reserve entry that is not a resource fails")
+    func badReserve() throws {
+        try expect(.unknownReserveResource("water")) { j in
+            editConstruction(&j) { $0["reserveResources"] = ["food", "water"] }
+        }
+    }
+
+    @Test("precision outside 0 to 6 fails")
+    func badPrecision() throws {
+        try expect(.invalidPrecision(7)) { j in editConstruction(&j) { $0["precision"] = 7 } }
+        try expect(.invalidPrecision(-1)) { j in editConstruction(&j) { $0["precision"] = -1 } }
+    }
+
+    @Test("buildingScale outside 0.5 to 1.0 fails")
+    func badScale() throws {
+        for value in [0.4, 1.1] {
+            #expect(throws: GameDataError.self) {
+                try load { j in
+                    var art = j["art"] as! [String: Any]
+                    art["buildingScale"] = value
+                    j["art"] = art
+                }
+            }
+        }
+    }
+
+    @Test("the removed assemble field and alternativeFillRules hook are gone")
+    func removed() throws {
+        let j = try bundledJSON()
+        #expect((j["construction"] as! [String: Any])["assemble"] == nil)
+        #expect((j["hooks"] as! [String: Any])["alternativeFillRules"] == nil)
+    }
+
     // MARK: the bundled file
 
     @Test("the bundled file loads and passes every check")
     func bundledLoads() throws {
         let data = try GameData.load()
-        #expect(data.schemaVersion == 1)
+        #expect(data.schemaVersion == 2)
         #expect(data.hallMaxLevel == 5)
     }
 
@@ -48,6 +117,12 @@ struct GameDataTests {
         #expect(d.earning.cap == Decimal(string: "1.5"))
         #expect(d.construction.workerCurve == [0, 1, Decimal(string: "1.5")!, Decimal(string: "1.8")!])
         #expect(d.construction.maxWorkersPerScaffold == 3)
+        #expect(d.construction.maxOpenScaffolds == 3)
+        #expect(d.construction.scaffoldBaseWeight == 0)
+        #expect(d.construction.reserveResources == ["food"])
+        #expect(d.construction.precision == 3)
+        #expect(d.construction.pullPerDay == ["food": 100, "wood": 30, "stone": 12, "gold": 100])
+        #expect(d.art.buildingScale == Decimal(string: "0.9")!)
         #expect(d.people.foodIntervalMinutes == 60)
         #expect(d.people.foodPerPersonDay == 12)
         #expect(d.logRetentionDays == 7)

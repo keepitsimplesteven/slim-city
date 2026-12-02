@@ -127,7 +127,7 @@ public enum EarningEngine {
 
                     for b in at.buildings {
                         guard let scaffold = b.scaffold, !scaffold.ready, b.status != .ready else { continue }
-                        let fill = rule.base * part * data.construction.assemble
+                        let fill = rule.base * part
                             * curve(workers: scaffold.workers, data: data)
                         if fill > 0 {
                             rawFills[b.id, default: .zero] = rawFills[b.id, default: .zero] + ResourceBundle([type: fill])

@@ -53,9 +53,18 @@ public struct EarningRules: Equatable, Codable, Sendable {
 }
 
 public struct ConstructionRules: Equatable, Codable, Sendable {
-    public let assemble: Decimal
     public let workerCurve: [Decimal]
     public let maxWorkersPerScaffold: Int
+    /// Scaffolds open at once (new buildings, upgrades and the Hall share them).
+    public let maxOpenScaffolds: Int
+    /// Added to a scaffold's worker count as its share weight for earned resources.
+    public let scaffoldBaseWeight: Decimal
+    /// Units one worker (curve 1.0) moves from the stockpile in 24 hours, per resource id.
+    public let pullPerDay: [String: Decimal]
+    /// Resource ids kept for people before scaffolds get any earned amount.
+    public let reserveResources: [String]
+    /// Decimal places the allocator rounds to.
+    public let precision: Int
 }
 
 public struct PeopleRules: Equatable, Codable, Sendable {
@@ -132,6 +141,8 @@ public struct HudRules: Equatable, Codable, Sendable {
 public struct ArtRules: Equatable, Codable, Sendable {
     public let partsLimit: Int
     public let scaffoldName: String
+    /// Drawn size of a building as a fraction of its footprint.
+    public let buildingScale: Decimal
 }
 
 /// A switched-off feature: a named boolean and a note on what turns it on.
