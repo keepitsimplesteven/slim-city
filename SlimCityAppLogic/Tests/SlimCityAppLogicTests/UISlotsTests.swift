@@ -57,11 +57,10 @@ private func report(
 ) -> SyncReport {
     let s = state ?? vm.state
     let p = paid ?? vm.paid
-    let result = SyncResult(
-        state: s, paid: p, payout: payout, barFills: [:], readyIDs: readyIDs,
-        changes: readyIDs.map { .ready(id: $0) }, capReached: capReached, at: at)
+    let result = SyncResult(events: [], paid: p, payout: payout, capReached: capReached, at: at)
     return SyncReport(
-        state: s, paid: p, food: FoodState(lastFoodAt: at), foodReport: FoodReport(), result: result, log: vm.log, at: at,
+        state: s, paid: p, food: FoodState(lastFoodAt: at), foodReport: FoodReport(), result: result,
+        readyIDs: readyIDs, log: vm.log, at: at,
         collected: CollectedPayload(gained: payout, foodEaten: foodEaten, capReached: capReached, sinceLast: 600))
 }
 
@@ -422,29 +421,6 @@ struct BuildingSheetTests {
         #expect(EffectText.describe(Effect(kind: .add, target: "constructionWorkers", amount: 1)) == "+1 construction workers")
     }
 
-    @Test("work left follows the worker count and reads in the source unit")
-    func workLeft() throws {
-        let vm = try vmWithHall()
-        var paid = PaidProgress()
-        paid.goals[PaidKey(source: .exercise, day: today)] = 30
-        vm.handle(.synced(report(vm, paid: paid)))
-        let one = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 18), workers: 1)
-        let two = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 18), workers: 2)
-        #expect(WorkLeftText.text(vm.workLeft(one, .wood)) == "About 18 min of exercise")
-        #expect(WorkLeftText.text(vm.workLeft(two, .wood)) == "About 12 min of exercise")
-        let none = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 18), workers: 0)
-        #expect(WorkLeftText.text(vm.workLeft(none, .wood)) == "No workers")
-        let full = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 18), gathered: ResourceBundle(wood: 18), workers: 1)
-        #expect(WorkLeftText.text(vm.workLeft(full, .wood)) == nil)
-    }
-
-    @Test("with no goal known yet the work left is unknown, never an effort number")
-    func workLeftUnknown() throws {
-        let vm = try vmWithHall()
-        let s = Scaffold(target: .newBuilding, cost: ResourceBundle(food: 5, wood: 18), workers: 1)
-        #expect(WorkLeftText.text(vm.workLeft(s, .food)) == "Work left: unknown")
-    }
-
     @Test("build progress is gathered over cost across resources")
     func progress() throws {
         let vm = try vmWithHall()
@@ -666,7 +642,7 @@ struct FirstRunTests {
         let hall = try #require(vm.state.buildings.first)
         #expect(hall.status == .scaffold)
         #expect(hall.scaffold?.workers == 1)
-        #expect(vm.state.wallet == ResourceBundle(wood: 15, gold: 50))
+        #expect(vm.state.wallet == ResourceBundle(wood: 30, gold: 100))   // placing is free
     }
 
     @Test("a returning player with a saved city skips the whole first run")
@@ -708,7 +684,7 @@ struct SyncWiringTests {
             scaffold: Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 24))))
         var r = report(vm, payout: ResourceBundle(wood: 5), readyIDs: [farmID], state: s)
         r = SyncReport(state: r.state, paid: r.paid, food: r.food, foodReport: r.foodReport, result: r.result,
-                       log: r.log, at: r.at, collected: r.collected)
+                       readyIDs: r.readyIDs, log: r.log, at: r.at, collected: r.collected)
         let kinds: [NotificationKind] = vm.handle(.synced(r))
         #expect(kinds == [.buildReady])
         #expect(vm.lastSyncAt == t0)

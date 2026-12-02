@@ -121,11 +121,11 @@ struct SyncInputAdapterTests {
         let city = CityState()
         let readings = SyncInputAdapter.readings(from: [halfRingDay()], data: data)
         let input = SyncInput(readings: readings, now: t0)
-        let first = EarningEngine.apply(input, state: city, paid: PaidProgress(), log: StateLog(baseline: city), data: data)
+        let first = EarningEngine.apply(input, paid: PaidProgress(), log: StateLog(baseline: city), data: data)
         #expect(first.payout[.food] == 50)      // base 100 x 0.5
         #expect(first.payout[.wood] == 15)      // base 30 x 0.5
         #expect(first.payout[.gold] == 50)      // base 100 x 0.5 (5000 of 10000 steps)
-        let again = EarningEngine.apply(input, state: first.state, paid: first.paid, log: StateLog(baseline: city), data: data)
+        let again = EarningEngine.apply(input, paid: first.paid, log: StateLog(baseline: city), data: data)
         #expect(again.payout.isEmpty)
     }
 }
@@ -305,7 +305,7 @@ struct LiveSyncCoordinatorTests {
         try r.store.appendLog(TimedChange(time: t0.addingTimeInterval(-7000), change: .placed(house)))
         r.fake.set(halfRingDay())
         guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
-        #expect(report.result.readyIDs == [house.id])
+        #expect(report.readyIDs == [house.id])
         #expect(report.state.building(house.id)?.status == .ready)
         #expect(try r.store.logEntries().contains { $0.change == .ready(id: house.id) })
         #expect(NotificationPlanner.kinds(for: report).contains(.buildReady))
@@ -521,7 +521,7 @@ struct CityViewModelTests {
         #expect(vm.preview == nil)
     }
 
-    @Test("confirming a valid preview charges the cost, adds a scaffold and logs it")
+    @Test("confirming a valid preview adds a free scaffold with its cost fixed, and logs it")
     func placeFarm() throws {
         let vm = try vmWithHall()
         let before = vm.state.wallet
@@ -531,7 +531,9 @@ struct CityViewModelTests {
         let farm = try #require(vm.state.buildings.last)
         #expect(farm.definitionID == "farm")
         #expect(farm.status == .scaffold)
-        #expect(vm.state.wallet == before - ResourceBundle(wood: 24, gold: 30))
+        #expect(vm.state.wallet == before)
+        #expect(farm.scaffold?.cost == ResourceBundle(wood: 24, gold: 30))
+        #expect(farm.scaffold?.gathered == .zero)
         #expect(vm.log.latest.building(farm.id) != nil)
         #expect(vm.badges[farm.id]?.map(\.id) == ["needsWorkers"])
     }
@@ -632,7 +634,7 @@ struct CityViewModelTests {
         #expect(vm.editingID == nil)
     }
 
-    @Test("delete needs a second confirm, refunds the cost, and the Hall cannot be deleted")
+    @Test("delete needs a second confirm, refunds what was gathered, and the Hall cannot be deleted")
     func deleteFlow() throws {
         let vm = try vmWithHall()
         vm.beginPlacement("house")
@@ -647,7 +649,7 @@ struct CityViewModelTests {
         #expect(vm.deleteArmed)
         vm.confirmDelete()
         #expect(vm.state.building(house.id) == nil)
-        #expect(vm.state.wallet == afterBuy + ResourceBundle(wood: 15, gold: 50))
+        #expect(vm.state.wallet == afterBuy)        // nothing was gathered on the new scaffold
         #expect(vm.editingID == nil)
 
         vm.beginEdit(vm.state.buildings[0].id)
@@ -682,14 +684,12 @@ struct CityViewModelTests {
         state.buildings[i].scaffold?.gathered = cost
         let changes = [StateChange.ready(id: id)]
         state = state.applying(changes)
-        let result = SyncResult(
-            state: state, paid: vm.paid, payout: .zero, barFills: [:], readyIDs: [id], changes: changes,
-            capReached: [], at: t0)
+        let result = SyncResult(events: [], paid: vm.paid, payout: .zero, capReached: [], at: t0)
         var log = vm.log
         log.append(.ready(id: id), at: t0)
         return SyncReport(
             state: state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(), result: result,
-            log: log, at: t0, collected: CollectedPayload(gained: .zero, foodEaten: 0, capReached: [], sinceLast: nil))
+            readyIDs: [id], log: log, at: t0, collected: CollectedPayload(gained: .zero, foodEaten: 0, capReached: [], sinceLast: nil))
     }
 
     @Test("a sync with new resources shows the collected modal; an empty sync shows nothing")
@@ -698,8 +698,7 @@ struct CityViewModelTests {
         let payload = CollectedPayload(gained: ResourceBundle(food: 10), foodEaten: 0, capReached: [.food], sinceLast: 60)
         let report = SyncReport(
             state: vm.state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(),
-            result: SyncResult(state: vm.state, paid: vm.paid, payout: payload.gained, barFills: [:], readyIDs: [],
-                               changes: [], capReached: [.food], at: t0),
+            result: SyncResult(events: [], paid: vm.paid, payout: payload.gained, capReached: [.food], at: t0),
             log: vm.log, at: t0, collected: payload)
         vm.handle(.synced(report))
         #expect(vm.router.current == .collected(payload))
@@ -725,8 +724,7 @@ struct CityViewModelTests {
         #expect(vm.router.current == .blocked)
         let report = SyncReport(
             state: vm.state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(),
-            result: SyncResult(state: vm.state, paid: vm.paid, payout: .zero, barFills: [:], readyIDs: [],
-                               changes: [], capReached: [], at: t0),
+            result: SyncResult(events: [], paid: vm.paid, payout: .zero, capReached: [], at: t0),
             log: vm.log, at: t0,
             collected: CollectedPayload(gained: .zero, foodEaten: 0, capReached: [], sinceLast: nil))
         vm.handle(.synced(report))
@@ -790,7 +788,7 @@ struct DebugActionsTests {
         let readings = SyncInputAdapter.readings(from: days, data: data)
         let paid = PaidProgress()
         let r = EarningEngine.apply(
-            SyncInput(readings: readings, now: t0), state: CityState(), paid: paid, log: StateLog(), data: data)
+            SyncInput(readings: readings, now: t0), paid: paid, log: StateLog(), data: data)
         #expect(r.payout[.food] == 50)
         #expect(paid == PaidProgress())             // the caller's paid progress is untouched until a sync saves it
     }
