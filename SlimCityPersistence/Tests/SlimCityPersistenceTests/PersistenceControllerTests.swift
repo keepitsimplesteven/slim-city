@@ -180,7 +180,7 @@ struct PersistenceControllerTests {
 
     @Test("the data file's schema version is the expected one")
     func bundledVersion() throws {
-        #expect(try GameData.load().schemaVersion == 1)
+        #expect(try GameData.load().schemaVersion == 2)
     }
 
     @Test("persistence does not keep the old once-per-day API")
