@@ -25,7 +25,6 @@ struct BuildCarouselView: View {
                                 } else {
                                     Text(ResourceText.cost(entry.cost))
                                         .font(.caption2.monospacedDigit())
-                                        .foregroundStyle(entry.affordable ? Color.primary : Color.red)
                                 }
                             }
                             .padding(.horizontal, 12).padding(.vertical, 8)
