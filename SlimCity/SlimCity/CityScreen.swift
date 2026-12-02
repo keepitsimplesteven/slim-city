@@ -97,6 +97,7 @@ struct CityScreen: View {
         case .notFound: return "That building is gone."
         case .locked(let level): return "Unlocks at Hall level \(level)."
         case .notEnoughResources: return "Not enough resources."
+        case .tooManyScaffolds: return "Too many builds at once. Finish one first."
         case .outOfBounds: return "That is off the grid."
         case .overlap: return "Something is already there."
         case .hallLimit: return "Only one Village Hall."
