@@ -36,6 +36,9 @@ struct BuildCarouselView: View {
                     }
                 }
             }
+            if viewModel.scaffoldCapReached {
+                Text(CityScreen.message(.tooManyScaffolds)).font(.footnote).foregroundStyle(.secondary)
+            }
         }
         .padding(12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
