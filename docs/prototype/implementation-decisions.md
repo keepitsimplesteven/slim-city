@@ -468,3 +468,16 @@ Section 8 defaults (default, owner may change):
 3. Validation adds six named errors: `invalidMaxOpenScaffolds`, `invalidScaffoldBaseWeight`, `invalidPullPerDay(resource:)`, `unknownReserveResource`, `invalidPrecision`, `invalidBuildingScale`. `pullPerDay` is keyed by resource id and must cover every resource.
 4. `pullPerDay` and `buildingScale` are `Decimal`; `reserveResources` is `[String]`.
 5. Hook count is five; `HooksTests` updated.
+
+### Slice b decisions (Core construction)
+
+1. **Allocator API.** `Allocator.split(_ amount: Decimal, among: [Item], precision: Int) -> Result`. `Item` is `(id, weight, cap)`. `Result.shares` is aligned with the input order (placement order) and `leftover` is the rest. Rounding is down to `precision` places, remainder units by largest remainder, ties by input order, never past a cap. A cap is used exactly, even with more decimals than `precision`.
+2. **`pulled` and `earned` carry a `ResourceBundle`.** Design 4 says `amount`. A scaffold has several cost resources and one change per scaffold per cause is wanted (R7), so the amount is a bundle, not one number.
+3. **`.ready` fills the bars.** Applying `.ready` sets `gathered = cost` (a finished scaffold is full) and, for a new building, `costPaid = cost`. This keeps instant mode, the cancel refund and the delete refund consistent. An upgrade's `costPaid` is still added at `.opened`.
+4. **Delete refund.** New building in progress: `gathered`. Finished (ready or open): `costPaid` once. Upgrade in progress or ready: `costPaid + gathered`.
+5. **Instant mode** places a new building as `status .ready` with a full scaffold and `costPaid = cost`; an upgrade emits `.upgradeStarted` then `.ready`. The scaffold cap and workers are ignored. The free Hall start (`ready: true`) skips the cap by checking in instant mode against its probe wallet.
+6. **Scaffold count** is `Placement.openScaffolds(in:)`: scaffolds that are not ready (status `.ready` or `scaffold.ready` excluded). Hall upgrades and upgrades count.
+7. **Scaffold Hall start** (onboarding `scaffold` start) now places free in `.timed` mode; the wallet is unchanged.
+8. **`.timed` stays the default** for `place`, `startUpgrade`, `Placement.check` and `checkUpgrade`, so `Placement.check` in the app no longer fails on a short wallet.
+9. **Persistence** got two lines (`kind` names for `.pulled` and `.earned`) only so it compiles. Storing and testing the new cases is slice d.
+10. **AppLogic tests** (3) fail on the old pay-at-placement and full-refund expectations. Slice e updates the view model and those tests.
