@@ -111,6 +111,7 @@ final class AppContainer {
         guard !syncing, let coordinator else { return }
         syncing = true
         defer { syncing = false }
+        coordinator.mode = cityViewModel.constructionMode
         let outcome = await coordinator.sync()
         let kinds = cityViewModel.handle(outcome)
         await notify(kinds)

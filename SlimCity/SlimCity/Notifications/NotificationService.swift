@@ -53,7 +53,7 @@ public enum NotificationPlanner {
     /// and food that ran short.
     public static func kinds(for report: SyncReport) -> [NotificationKind] {
         var kinds: [NotificationKind] = []
-        if !report.result.readyIDs.isEmpty { kinds.append(.buildReady) }
+        if !report.readyIDs.isEmpty { kinds.append(.buildReady) }
         if report.foodReport.shortage { kinds.append(.foodShort) }
         return kinds
     }
