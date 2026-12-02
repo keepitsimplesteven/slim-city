@@ -61,15 +61,15 @@ The stockpile is the existing `wallet`. By design it is an overflow: it holds wh
 Each open scaffold with workers pulls from the stockpile, per cost resource `r`:
 
 ```
-rate(s, r) = construction.pullPerHour[r] * workerCurve(workers(s))      units per hour
+rate(s, r) = (construction.pullPerDay[r] / 24) * workerCurve(workers(s))      units per hour
 ```
 
 - `workerCurve` is the existing `[0, 1.0, 1.5, 1.8]`. Zero workers pull nothing.
 - A scaffold never pulls more than it still needs of `r`.
 - If the stock of `r` cannot cover everyone, split what is there with the allocator (weight = workers, cap = what each could pull in the step).
-- `pullPerHour` is a map with a `default` key plus optional per-resource overrides. The numbers are placeholders (10, as in the owner's example). The owner tunes them. Do not tune them.
+- `pullPerDay` is a map with one entry per resource. Each starts at that resource's `base` yield from `resources` (food 100, wood 30, stone 12, gold 100), so one worker (curve 1.0) pulling for a full 24 hours moves one day's base yield, before any boosts. Here "base yield" means `base` at a 100% ring, not the 1.5 cap and not building effects. The owner tunes the numbers. Do not tune them. Tests set their own values.
 - The pull never takes the food reserve (R3).
-- The player can be far ahead of the pull: with a big stock, make `pullPerHour` high and the build is near instant. That is a data change.
+- The player can be far ahead of the pull: with a big stock, raise `pullPerDay` and the build is near instant. That is a data change.
 
 A scaffold becomes ready when `gathered == cost` for every cost resource. The `.ready` change carries the real time it filled.
 
@@ -127,6 +127,12 @@ The sync already reads the last 7 days and pays `ring total - already paid` on e
 - Add badge `starved` (scaffold waiting on an empty stockpile).
 - The "minutes of exercise left" text path (`WorkLeft`, `WorkLeftText`) is removed.
 
+### R13. Buildings drawn 10% smaller
+- Every building model is drawn at `art.buildingScale` (default 0.9) of its footprint, centered in the footprint. The grid, footprints, placement rules and overlap tests do not change. Only the drawn size changes.
+- Why: in the stress test, buildings packed edge to edge were hard to tell apart. The gap is about 5% of the footprint on each side.
+- Applies to finished buildings, scaffold stages, the placement ghost and the ready "!" marker position. Tap and drag hit areas keep the full footprint.
+- Uniform scale on all three axes, so proportions hold. The parts-limit check from the stress test is not affected.
+
 ## 3. Data (`game-data.json`)
 
 ```json
@@ -135,15 +141,16 @@ The sync already reads the last 7 days and pays `ring total - already paid` on e
   "maxWorkersPerScaffold": 3,
   "maxOpenScaffolds": 3,
   "scaffoldBaseWeight": 0,
-  "pullPerHour": { "default": 10 },
+  "pullPerDay": { "food": 100, "wood": 30, "stone": 12, "gold": 100 },
   "reserveResources": ["food"],
   "precision": 3
 }
 ```
 
+- In `art`, add `buildingScale: 0.9`. Validation: between 0.5 and 1.0.
 - Remove `assemble` and `hooks.alternativeFillRules`.
 - The old fill path is deleted, not kept behind a hook. The only switch is `ConstructionMode` (R9).
-- Bump `schemaVersion`. `GameData` validation: `maxOpenScaffolds >= 1`, `scaffoldBaseWeight >= 0`, `pullPerHour.default > 0`, every `reserveResources` entry is a real resource, `precision` between 0 and 6.
+- Bump `schemaVersion`. `GameData` validation: `maxOpenScaffolds >= 1`, `scaffoldBaseWeight >= 0`, every resource has a `pullPerDay` entry above 0, every `reserveResources` entry is a real resource, `precision` between 0 and 6.
 
 ## 4. Public API this spec changes (explicitly allowed)
 
@@ -156,6 +163,7 @@ The sync already reads the last 7 days and pays `ring total - already paid` on e
 | Core `EarningEngine.apply` | No longer fills bars or pays the wallet directly. Returns `[EarnEvent]` and the new `PaidProgress`. `SyncResult.barFills` is removed. |
 | Core new | `Allocator`, `ConstructionReplay`, `ConstructionMode`, `EarnEvent`, `OvernightReport`. |
 | Core `FoodService` | Adds a single-interval `step`. `consume(to:...)` is built on it and keeps working. |
+| App render | `art.buildingScale` read from data; no Core API change. |
 | Persistence | `CitySnapshot`/`StoredCity`: add `lastPullAt`, `lastOpenedDay`, `todayRings`. Schema version bump with migration (Task 8.1). |
 
 Nothing else in the public API of Core or Persistence changes. Core stays free of UIKit, SwiftUI, SceneKit, HealthKit, WatchConnectivity and SwiftData. Persistence still depends one way on Core.
@@ -171,7 +179,7 @@ Nothing else in the public API of Core or Persistence changes. Core stays free o
 
 All numbers are examples for the tests, not balance.
 
-**A. The owner's example.** One scaffold, cost 100 wood, 1 worker, `pullPerHour.default = 10`, `workerCurve[1] = 1`. Stockpile 30 wood at t=0. An earn event of 25 wood at t=0.5h. Run to t=2h.
+**A. The owner's example.** One scaffold, cost 100 wood, 1 worker, test data with `pullPerDay.wood = 240` (10 an hour), `workerCurve[1] = 1`. Stockpile 30 wood at t=0. An earn event of 25 wood at t=0.5h. Run to t=2h.
 - 0 to 0.5h: pull 5. Scaffold 5, stock 25.
 - t=0.5h: earn 25 goes to the scaffold. Scaffold 30, stock 25.
 - 0.5h to 2h: pull 15. Scaffold 45, stock 10.
@@ -209,4 +217,4 @@ These were not directly ruled on. Each is data or a small change.
 4. **Base weight 0.** A scaffold with no workers gets no earned share. Data lever.
 5. **Old in-flight scaffolds** keep their `gathered` and get the unpulled part of the old up-front payment back to the stockpile.
 6. **Ready still needs a tap to open.** Same in instant mode.
-7. **The `pullPerHour` value** is a placeholder.
+7. **"Base max yield"** in `pullPerDay` means each resource's `base` at a 100% ring. Using `base x cap` (1.5) instead would be a data change.

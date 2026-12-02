@@ -34,7 +34,7 @@ Read `design.md` in this folder first, then `docs/prototype/construction-model-o
 | c | `proto/7c-core-earning-replay` | 3.1 to 3.4 | Headless |
 | d | `proto/7d-persistence` | 4.1, 4.2 | Headless |
 | e | `proto/7e-app-logic` | 5.1 to 5.4 | Headless |
-| f | `proto/7f-app-views` | 6.1 to 6.5 | Xcode / simulator |
+| f | `proto/7f-app-views` | 6.1 to 6.6 | Xcode / simulator |
 | g | `proto/7g-sim-verify` | 7.1 to 7.3 | Headless, then device |
 
 Slices a to c break the app target build (it uses the changed Core API) until slice e fixes `AppLogic` and slice f fixes the views. Say so in each report. Do not hide it with stubs in the app.
@@ -44,7 +44,7 @@ Slices a to c break the app target build (it uses the changed Core API) until sl
 ## Phase 1: Decisions and data (slice a)
 
 - [ ] **1.1 Record decisions.** Copy design section 8 (the author's defaults) and the owner's rules R1 to R11 summary into `docs/prototype/implementation-decisions.md` under `Stockpile construction`. List section 8 items as "default, owner may change". (R1 to R11) **Check: Docs.**
-- [ ] **1.2 Data file.** Update `game-data.json` as in design section 3: add the new `construction` fields, remove `assemble` and `hooks.alternativeFillRules`, bump `schemaVersion`. Update `GameData` types and validation (rules in design section 3). Fix `GameDataTests`, `DataResourceTests`, `HooksTests`. New tests: each new validation rule fails with a named error on a bad copy. (R1, R3, R6; design 3) **Check: Headless.**
+- [ ] **1.2 Data file.** Update `game-data.json` as in design section 3: add the new `construction` fields (including `pullPerDay` per resource) and `art.buildingScale`, remove `assemble` and `hooks.alternativeFillRules`, bump `schemaVersion`. Update `GameData` types and validation (rules in design section 3). Fix `GameDataTests`, `DataResourceTests`, `HooksTests`. New tests: each new validation rule fails with a named error on a bad copy. (R1, R3, R6; design 3) **Check: Headless.**
 
 ## Phase 2: Core construction (slice b)
 
@@ -82,11 +82,12 @@ All Xcode / simulator. Say so in the report. Do not claim a successful run you d
 - [ ] **6.3 While you were away card.** Show `OvernightReport` on open using the Daily summary sheet. Nothing shown when empty. (R10) **Check: Xcode / simulator.**
 - [ ] **6.4 Debug toggle.** In `Debug/DebugPanel.swift`, a switch "Instant build" that sets `ConstructionMode.instant`. Off by default. Debug builds only. Stored as an app debug setting, not in the city. (R9) **Check: Xcode / simulator.**
 - [ ] **6.5 Copy.** Update hint and badge text in `game-data.json` for the new model (the `rings` hint, `scaffoldNoWorkers`, `starved`). Wording is plain and short. List each changed string in the report for the owner to review. (R12) **Check: Docs.**
+- [ ] **6.6 Draw buildings 10% smaller.** Read `art.buildingScale` (default 0.9) and scale each building model uniformly about the center of its footprint. Apply it in `BuildingEntityFactory`, the scaffold stages in `SharedScaffold`, the placement ghost and the marker position. Do not change footprints, grid math or placement tests. Tap and drag hit areas keep the full footprint. Take simulator screenshots of a dense block, before and after, and put them in the report. Keep the screenshots out of git if they match `sim-screenshot*.png`. (R13) **Check: Xcode / simulator.**
 
 ## Phase 7: Simulation and verification (slice g)
 
 - [ ] **7.1 Scenario tests.** One Core test file `StockpileScenarioTests` that runs the owner's story end to end with `FixedClock` and fake readings: place 3 scaffolds with 2, 1 and 0 workers; earn at a time during the gap; open the app after the gap; check the bars, the stockpile, ready times and the overnight report. A second scenario runs in `.instant`. A third runs a midnight-crossing workout split across two days. (R3, R7, R9, R10) **Check: Headless.**
-- [ ] **7.2 Economy sim.** Find the economy sim that produced `docs/wayfinder/prototypes/11-economy/data.json` and update it for pull and earn rules. Rerun the personas. Report stalls, spam of scaffolds, hoarding (stock grows without use) and any resource that is never a bottleneck. If the sim is not in the repo, say where it lives and what is needed. Do not tune `pullPerHour`. (design 7) **Check: Docs and headless where the sim runs.**
+- [ ] **7.2 Economy sim.** Find the economy sim that produced `docs/wayfinder/prototypes/11-economy/data.json` and update it for pull and earn rules. Rerun the personas. Report stalls, spam of scaffolds, hoarding (stock grows without use) and any resource that is never a bottleneck. If the sim is not in the repo, say where it lives and what is needed. Do not tune `pullPerDay`. (design 7) **Check: Docs and headless where the sim runs.**
 - [ ] **7.3 Verify and deploy.** Run all package tests, the simulator build, and `scripts/deploy-device.sh`. Report the real result of each. Write the final report `docs/prototype/stockpile-report.md`. Include a list of what the owner must check on the phone: header rings against the watch, the overnight card after a night, a workout that crosses midnight (compare each day's ring total with the sample sums), the instant toggle, and frame rate with 3 scaffolds. (all) **Check: Xcode / simulator / device. Not verifiable headless.**
 
 ## Owner questions to carry forward
