@@ -19,7 +19,7 @@ struct SceneOverlays: View {
             ForEach(viewModel.state.buildings) { b in
                 if let def = viewModel.definition(of: b) {
                     BuildingMarkers(viewModel: viewModel, building: b, isFirstScaffold: b.id == firstScaffoldID)
-                        .position(point(b.anchor, b.rotation, def, lift: 34))
+                        .position(point(b.anchor, b.rotation, def, lift: 34 * markerScale))
                 }
             }
             if let controls = controlsTarget {
@@ -29,6 +29,9 @@ struct SceneOverlays: View {
         }
         .frame(width: size.width, height: size.height)
     }
+
+    /// Buildings are drawn smaller (R13), so the markers sit lower by the same factor.
+    private var markerScale: CGFloat { CGFloat(NSDecimalNumber(decimal: viewModel.data.art.buildingScale).doubleValue) }
 
     private var firstScaffoldID: UUID? { viewModel.state.buildings.first { $0.scaffold != nil }?.id }
 
@@ -103,6 +106,7 @@ private struct BuildingMarkers: View {
         case "exclamation": return "exclamationmark"
         case "worker": return "person.fill.questionmark"
         case "food": return "fork.knife"
+        case "hourglass": return "hourglass"
         default: return "questionmark"
         }
     }
