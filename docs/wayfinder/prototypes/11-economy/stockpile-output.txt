@@ -1,0 +1,17 @@
+days 28, seeds 30 | pullPerDay {'food': 100, 'wood': 30, 'stone': 12, 'gold': 100}, maxOpenScaffolds 3, base weight 0, reserve ['food']
+
+player   plan     hall2 day hall3 day hall4 day hungry rescue open  atCap  noWkrH starved h f/w/s/g  end stock f/w/s/g
+perfect  builder   6.0(1)   16.0(1)   26.0(1)   5      6      1.4   1      48     76/483/0/97        970/21/103/239
+perfect  economy   7.0(1)   18.0(1)   -         1      1      1.1   0      0      0/419/0/19         2877/0/92/480
+perfect  hoarder   6.0(1)   14.0(1)   26.0(1)   1      3      1.5   6      408    0/242/0/0          1189/5/102/490
+light    builder  10.6(30)  -         -         7      9      1.7   5      410    75/412/21/55       301/13/67/360
+light    economy  12.4(30)  -         -         3      5      1.7   5      372    5/479/0/7          648/7/63/360
+light    hoarder  10.6(30)  27.0(4)   -         8      10     1.4   4      410    76/261/23/54       326/11/60/410
+normal   builder   6.0(30)  16.2(30)  26.7(26)  4      5      1.3   0      37     52/402/8/108       1109/20/95/229
+normal   economy   7.0(30)  18.1(30)  28.0(3)   1      1      1.2   1      17     0/407/0/28         2789/4/92/476
+normal   hoarder   6.0(30)  14.3(30)  26.0(29)  2      3      1.3   3      266    3/247/5/22         1233/14/99/505
+hard     builder   6.0(30)  13.1(30)  19.1(30)  4      5      1.3   0      2      46/293/23/178      994/0/31/0
+hard     economy   7.0(30)  14.0(30)  22.1(30)  1      1      1.2   1      24     0/298/0/1          4059/0/65/172
+hard     hoarder   6.0(30)  12.0(30)  19.1(30)  1      1      1.0   0      0      0/228/5/38         1174/0/17/8
+
+(n) = seeds that reached it. hungry/rescue/atCap in days per run; starved and noWkrH in scaffold-hours per run.
