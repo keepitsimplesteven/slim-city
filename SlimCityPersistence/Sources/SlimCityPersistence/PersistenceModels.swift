@@ -28,6 +28,12 @@ public final class StoredCity {
     public var lastSyncAt: Date?
     public var lastFoodAt: Date?
     public var graceStartedAt: Date?
+    /// Where the last construction replay stopped.
+    public var lastPullAt: Date?
+    /// `DayKey` of the last open, as JSON, or nil.
+    public var lastOpenedDayJSON: Data?
+    /// `TodayRings` as JSON, or nil.
+    public var todayRingsJSON: Data?
 
     @Relationship(deleteRule: .cascade, inverse: \StoredBuilding.city)
     public var buildings: [StoredBuilding]? = []

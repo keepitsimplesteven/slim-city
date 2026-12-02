@@ -8,6 +8,24 @@ import SlimCityCore
 /// framework machinery. The pure Core types cannot import SwiftData. The
 /// snapshot sits between them, and the mapping lives here so it can be unit
 /// tested.
+/// Today's three ring fractions as of the last sync (R11): total / goal, so 1 is
+/// a full ring. Gold has none. Saved so the header rings show before a new sync.
+public struct TodayRings: Equatable, Codable, Sendable {
+    public var day: DayKey
+    public var move: Decimal
+    public var exercise: Decimal
+    public var stand: Decimal
+    public var asOf: Date
+
+    public init(day: DayKey, move: Decimal, exercise: Decimal, stand: Decimal, asOf: Date) {
+        self.day = day
+        self.move = move
+        self.exercise = exercise
+        self.stand = stand
+        self.asOf = asOf
+    }
+}
+
 public struct CitySnapshot: Equatable, Codable, Sendable {
     /// The data file's `schemaVersion` when this was saved (R16.9).
     public var schemaVersion: Int
@@ -15,11 +33,20 @@ public struct CitySnapshot: Equatable, Codable, Sendable {
     public var trackingStartedAt: Date?
     public var lastSyncAt: Date?
     public var food: FoodState?
+    /// Where the last construction replay stopped (R7).
+    public var lastPullAt: Date?
+    /// The local day of the last open, for the overnight report (R10).
+    public var lastOpenedDay: DayKey?
+    public var todayRings: TodayRings?
 
     public init(
         schemaVersion: Int, state: CityState, trackingStartedAt: Date? = nil,
-        lastSyncAt: Date? = nil, food: FoodState? = nil
+        lastSyncAt: Date? = nil, food: FoodState? = nil, lastPullAt: Date? = nil,
+        lastOpenedDay: DayKey? = nil, todayRings: TodayRings? = nil
     ) {
+        self.lastPullAt = lastPullAt
+        self.lastOpenedDay = lastOpenedDay
+        self.todayRings = todayRings
         self.schemaVersion = schemaVersion
         self.state = state
         self.trackingStartedAt = trackingStartedAt
@@ -46,6 +73,9 @@ extension StoredCity {
         lastSyncAt = s.lastSyncAt
         lastFoodAt = s.food?.lastFoodAt
         graceStartedAt = s.food?.graceStartedAt
+        lastPullAt = s.lastPullAt
+        lastOpenedDayJSON = try s.lastOpenedDay.map { try Coding.encode($0) }
+        todayRingsJSON = try s.todayRings.map { try Coding.encode($0) }
         buildings = try s.state.buildings.enumerated().map { index, b in
             let row = StoredBuilding()
             try row.apply(b, order: index)
@@ -62,7 +92,10 @@ extension StoredCity {
                 buildings: try rows.map { try $0.placed() }),
             trackingStartedAt: trackingStartedAt,
             lastSyncAt: lastSyncAt,
-            food: lastFoodAt.map { FoodState(lastFoodAt: $0, graceStartedAt: graceStartedAt) })
+            food: lastFoodAt.map { FoodState(lastFoodAt: $0, graceStartedAt: graceStartedAt) },
+            lastPullAt: lastPullAt,
+            lastOpenedDay: try lastOpenedDayJSON.map { try Coding.decode(DayKey.self, $0) },
+            todayRings: try todayRingsJSON.map { try Coding.decode(TodayRings.self, $0) })
     }
 }
 
