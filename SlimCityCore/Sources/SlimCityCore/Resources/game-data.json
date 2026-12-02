@@ -1337,13 +1337,13 @@
     {
       "id": "rings",
       "trigger": "firstScaffold",
-      "text": "Each ring is one resource this building needs. Closing the matching ring in real life fills it.",
+      "text": "Each ring is a resource this build needs. Workouts fill it first, and workers carry stock to it over time.",
       "target": "building.rings"
     },
     {
       "id": "workers",
       "trigger": "scaffoldNoWorkers",
-      "text": "This build has no workers, so it will not fill. Open it and add one with +.",
+      "text": "This build has no workers, so nothing moves onto it. Open it and add one with +.",
       "target": "building.badge"
     },
     {
