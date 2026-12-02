@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "resources": {
     "food": {
       "displayName": "Food",
@@ -39,14 +39,25 @@
     "catchUpDays": 7
   },
   "construction": {
-    "assemble": 2.0,
     "workerCurve": [
       0,
       1.0,
       1.5,
       1.8
     ],
-    "maxWorkersPerScaffold": 3
+    "maxWorkersPerScaffold": 3,
+    "maxOpenScaffolds": 3,
+    "scaffoldBaseWeight": 0,
+    "pullPerDay": {
+      "food": 100,
+      "wood": 30,
+      "stone": 12,
+      "gold": 100
+    },
+    "reserveResources": [
+      "food"
+    ],
+    "precision": 3
   },
   "people": {
     "foodPerPersonDay": 12,
@@ -1400,7 +1411,8 @@
   },
   "art": {
     "partsLimit": 40,
-    "scaffoldName": "scaffold"
+    "scaffoldName": "scaffold",
+    "buildingScale": 0.9
   },
   "hooks": {
     "foodPenalty": {
@@ -1418,10 +1430,6 @@
     "ringOverflow": {
       "on": false,
       "note": "Set true to pay earning.overflow.rate for progress between the cap and earning.overflow.maxRaw."
-    },
-    "alternativeFillRules": {
-      "on": false,
-      "note": "Reserved for steps-as-effort or stockpile-drawn fill. Not built in the MVP."
     },
     "minimalPayoutForm": {
       "on": false,

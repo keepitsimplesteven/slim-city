@@ -10,7 +10,7 @@ extension GameData {
     /// Hooks the file must list, all present (R30.2).
     public static let requiredHooks: Set<String> = [
         "foodPenalty", "neighborBonuses", "typedInFilter", "ringOverflow",
-        "alternativeFillRules", "minimalPayoutForm",
+        "minimalPayoutForm",
     ]
     /// The Village Hall's catalog id. Its upgrade nodes are `hall.2` ... `hall.N`.
     public static let hallID = "hall"
@@ -49,6 +49,8 @@ extension GameData {
         for key in resources.keys where ResourceType(rawValue: key) == nil {
             throw GameDataError.unknownResource(key)
         }
+
+        try validateConstruction()
 
         var seen = Set<String>()
         for building in buildings {
@@ -100,6 +102,29 @@ extension GameData {
         }
         for name in Self.requiredHooks.sorted() where hooks[name] == nil {
             throw GameDataError.missingHook(name)
+        }
+    }
+
+    private func validateConstruction() throws {
+        if construction.maxOpenScaffolds < 1 {
+            throw GameDataError.invalidMaxOpenScaffolds(construction.maxOpenScaffolds)
+        }
+        if construction.scaffoldBaseWeight < 0 {
+            throw GameDataError.invalidScaffoldBaseWeight(construction.scaffoldBaseWeight)
+        }
+        for type in ResourceType.allCases {
+            guard let pull = construction.pullPerDay[type.rawValue], pull > 0 else {
+                throw GameDataError.invalidPullPerDay(resource: type.rawValue)
+            }
+        }
+        for key in construction.reserveResources where ResourceType(rawValue: key) == nil {
+            throw GameDataError.unknownReserveResource(key)
+        }
+        if !(0...6).contains(construction.precision) {
+            throw GameDataError.invalidPrecision(construction.precision)
+        }
+        if art.buildingScale < Decimal(string: "0.5")! || art.buildingScale > 1 {
+            throw GameDataError.invalidBuildingScale(art.buildingScale)
         }
     }
 

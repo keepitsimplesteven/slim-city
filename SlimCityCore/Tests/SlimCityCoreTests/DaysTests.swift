@@ -21,11 +21,11 @@ struct DaysTests {
 
     @Test("work left reads in the source unit and follows the worker count")
     func workLeft() {
-        // remaining 18 wood, base 30, assemble 2: 0.3 progress with 1 worker, 0.2 with 2. Goal 30 minutes.
+        // remaining 18 wood, base 30: 0.6 progress with 1 worker, 0.4 with 2. Goal 30 minutes.
         let s1 = scaffold(workers: 1, wood: 18)
         let s2 = scaffold(workers: 2, wood: 18)
-        #expect(RealLifeWork.left(.wood, scaffold: s1, goal: 30, data: data) == .amount(9, .exercise))
-        #expect(RealLifeWork.left(.wood, scaffold: s2, goal: 30, data: data) == .amount(6, .exercise))
+        #expect(RealLifeWork.left(.wood, scaffold: s1, goal: 30, data: data) == .amount(18, .exercise))
+        #expect(RealLifeWork.left(.wood, scaffold: s2, goal: 30, data: data) == .amount(12, .exercise))
     }
 
     @Test("zero workers: no workers; full bar: done")
@@ -38,9 +38,9 @@ struct DaysTests {
     @Test("gathered progress lowers the work left")
     func workLeftGathered() {
         let s = scaffold(workers: 3, wood: 54, gathered: 0)
-        #expect(RealLifeWork.left(.wood, scaffold: s, goal: 30, data: data) == .amount(15, .exercise))  // 54 / 108 x 30
+        #expect(RealLifeWork.left(.wood, scaffold: s, goal: 30, data: data) == .amount(30, .exercise))  // 54 / 54 x 30
         let half = scaffold(workers: 3, wood: 54, gathered: 27)
-        #expect(RealLifeWork.left(.wood, scaffold: half, goal: 30, data: data) == .amount(Decimal(string: "7.5")!, .exercise))
+        #expect(RealLifeWork.left(.wood, scaffold: half, goal: 30, data: data) == .amount(15, .exercise))
     }
 
     // MARK: 2.8 days

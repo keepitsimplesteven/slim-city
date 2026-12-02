@@ -1,3 +1,5 @@
+import Foundation
+
 /// A named failure when the data file is loaded and checked (R5.6, R30).
 ///
 /// Each case says which kind of reference or rule broke and carries the bad id,
@@ -23,4 +25,16 @@ public enum GameDataError: Error, Equatable, Sendable {
     case missingHall
     case hallLevelMissingNode(level: Int)
     case missingHook(String)
+    /// `construction.maxOpenScaffolds` is below 1.
+    case invalidMaxOpenScaffolds(Int)
+    /// `construction.scaffoldBaseWeight` is below 0.
+    case invalidScaffoldBaseWeight(Decimal)
+    /// A resource has no `construction.pullPerDay` entry, or the entry is not above 0.
+    case invalidPullPerDay(resource: String)
+    /// `construction.reserveResources` names something that is not a resource.
+    case unknownReserveResource(String)
+    /// `construction.precision` is outside 0 to 6.
+    case invalidPrecision(Int)
+    /// `art.buildingScale` is outside 0.5 to 1.0.
+    case invalidBuildingScale(Decimal)
 }

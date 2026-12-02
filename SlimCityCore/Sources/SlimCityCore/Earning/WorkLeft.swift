@@ -11,7 +11,7 @@ public enum WorkLeft: Equatable, Sendable {
 }
 
 public enum RealLifeWork {
-    /// `progressNeeded = remaining / (base x assemble x curve(workers))`, shown
+    /// `progressNeeded = remaining / (base x curve(workers))`, shown
     /// as `progressNeeded x goal` in the source unit. `goal` is today's goal for
     /// that source. It follows the worker count, so it changes when workers do.
     public static func left(
@@ -19,7 +19,7 @@ public enum RealLifeWork {
     ) -> WorkLeft {
         let remaining = scaffold.cost[resource] - scaffold.gathered[resource]
         guard remaining > 0, let rule = data.rule(for: resource) else { return .done }
-        let speed = rule.base * data.construction.assemble
+        let speed = rule.base
             * EarningEngine.curve(workers: scaffold.workers, data: data)
         guard speed > 0 else { return .noWorkers }
         return .amount(remaining / speed * goal, rule.source)

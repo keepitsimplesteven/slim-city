@@ -150,25 +150,25 @@ struct EarningEngineTests {
     @Test("bar fill: 30 wood-worth with 1 worker caps at the 24 cost and the farm turns ready")
     func barFillCapped() {
         let (s, id) = scaffoldCity(workers: 1)
-        let r = sync([reading(.exercise, total: 50)], state: s)
+        let r = sync([reading(.exercise, total: 100)], state: s)
         #expect(r.barFills[id] == ResourceBundle(wood: 24))
         #expect(r.state.building(id)?.scaffold?.gathered == ResourceBundle(wood: 24))
         #expect(r.readyIDs.isEmpty)       // the gold bar is still empty
-        let done = sync([reading(.exercise, total: 50), reading(.steps, total: 10_000, goal: 10_000)], state: s)
+        let done = sync([reading(.exercise, total: 100), reading(.steps, total: 10_000, goal: 10_000)], state: s)
         #expect(done.readyIDs == [id])
         #expect(done.state.building(id)?.status == .ready)
         #expect(done.changes == [.ready(id: id)])
         #expect(done.state.building(id)?.scaffold?.workers == 0)
     }
 
-    @Test("fill = base x progress x assemble x curve(workers)")
+    @Test("fill = base x progress x curve(workers)")
     func curveFill() {
         let big = ResourceBundle(wood: 1000)
-        for (workers, expected) in [(1, 30), (2, 45), (3, 54)] {
+        for (workers, expected) in [(1, Decimal(15)), (2, Decimal(string: "22.5")!), (3, Decimal(27))] {
             let (s, id) = scaffoldCity(workers: workers, cost: big)
             let r = sync([reading(.exercise, total: 50)], state: s)
-            // 30 x 0.5 x 2.0 x curve
-            #expect(r.barFills[id]?[.wood] == Decimal(expected))
+            // 30 x 0.5 x curve
+            #expect(r.barFills[id]?[.wood] == expected)
         }
     }
 
@@ -205,7 +205,7 @@ struct EarningEngineTests {
         var farm = T.building("farm", stationed: 0,
                               scaffold: Scaffold(target: .upgrade("farm.1"), cost: ResourceBundle(wood: 24, gold: 20), workers: 1))
         farm.status = .open
-        let r = sync([reading(.exercise, total: 50)], state: CityState(buildings: [farm]))
+        let r = sync([reading(.exercise, total: 100)], state: CityState(buildings: [farm]))
         #expect(r.barFills[farm.id]?[.wood] == 24)
     }
 
