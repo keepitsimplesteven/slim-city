@@ -432,3 +432,39 @@ Branch `proto/6-feedback-1`, from `proto/5-art-wrapup`. Owner feedback items 1 t
 5. **Daily summary.** A "Daily summary" button sits in the footer next to Build and Edit and opens a sheet (new route `.dailySummary`). Four rows: ring (Move, Exercise, Stand) or Steps for gold, the resource it feeds, percent of the daily max, collected today. Steps is shown as a fourth source because gold is fed by it. The same ring text is the second line of the resource popover. The daily max is shown as a percent of the ring goal (`earning.cap`, 150%), not as an amount, since amounts depend on effects.
 6. **Daily limit bug.** Root cause: `EarningEngine` set `capReached` for any reading at or above the cap, and the input holds up to 7 catch-up days. One earlier day at 150% marked today's resource as at the daily max, and every sync re-marked it. Fix: only the newest day in the input counts. The header already used today's paid progress, so only the collected modal was wrong.
 7. **Sync clarity.** Gaps fixed in the background path: (a) the observer was only registered from a view's `.task`, so a background launch with no window never registered it; the container is now built in `App.init` and observing starts there; (b) the observer reported the wake as handled before the sync ran, so iOS could suspend the app mid-sync; it now waits for the sync; (c) one failing type stopped the others; each type is now registered on its own and the first error is thrown; (d) a failed start (not authorized yet) left `observing` true, so it never retried; it now retries on the next foreground; (e) `appIsActive` started true, which blocked notifications on a background wake; it now starts false. The stale note shows when the last sync is older than `hud.staleSyncMinutes` (180) or none yet, text in `hud.staleNote`. Both are data. Background wake itself cannot be verified headlessly.
+
+## Stockpile construction
+
+Spec: `.kiro/specs/stockpile-construction/`. Branch chain `proto/7a` to `7g`, base `proto/6-feedback-1`. Owner rules R1 to R13 (summary):
+
+- R1 Placing is free. At most `maxOpenScaffolds` (3) scaffolds open; ready ones do not count.
+- R2 Two sources of progress only: earned (from workouts) and pull (from stock).
+- R3 Earned resources go to scaffolds first, split by weight `workers + scaffoldBaseWeight`, capped by need. The rest goes to the stockpile.
+- R4 One allocator (water-filling, largest remainder, `precision` places) for R3 and R6.
+- R5 The stockpile is the wallet: overflow, and the pool for non-scaffold spending.
+- R6 Workers pull `pullPerDay[r] / 24 * workerCurve(workers)` per hour, limited by need and stock.
+- R7 Progress follows the clock; replay from `lastPullAt` to now gives the same result as live syncs. Late data applies at `from`. No-sample progress is stamped at `max(lastSyncAt, start of day)`.
+- R8 Cancel refunds `gathered`. Delete of a finished building refunds `costPaid`.
+- R9 `ConstructionMode` `.timed` / `.instant` (debug, not stored).
+- R10 Overnight sync and a "While you were away" report.
+- R11 Header rings: food = move, wood = exercise, stone = stand; gold none.
+- R12 Scaffold shows per-resource bars, status line, cause log; badge `starved`.
+- R13 Buildings drawn at `art.buildingScale` (0.9).
+
+Section 8 defaults (default, owner may change):
+
+1. Cap counts upgrades and the Hall (default, owner may change).
+2. Food reserve: people eat first (default, owner may change).
+3. Cancel refunds what is on the scaffold (default, owner may change).
+4. Base weight 0 (default, owner may change).
+5. Old saves wiped on schema bump (owner confirmed).
+6. Ready still needs a tap, also in instant mode (default, owner may change).
+7. `pullPerDay` starts at each resource's `base` at a 100% ring (owner confirmed). Not tuned.
+
+### Slice a decisions
+
+1. `schemaVersion` is now 2. The persistence wipe already keys on the data file's version, so old saves wipe with no persistence change.
+2. `assemble` and the `alternativeFillRules` hook are removed. Slice c deletes the old fill path. Until then the old fill and the "work left" text use `base x curve` without the old x2 factor, so Core keeps compiling. They run half as fast; this is transitional, the app target is not rebuilt.
+3. Validation adds six named errors: `invalidMaxOpenScaffolds`, `invalidScaffoldBaseWeight`, `invalidPullPerDay(resource:)`, `unknownReserveResource`, `invalidPrecision`, `invalidBuildingScale`. `pullPerDay` is keyed by resource id and must cover every resource.
+4. `pullPerDay` and `buildingScale` are `Decimal`; `reserveResources` is `[String]`.
+5. Hook count is five; `HooksTests` updated.
