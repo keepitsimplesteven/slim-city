@@ -12,39 +12,48 @@ public struct ConstructionResult: Equatable, Sendable {
 public enum ConstructionEngine {
     // MARK: Start
 
-    /// Places a new building as a scaffold and charges its cost. With
-    /// `ready: true` the building is placed already built, free, with its
-    /// ribbon ready (the default Hall start, R16.3).
+    /// Places a new building as a scaffold. In `.timed` mode it costs nothing now
+    /// (the cost is fixed on the scaffold) and at most `maxOpenScaffolds` may be
+    /// open (R1). In `.instant` mode the stockpile pays the full cost and the
+    /// building is ready at once (R9). With `ready: true` the building is placed
+    /// already built, free, with its ribbon ready (the default Hall start, R16.3).
     public static func place(
         _ definitionID: String, anchor: GridPosition, rotation: Int = 0,
-        in state: CityState, data: GameData, id: UUID = UUID(), ready: Bool = false
+        in state: CityState, data: GameData, id: UUID = UUID(), ready: Bool = false,
+        mode: ConstructionMode = .timed
     ) throws(PlacementError) -> ConstructionResult {
         guard let def = data.catalog.definition(for: definitionID) else { throw .unknownBuilding }
         let cost = ready ? ResourceBundle.zero : Pricing.cost(of: def, in: state, data: data)
         var probe = state
         if ready { probe.wallet = Pricing.cost(of: def, in: state, data: data) }
-        try Placement.check(def, anchor: anchor, rotation: rotation, in: probe, data: data)
+        // A free ready start skips the scaffold cap; the probe wallet already covers its cost.
+        try Placement.check(def, anchor: anchor, rotation: rotation, in: probe, data: data,
+                            mode: ready ? .instant : mode)
 
+        let instant = mode == .instant && !ready
         let building = PlacedBuilding(
             id: id, definitionID: definitionID, anchor: anchor, rotation: ((rotation % 4) + 4) % 4,
-            status: ready ? .ready : .scaffold, costPaid: cost,
-            scaffold: ready ? nil : Scaffold(target: .newBuilding, cost: cost))
+            status: ready || instant ? .ready : .scaffold, costPaid: instant ? cost : .zero,
+            scaffold: ready ? nil : Scaffold(target: .newBuilding, cost: cost, gathered: instant ? cost : .zero))
         var next = state
         next.apply(.placed(building))
-        next.wallet = next.wallet - cost
+        if instant { next.wallet = next.wallet - cost }
         return ConstructionResult(state: next, changes: [.placed(building)])
     }
 
-    /// Starts an upgrade. The building stays open and keeps working.
+    /// Starts an upgrade. The building stays open and keeps working. Costs
+    /// nothing in `.timed` mode; in `.instant` mode the stockpile pays and the
+    /// scaffold is ready at once.
     public static func startUpgrade(
-        _ id: UUID, node: String? = nil, in state: CityState, data: GameData
+        _ id: UUID, node: String? = nil, in state: CityState, data: GameData,
+        mode: ConstructionMode = .timed
     ) throws(PlacementError) -> ConstructionResult {
-        let upgrade = try Placement.checkUpgrade(buildingID: id, nodeID: node, in: state, data: data)
-        let change = StateChange.upgradeStarted(id: id, node: upgrade.id, cost: upgrade.cost)
-        var next = state
-        next.apply(change)
-        next.wallet = next.wallet - upgrade.cost
-        return ConstructionResult(state: next, changes: [change])
+        let upgrade = try Placement.checkUpgrade(buildingID: id, nodeID: node, in: state, data: data, mode: mode)
+        var changes = [StateChange.upgradeStarted(id: id, node: upgrade.id, cost: upgrade.cost)]
+        if mode == .instant { changes.append(.ready(id: id)) }
+        var next = state.applying(changes)
+        if mode == .instant { next.wallet = next.wallet - upgrade.cost }
+        return ConstructionResult(state: next, changes: changes)
     }
 
     // MARK: Finish
@@ -66,25 +75,30 @@ public enum ConstructionEngine {
 
     // MARK: Cancel and delete
 
-    /// Cancels a scaffold: refunds its cost and drops gathered progress. A new
+    /// Cancels a scaffold: refunds what was gathered on it (R8). A new
     /// building goes away. An upgrade scaffold clears and the building stays.
     public static func cancel(_ id: UUID, in state: CityState) throws(PlacementError) -> ConstructionResult {
         guard let b = state.building(id) else { throw .notFound }
         guard let scaffold = b.scaffold else { throw .wrongStatus }
         var next = state.applying([.cancelled(id: id)])
-        next.wallet = next.wallet + scaffold.cost
+        next.wallet = next.wallet + scaffold.gathered
         return ConstructionResult(state: next, changes: [.cancelled(id: id)])
     }
 
     /// Deletes a building and refunds the cost paid for the copy and for each
-    /// open upgrade, plus an upgrade in progress. The Hall cannot be deleted.
+    /// open upgrade (`costPaid`), plus what is gathered on a scaffold in
+    /// progress (R8). The Hall cannot be deleted.
     public static func delete(
         _ id: UUID, in state: CityState, data: GameData
     ) throws(PlacementError) -> ConstructionResult {
         guard let b = state.building(id) else { throw .notFound }
         if b.definitionID == GameData.hallID { throw .hallNotDeletable }
         var refund = b.costPaid
-        if let scaffold = b.scaffold, case .upgrade = scaffold.target { refund = refund + scaffold.cost }
+        if let scaffold = b.scaffold {
+            // A finished new building has costPaid == cost already; do not count it twice.
+            if case .upgrade = scaffold.target { refund = refund + scaffold.gathered }
+            else if b.status == .scaffold { refund = refund + scaffold.gathered }
+        }
         var next = state.applying([.deleted(id: id)])
         next.wallet = next.wallet + refund
         let shrink = People.shrinkChanges(next, data: data)

@@ -28,22 +28,22 @@ struct ConstructionEngineTests {
 
     // MARK: place, cancel (arrows of the D5 diagram)
 
-    @Test("place charges the cost and creates a scaffold with the cost recorded")
+    @Test("place is free and creates a scaffold with the cost recorded")
     func place() throws {
         let (s, id) = try self.place("farm", 0, 0, in: base(wallet: ResourceBundle(wood: 30, gold: 30)))
         let b = try #require(s.building(id))
         #expect(b.status == .scaffold)
         #expect(b.scaffold?.cost == ResourceBundle(wood: 24, gold: 30))
-        #expect(b.costPaid == ResourceBundle(wood: 24, gold: 30))
-        #expect(s.wallet == ResourceBundle(wood: 6))
+        #expect(b.costPaid == .zero)
+        #expect(b.scaffold?.gathered == .zero)
+        #expect(s.wallet == ResourceBundle(wood: 30, gold: 30))
     }
 
-    @Test("place refuses when the exact cost is not there")
-    func placeShort() {
-        let s = base(wallet: ResourceBundle(wood: Decimal(string: "23.99")!, gold: 30))
-        #expect(throws: PlacementError.notEnoughResources) {
-            try ConstructionEngine.place("farm", anchor: GridPosition(column: 0, row: 0), in: s, data: data)
-        }
+    @Test("timed place needs no wallet at all")
+    func placeEmptyWallet() throws {
+        let (s, id) = try self.place("farm", 0, 0, in: base(wallet: .zero))
+        #expect(s.building(id)?.status == .scaffold)
+        #expect(s.wallet == .zero)
     }
 
     @Test("a ready Hall start is free and has no scaffold")
@@ -58,13 +58,13 @@ struct ConstructionEngineTests {
         #expect(res.state.hallLevel == 1)
     }
 
-    @Test("scaffold -> cancel refunds in full and the building goes")
+    @Test("scaffold -> cancel refunds what was gathered and the building goes")
     func cancelScaffold() throws {
         let (s, id) = try place("farm", 0, 0, in: base())
         let walletAfterPlace = s.wallet
         let r = try ConstructionEngine.cancel(id, in: gather(s, id, ResourceBundle(wood: 10)))
         #expect(r.state.building(id) == nil)
-        #expect(r.state.wallet == walletAfterPlace + ResourceBundle(wood: 24, gold: 30))
+        #expect(r.state.wallet == walletAfterPlace + ResourceBundle(wood: 10))
         #expect(r.changes == [.cancelled(id: id)])
     }
 
@@ -125,8 +125,10 @@ struct ConstructionEngineTests {
         farm.costPaid = ResourceBundle(wood: 24, gold: 30)
         farm.scaffold = Scaffold(target: .upgrade("farm.1"), cost: ResourceBundle(wood: 24, gold: 20))
         s.buildings.append(farm)
+        farm.scaffold?.gathered = ResourceBundle(wood: 10, gold: 5)
+        s.buildings[s.buildings.count - 1] = farm
         let r = try ConstructionEngine.delete(farm.id, in: s, data: data)
-        #expect(r.state.wallet == ResourceBundle(wood: 48, gold: 50))
+        #expect(r.state.wallet == ResourceBundle(wood: 34, gold: 35))   // costPaid + gathered
     }
 
     @Test("the Hall cannot be deleted")
@@ -169,7 +171,7 @@ struct ConstructionEngineTests {
         #expect(s.building(farm)?.status == .open)
         #expect(s.building(farm)?.stationed == 1)
         #expect(s.building(farm)?.scaffold?.target == .upgrade("farm.1"))
-        #expect(s.wallet == rich - ResourceBundle(wood: 24, gold: 20))
+        #expect(s.wallet == rich)
         #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog) == before)
         // ready: still old effects, "!" flag set
         s = try ConstructionEngine.markReady(farm, in: s).state
@@ -182,13 +184,15 @@ struct ConstructionEngineTests {
         #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog) == 12)  // 10 x 1.2
     }
 
-    @Test("cancelling an upgrade refunds it and leaves the building as it was")
+    @Test("cancelling an upgrade refunds what was gathered and leaves the building as it was")
     func cancelUpgrade() throws {
         let (s0, farm) = upgradeBase()
         var s = try ConstructionEngine.startUpgrade(farm, in: s0, data: data).state
         s = gather(s, farm, ResourceBundle(wood: 5))
         let r = try ConstructionEngine.cancel(farm, in: s)
-        #expect(r.state == s0)
+        var expected = s0
+        expected.wallet = s0.wallet + ResourceBundle(wood: 5)
+        #expect(r.state == expected)
     }
 
     @Test("a second upgrade cannot start while one runs")
