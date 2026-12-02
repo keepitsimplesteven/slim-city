@@ -168,11 +168,11 @@ struct GameDataTests {
         }
     }
 
-    @Test("five hints, three badges, both Hall starts with done as the default")
+    @Test("five hints, four badges, both Hall starts with done as the default")
     func rows() throws {
         let d = try GameData.load()
         #expect(d.hints.count == 5)
-        #expect(d.badges.map(\.id) == ["ready", "needsWorkers", "needsFood"])
+        #expect(d.badges.map(\.id) == ["ready", "needsWorkers", "needsFood", "starved"])
         #expect(Set(d.onboarding.hallStarts.keys) == ["done", "scaffold"])
         let placeHall = try #require(d.onboarding.steps.first { $0.kind == "placeHall" })
         #expect(placeHall.hallStart == "done")
