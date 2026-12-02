@@ -8,7 +8,10 @@ public enum PlacementError: Error, Equatable, Sendable {
     case notFound
     /// Locked until this Hall level.
     case locked(level: Int)
+    /// Instant mode only: the stockpile cannot pay the cost.
     case notEnoughResources
+    /// `construction.maxOpenScaffolds` scaffolds are already open.
+    case tooManyScaffolds
     case outOfBounds
     case overlap
     /// Only one Village Hall.

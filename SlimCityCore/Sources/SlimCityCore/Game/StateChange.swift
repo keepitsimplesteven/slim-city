@@ -18,6 +18,11 @@ public enum StateChange: Equatable, Codable, Sendable {
     case cancelled(id: UUID)
     case stationedChanged(id: UUID, count: Int)
     case workersChanged(id: UUID, count: Int)
+    /// Workers moved these amounts from the stockpile onto the scaffold (R6).
+    /// Adds to `gathered`, clamped to the cost. The wallet is not touched here.
+    case pulled(id: UUID, amount: ResourceBundle)
+    /// Earned resources went onto the scaffold (R3). Same effect as `.pulled`.
+    case earned(id: UUID, amount: ResourceBundle)
 }
 
 /// A change with the time it happened.

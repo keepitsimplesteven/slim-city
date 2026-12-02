@@ -145,6 +145,8 @@ extension StateChange {
         case .cancelled: "cancelled"
         case .stationedChanged: "stationedChanged"
         case .workersChanged: "workersChanged"
+        case .pulled: "pulled"
+        case .earned: "earned"
         }
     }
 }

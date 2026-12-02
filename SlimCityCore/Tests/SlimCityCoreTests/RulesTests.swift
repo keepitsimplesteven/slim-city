@@ -130,7 +130,7 @@ struct RulesTests {
         return try GameData.decode(JSONSerialization.data(withJSONObject: json))
     }
 
-    @Test("a data-only swap picks the scaffold start: paid Hall, 1 worker auto-assigned")
+    @Test("a data-only swap picks the scaffold start: free Hall scaffold, 1 worker auto-assigned")
     func scaffoldStart() throws {
         let swapped = try scaffoldScript()
         #expect(OnboardingState(script: swapped.onboarding).hallStart?.name == "scaffold")
@@ -139,7 +139,7 @@ struct RulesTests {
         #expect(hall.status == .scaffold)
         #expect(hall.scaffold?.cost == ResourceBundle(wood: 15, gold: 50))
         #expect(hall.scaffold?.workers == 1)
-        #expect(r.state.wallet == ResourceBundle(wood: 15, gold: 50))
+        #expect(r.state.wallet == ResourceBundle(wood: 30, gold: 100))   // placing is free
         #expect(People.summary(r.state, data: swapped).total == 1)
     }
 }

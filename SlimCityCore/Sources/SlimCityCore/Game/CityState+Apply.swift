@@ -12,10 +12,12 @@ extension CityState {
         case .ready(let id):
             update(id) { b in
                 b.scaffold?.workers = 0
+                if let cost = b.scaffold?.cost { b.scaffold?.gathered = cost }
                 if case .upgrade = b.scaffold?.target {
                     b.scaffold?.ready = true
                 } else {
                     b.status = .ready
+                    b.costPaid = b.scaffold?.cost ?? b.costPaid
                 }
             }
         case .opened(let id):
@@ -49,6 +51,11 @@ extension CityState {
             update(id) { $0.stationed = max(0, count) }
         case .workersChanged(let id, let count):
             update(id) { $0.scaffold?.workers = max(0, count) }
+        case .pulled(let id, let amount), .earned(let id, let amount):
+            update(id) { b in
+                guard let scaffold = b.scaffold else { return }
+                b.scaffold?.gathered = (scaffold.gathered + amount).clamped(toMax: scaffold.cost)
+            }
         }
     }
 

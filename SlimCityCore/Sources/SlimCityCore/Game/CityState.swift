@@ -12,9 +12,9 @@ public struct Scaffold: Equatable, Codable, Sendable, Hashable {
     }
 
     public var target: Target
-    /// Paid up front. Refunded on cancel.
+    /// Fixed at placement. Nothing is paid up front.
     public var cost: ResourceBundle
-    /// Per cost resource, from 0 up to the cost.
+    /// Per cost resource, from 0 up to the cost: pulled plus earned.
     public var gathered: ResourceBundle
     public var workers: Int
     /// All bars are full and the "!" shows. Only the upgrade case reads this
