@@ -481,3 +481,20 @@ Section 8 defaults (default, owner may change):
 8. **`.timed` stays the default** for `place`, `startUpgrade`, `Placement.check` and `checkUpgrade`, so `Placement.check` in the app no longer fails on a short wallet.
 9. **Persistence** got two lines (`kind` names for `.pulled` and `.earned`) only so it compiles. Storing and testing the new cases is slice d.
 10. **AppLogic tests** (3) fail on the old pay-at-placement and full-refund expectations. Slice e updates the view model and those tests.
+
+### Slice c decisions (earning and replay)
+
+1. **`EarningEngine.apply` signature.** `apply(_ input, paid:, log:, data:) -> SyncResult`. The `state:` argument is gone (nothing reads it now). `SyncResult` is `events`, `paid`, `payout` (the sum of events, kept for the collected modal), `capReached`, `at`. `state`, `barFills`, `readyIDs` and `changes` are removed.
+2. **`SyncInput.calendar`** (default `.current`) decides where a day starts, for the no-samples timestamp `max(lastSyncAt, start of reading.day)`, never later than `now`.
+3. **`EarnEvent`** is `(time, resource, amount, day)`. Amounts are already priced with the effects at the event time.
+4. **`ConstructionReplay.run(state, events:, food:, from:, to:, data:, mode:)`.** It takes the `FoodState` and returns `ReplayResult` (state, food, foodReport, changes, lastPullAt, earnedToStock). Food ticks, earn events and pulling share one timeline; ties are earn first, then food.
+5. **Stock-limited pull is shared by rate, not by plain worker count.** The design says the allocator splits a short stock with weight = workers. A split that depends on where a segment ends breaks "one run equals eight runs" (example E). So stock running out is a breakpoint, and until then every scaffold pulls at its own rate (workers x curve). The split of a short stock is therefore proportional to `curve(workers)`, not to `workers`. The allocator is used for earned shares (R3). Say so if you want the literal worker weight.
+6. **Food reserve.** The pull may take only stock above the next interval's need (`FoodService.intervalNeed`); earned food first tops the stock up to that need. Only food has a reserve amount; `reserveResources` is checked for "food".
+7. **Instant mode in replay.** Earned amounts all go to the stockpile and nothing is pulled; food still ticks.
+8. **Late events and ticks** (time before `from`) are applied at `from`. Events after `to` are applied at `to`. The catch-up cap on food intervals matches `FoodService.consume`.
+9. **Decimal dust.** Amounts closer than 1e-20 are treated as equal (a scaffold with that little missing is full; a stock with that little free is empty). Dust is dropped from the stockpile when it runs dry, so "empty" is exactly 0 and the starved badge works. Gathered is clamped to cost.
+10. **Aggregated changes** are one `.earned` and one `.pulled` per scaffold at `to` (placement order); `.ready` is stamped at the true fill time. A scaffold with an empty cost never becomes ready (as before).
+11. **`FoodService.step(interval:state:food:data:)`** returns one interval's result; `consume` is a loop over it with the same results.
+12. **`WorkLeft` and `RealLifeWork`** are deleted. Replacements are `ScaffoldStatus.waitingOn(scaffold, stock:)` (needed resources with no stock, only when workers > 0) and `ScaffoldStatus.etaHours(scaffold, stock:, data:)` (nil when workers = 0 or the stock cannot cover a needed resource). The ETA ignores other scaffolds drawing on the same stock (shortcut noted in code).
+13. **`starved` badge.** Data row `starved` (icon `hourglass`, priority 45, opens `workers`, text "Waiting for resources."). It shows for an open scaffold with workers and a needed resource at zero stock. `BadgeEvaluator.badges(for:hungry:stock:data:)` takes an optional `stock` (nil: never starved); `all(in:)` passes the wallet. Slice f needs an `hourglass` icon and the wording review.
+14. **AppLogic** no longer compiles (it uses `WorkLeft`, `SyncResult.state` and friends). Slice e fixes it.
