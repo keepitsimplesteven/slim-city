@@ -67,6 +67,7 @@ final class AppContainer {
         cityViewModel.requestHealthAccess = { [weak self] in await self?.askForHealthAccess() }
         // Placing the first Hall starts tracking and pays today so far (R16.5).
         cityViewModel.onHallPlaced = { [weak self] in Task { await self?.syncNow() } }
+        cityViewModel.forceSync = { [weak self] in await self?.forceSyncNow() }
         rebuildCoordinator()
         #if DEBUG
         // Launch with `-slimcityStress` to run the frame-rate measurement by itself (6.6).
@@ -115,6 +116,14 @@ final class AppContainer {
         let outcome = await coordinator.sync()
         let kinds = cityViewModel.handle(outcome)
         await notify(kinds)
+    }
+
+    /// The refresh icon. Unlike `syncNow` it does not skip when a sync is running: it waits for that
+    /// one to end, then reads again, so the tap always ends with a read that started after the tap.
+    func forceSyncNow() async {
+        var waited = 0
+        while syncing, waited < 100 { try? await Task.sleep(for: .milliseconds(100)); waited += 1 }
+        await syncNow()
     }
 
     /// Background delivery wakes the app. Needs a device to verify.
