@@ -749,10 +749,39 @@ public final class CityViewModel {
     // paid progress or the log's pricing history.
     #if DEBUG
 
-    /// Adds resources straight to the wallet. A non-positive amount is a no-op.
+    /// Adds resources as an earn event, so open scaffolds fill first and the rest
+    /// goes to the stockpile, as real earnings do. No cap, and never paid progress.
+    /// A non-positive amount is a no-op.
     public func debugAdd(_ type: ResourceType, amount: Decimal) {
         guard amount > 0 else { return }
-        state.wallet = state.wallet + ResourceBundle([type: amount])
+        let now = clock.now
+        debugEarn([EarnEvent(time: now, resource: type, amount: amount, day: DayKey(date: now, calendar: calendar))])
+    }
+
+    /// Runs debug earn events through the same replay as a real sync (earn, pull,
+    /// food), logs the changes and saves. They are not paid progress: they skip
+    /// the cap, the ring fractions, the overnight report and the collected totals.
+    public func debugEarn(_ events: [EarnEvent]) {
+        guard !events.isEmpty else { return }
+        guard !ephemeral, !needsFirstRun else {
+            // No timeline yet (first run, or the stress scene): credit the stockpile.
+            for e in events { state.wallet = state.wallet + ResourceBundle([e.resource: e.amount]) }
+            persistCity()
+            return
+        }
+        let now = clock.now
+        let from = min(lastPullAt ?? lastSyncAt ?? trackingStartedAt ?? now, now)
+        let foodStart = food ?? FoodState(lastFoodAt: trackingStartedAt ?? now)
+        let replay = ConstructionReplay.run(
+            state, events: events.map { EarnEvent(time: max(from, min($0.time, now)), resource: $0.resource, amount: $0.amount, day: $0.day) },
+            food: foodStart, from: from, to: now, data: data, mode: constructionMode)
+        state = replay.state
+        food = replay.food
+        lastPullAt = replay.lastPullAt
+        for change in replay.changes {
+            log.append(change)
+            try? store?.appendLog(change)
+        }
         persistCity()
     }
 
