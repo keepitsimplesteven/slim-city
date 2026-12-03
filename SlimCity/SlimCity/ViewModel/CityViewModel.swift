@@ -53,6 +53,12 @@ public final class CityViewModel {
     public private(set) var paid: PaidProgress
     public private(set) var food: FoodState?
     public private(set) var lastSyncAt: Date?
+    /// Newest Health sample seen by the latest read, nil until a read this launch (or none came back).
+    public private(set) var newestSampleAt: Date?
+    /// True once a read finished this launch, so `newestSampleAt` can be trusted.
+    public private(set) var hasReadHealth = false
+    /// True while the refresh icon's forced read is running.
+    public private(set) var isRefreshing = false
     public private(set) var trackingStartedAt: Date?
     /// Where the last construction replay stopped (R7).
     public private(set) var lastPullAt: Date?
@@ -98,6 +104,8 @@ public final class CityViewModel {
     public var requestHealthAccess: (@MainActor () async -> Void)?
     /// Set by the app: runs a sync right after the first Hall is placed, which
     /// pays today's progress so far (R16.5).
+    /// Set by the app: runs a full Health read now, waiting for one already running (the refresh icon).
+    public var forceSync: (@MainActor () async -> Void)?
     public var onHallPlaced: (@MainActor () -> Void)?
     private let store: PersistenceController?
     private let clock: Clock
@@ -262,7 +270,19 @@ public final class CityViewModel {
 
     /// The note shown when Health data looks old, or nil. Threshold and text are data.
     public var syncNote: String? {
-        SyncAge.isStale(last: lastSyncAt, now: clock.now, staleMinutes: data.hud.staleSyncMinutes) ? data.hud.staleNote : nil
+        let stale = hasReadHealth
+            ? SyncAge.isDataStale(newestSample: newestSampleAt, now: clock.now, staleMinutes: data.hud.staleSyncMinutes)
+            : SyncAge.isStale(last: lastSyncAt, now: clock.now, staleMinutes: data.hud.staleSyncMinutes)
+        return stale ? data.hud.staleNote : nil
+    }
+
+    /// The refresh icon: read Health again now and show "syncing" meanwhile. This is a re-read of
+    /// what the phone's Health already holds. It cannot make the watch send newer data.
+    public func refreshNow() async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        await forceSync?()
     }
 
     /// The popover under the people count (R18.5).
@@ -561,6 +581,8 @@ public final class CityViewModel {
             paid = report.paid
             food = report.food
             lastSyncAt = report.at
+            newestSampleAt = report.newestSampleAt
+            hasReadHealth = true
             lastPullAt = report.lastPullAt
             lastOpenedDay = report.lastOpenedDay
             if let rings = report.todayRings { todayRings = rings }

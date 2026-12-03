@@ -87,13 +87,27 @@ struct HeaderView: View {
 
     // MARK: Sync age
 
+    /// Tap = read Health again now (not just show the age). The icon spins while it runs; the age
+    /// popover opens after. It cannot make the watch push new data to the phone.
     private var syncButton: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            Button { router.present(.syncPopover) } label: {
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .opacity(viewModel.syncAgeOpacity(now: context.date))
+            Button {
+                Task {
+                    await viewModel.refreshNow()
+                    router.present(.syncPopover)
+                }
+            } label: {
+                Group {
+                    if viewModel.isRefreshing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .opacity(viewModel.syncAgeOpacity(now: context.date))
+                    }
+                }
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(viewModel.isRefreshing ? "Syncing" : "Refresh from Health")
             .popover(isPresented: binding(.syncPopover)) {
                 Text(viewModel.syncAgeText(now: context.date))
                     .padding()

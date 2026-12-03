@@ -68,13 +68,17 @@ public struct SyncReport: Equatable, Sendable {
     /// Where this sync's replay ended; the next one starts here.
     public let lastPullAt: Date
     public let lastOpenedDay: DayKey
+    /// End time of the newest Health sample this read returned, nil when it returned none.
+    /// This is how fresh Health's data is; `at` is only when the phone asked.
+    public let newestSampleAt: Date?
 
     public init(
         state: CityState, paid: PaidProgress, food: FoodState, foodReport: FoodReport, result: SyncResult,
         readyIDs: [UUID] = [], log: StateLog, at: Date, collected: CollectedPayload, rolledOver: Bool = false,
         overnight: OvernightReport? = nil, todayRings: TodayRings? = nil, lastPullAt: Date? = nil,
-        lastOpenedDay: DayKey? = nil
+        lastOpenedDay: DayKey? = nil, newestSampleAt: Date? = nil
     ) {
+        self.newestSampleAt = newestSampleAt
         self.state = state
         self.paid = paid
         self.food = food
@@ -215,7 +219,7 @@ public final class LiveSyncCoordinator {
                 gained: result.payout, foodEaten: replay.foodReport.eaten, capReached: result.capReached,
                 sinceLast: sinceLast, scaffoldGains: gains, toStockpile: replay.earnedToStock),
             rolledOver: rolledOver, overnight: overnight, todayRings: rings, lastPullAt: replay.lastPullAt,
-            lastOpenedDay: today)
+            lastOpenedDay: today, newestSampleAt: days.flatMap(\.samples).map(\.end).max())
     }
 
     /// Today's move, exercise and stand fractions (total / goal) from the readings

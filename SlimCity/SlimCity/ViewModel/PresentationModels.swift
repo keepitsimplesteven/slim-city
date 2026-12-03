@@ -127,6 +127,13 @@ public enum SyncAge {
         return now.timeIntervalSince(last) > Double(staleMinutes) * 60
     }
 
+    /// True when Health's newest sample is older than `staleMinutes`, or there is none. Unlike
+    /// `isStale`, this is about the DATA, not about when the phone last asked: the phone can ask
+    /// every second and still get the same old sample if the watch has not pushed new ones.
+    public static func isDataStale(newestSample: Date?, now: Date, staleMinutes: Int) -> Bool {
+        isStale(last: newestSample, now: now, staleMinutes: staleMinutes)
+    }
+
     /// 1 while fresh, lower once older than `fadeMinutes` (data, about 60).
     public static func opacity(last: Date?, now: Date, fadeMinutes: Int) -> Double {
         guard let last else { return 0.4 }
