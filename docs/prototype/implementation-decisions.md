@@ -535,3 +535,11 @@ Section 8 defaults (default, owner may change):
 2. **Sim model choices.** Hour steps; daily ring income paid as 15 equal earn events from 06:00 to 20:00; scaffold workers assigned at day start as before; food rescue kept from the old sim; Hall bars equal the Hall cost. Hunger numbers are not comparable to the old sim (hourly eating, start food 0).
 3. **Findings are reported only** in `stockpile-g.md`: wood is the bottleneck in every plan; gold, stone and (in the economy plan) food pile up; no scaffold spam; light players stall because food rescue takes the workers off scaffolds.
 4. **Scenario tests** strip the gold part of the farm cost so the numbers stay simple (wood only). The real costs are covered by the earlier slices' tests.
+
+## Debug feed fix
+
+1. **Root cause.** `debugAdd` only added to the wallet, so scaffolds never advanced. The fake feed paid through `EarningEngine.apply`, which caps at 1.5 of a ring and records paid progress, so past the cap nothing paid.
+2. **Debug income is a separate earn event.** `EarningEngine.debugEvents` (DEBUG only, Core) prices a ring fraction like real progress but skips cap and paid progress. `CityViewModel.debugEarn` runs the events through `ConstructionReplay` and logs the changes.
+3. **Not persisted as events.** The replay result is logged (`earned`, `pulled`, `ready`) and saved at once, so the saved city is deterministic. Pending events are never held between launches.
+4. **Fake progress no longer needs the fake feed toggle.** It is added next to whichever feed is on. The button is enabled whenever the container exists. Real feed readings still pay by difference.
+5. **Excluded from** paid progress, caps, ring fractions, overnight report and the collected totals, because it never goes through `SyncResult`. On the first run (no timeline yet) and in the stress scene it credits the stockpile.
