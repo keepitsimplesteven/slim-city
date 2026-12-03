@@ -776,30 +776,58 @@ struct CityViewModelTests {
 // MARK: - 4.6: debug fake progress
 
 #if DEBUG
+@MainActor
 @Suite("DebugActions")
 struct DebugActionsTests {
-    @Test("fake progress adds to today only and is paid by the normal sync")
+    private func makeVM() -> CityViewModel {
+        let vm = CityViewModel(
+            data: data, store: nil, router: Router(), clock: FixedClock(t0),
+            defaults: UserDefaults(suiteName: UUID().uuidString)!, calendar: utc)
+        vm.beginPlacement(GameData.hallID)
+        vm.confirmPlacement()
+        vm.router.dismiss()
+        return vm
+    }
+
+    @Test("fake progress is debug income: it credits the stockpile, past the cap, and leaves paid progress alone")
     func fakeProgress() async throws {
-        let feed = FakeHealthProvider()
-        let actions = DebugActions(feed: feed, clock: FixedClock(t0), calendar: utc)
-        actions.addFakeProgress(Decimal(string: "0.5")!)
-        let days = try await feed.days(from: DayKey(year: 2026, month: 3, day: 1), to: today)
-        #expect(days.map(\.day) == [today])
-        let readings = SyncInputAdapter.readings(from: days, data: data)
-        let paid = PaidProgress()
-        let r = EarningEngine.apply(
-            SyncInput(readings: readings, now: t0), paid: paid, log: StateLog(), data: data)
-        #expect(r.payout[.food] == 50)
-        #expect(paid == PaidProgress())             // the caller's paid progress is untouched until a sync saves it
+        let vm = makeVM()
+        let actions = DebugActions(feed: FakeHealthProvider(), viewModel: vm, clock: FixedClock(t0), calendar: utc)
+        let before = vm.state.wallet[.food]
+        actions.addFakeProgress(Decimal(string: "0.5")!, data: data)
+        #expect(vm.state.wallet[.food] == before + 50)
+        actions.addFakeProgress(5, data: data)                       // far past the 1.5 daily cap
+        #expect(vm.state.wallet[.food] == before + 50 + 500)
+        #expect(vm.paid == PaidProgress())
+        #expect(vm.todayRings == nil)
     }
 
     @Test("clear empties the feed")
     func clear() async throws {
         let feed = FakeHealthProvider()
-        let actions = DebugActions(feed: feed, clock: FixedClock(t0), calendar: utc)
-        actions.addFakeProgress(Decimal(string: "0.1")!)
+        let actions = DebugActions(feed: feed, viewModel: makeVM(), clock: FixedClock(t0), calendar: utc)
+        feed.addRingProgress(Decimal(string: "0.1")!, on: today, at: t0)
         actions.clearFeed()
         #expect(try await feed.days(from: today, to: today).isEmpty)
+    }
+
+    @Test("debug add fills an open scaffold first, then the stockpile; same for fake progress")
+    func advancesScaffold() throws {
+        let vm = makeVM()
+        vm.debugAdd(.wood, amount: 500)
+        vm.openBuilding(try #require(vm.state.buildings.first).id)
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: -4, row: -4))
+        vm.confirmPlacement()
+        vm.router.dismiss()
+        let house = try #require(vm.state.buildings.first { $0.scaffold != nil })
+        vm.addWorker(house.id)
+        let woodBefore = vm.state.wallet[.wood]
+        vm.debugAdd(.wood, amount: 7)
+        let gathered = vm.state.building(house.id)?.scaffold?.gathered[.wood] ?? 0
+        #expect(gathered > 0)
+        #expect(vm.state.wallet[.wood] + gathered == woodBefore + 7)   // nothing lost
+        #expect(vm.paid == PaidProgress())
     }
 }
 #endif
