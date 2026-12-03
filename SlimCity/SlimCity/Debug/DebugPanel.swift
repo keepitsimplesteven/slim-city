@@ -26,14 +26,11 @@ struct DebugPanel: View {
                         set: { container?.setUseFakeFeed($0) }))
                         .disabled(container == nil)
                     Stepper("Progress: \(progress)% of every ring", value: $progress, in: 5...100, step: 5)
-                    Button("Add fake progress, then sync") {
-                        Task {
-                            container?.debugActions?.addFakeProgress(Decimal(progress) / 100)
-                            await container?.syncNow()
-                            status = "Synced."
-                        }
+                    Button("Add fake progress (no daily cap)") {
+                        container?.debugActions?.addFakeProgress(Decimal(progress) / 100, data: viewModel.data)
+                        status = "Added."
                     }
-                    .disabled(container?.useFakeFeed != true)
+                    .disabled(container == nil)
                     Button("Sync now") { Task { await container?.syncNow(); status = "Synced." } }
                         .disabled(container == nil)
                     if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
