@@ -264,108 +264,108 @@
    "piece": "fence",
    "turn": 90,
    "scale": 1.0,
-   "x": -0.5,
+   "x": -1,
    "y": 0,
-   "z": -1.45
+   "z": -0.9875
   },
   {
    "id": "fence_s0",
    "piece": "fence",
-   "turn": 90,
+   "turn": -90,
    "scale": 1.0,
-   "x": -0.5,
+   "x": -1,
    "y": 0,
-   "z": 1.45
+   "z": 0.9875
   },
   {
    "id": "fence_w0",
    "piece": "fence",
-   "turn": 0,
+   "turn": 180,
    "scale": 1.0,
-   "x": -1.45,
+   "x": -0.9875,
    "y": 0,
-   "z": -0.5
+   "z": -1
   },
   {
    "id": "fence_e0",
    "piece": "fence",
    "turn": 0,
    "scale": 1.0,
-   "x": 1.45,
+   "x": 0.9875,
    "y": 0,
-   "z": -0.5
+   "z": -1
   },
   {
    "id": "fence_n1",
    "piece": "fence",
    "turn": 90,
    "scale": 1.0,
-   "x": 0.5,
+   "x": 0,
    "y": 0,
-   "z": -1.45
+   "z": -0.9875
   },
   {
    "id": "fence_s1",
    "piece": "fence-gate",
-   "turn": 90,
+   "turn": -90,
    "scale": 1.0,
-   "x": 0.5,
+   "x": 0,
    "y": 0,
-   "z": 1.45
+   "z": 0.9875
   },
   {
    "id": "fence_w1",
    "piece": "fence",
-   "turn": 0,
+   "turn": 180,
    "scale": 1.0,
-   "x": -1.45,
+   "x": -0.9875,
    "y": 0,
-   "z": 0.5
+   "z": 0
   },
   {
    "id": "fence_e1",
    "piece": "fence",
    "turn": 0,
    "scale": 1.0,
-   "x": 1.45,
+   "x": 0.9875,
    "y": 0,
-   "z": 0.5
+   "z": 0
   },
   {
    "id": "fence_n2",
    "piece": "fence",
    "turn": 90,
    "scale": 1.0,
-   "x": 1.5,
+   "x": 1,
    "y": 0,
-   "z": -1.45
+   "z": -0.9875
   },
   {
    "id": "fence_s2",
    "piece": "fence",
-   "turn": 90,
+   "turn": -90,
    "scale": 1.0,
-   "x": 1.5,
+   "x": 1,
    "y": 0,
-   "z": 1.45
+   "z": 0.9875
   },
   {
    "id": "fence_w2",
    "piece": "fence",
-   "turn": 0,
+   "turn": 180,
    "scale": 1.0,
-   "x": -1.45,
+   "x": -0.9875,
    "y": 0,
-   "z": 1.5
+   "z": 1
   },
   {
    "id": "fence_e2",
    "piece": "fence",
    "turn": 0,
    "scale": 1.0,
-   "x": 1.45,
+   "x": 0.9875,
    "y": 0,
-   "z": 1.5
+   "z": 1
   },
   {
    "id": "cart",
