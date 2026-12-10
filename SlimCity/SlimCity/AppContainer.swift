@@ -1,5 +1,8 @@
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import SlimCityCore
 import SlimCityPersistence
 
@@ -30,6 +33,8 @@ final class AppContainer {
     let fakeFeed = FakeHealthProvider()
     private(set) var useFakeFeed = false
     var debugActions: DebugActions? { DebugActions(feed: fakeFeed) }
+    /// The last stress-scene measurement, for the debug panel.
+    private(set) var stressResult = ""
     #endif
 
     private static let limiterKey = "slimcity.notificationLimiter"
@@ -63,6 +68,10 @@ final class AppContainer {
         // Placing the first Hall starts tracking and pays today so far (R16.5).
         cityViewModel.onHallPlaced = { [weak self] in Task { await self?.syncNow() } }
         rebuildCoordinator()
+        #if DEBUG
+        // Launch with `-slimcityStress` to run the frame-rate measurement by itself (6.6).
+        if CommandLine.arguments.contains("-slimcityStress") { Task { await runStressTest() } }
+        #endif
     }
 
     private var provider: any HealthDataProviding {
@@ -142,6 +151,29 @@ final class AppContainer {
     }
 
     func debugResetFeed() { fakeFeed.clear() }
+
+    /// Task 6.6: 30 staged buildings on the real display, measured for 10 seconds.
+    /// The result is printed (`STRESS_RESULT ...`, readable with `devicectl --console`)
+    /// and kept in `stressResult`. The scene is not saved.
+    func runStressTest() async {
+        #if canImport(UIKit)
+        stressResult = "Loading scene..."
+        let placed = cityViewModel.debugLoadStressScene()
+        try? await Task.sleep(for: .seconds(5))        // let the scene build and settle
+        let result = await FrameRateMeter().measure(seconds: 10)
+        let maxParts = data.buildings.flatMap(\.art.stages).map(\.count).max() ?? 0
+        // A screen that is off (a locked phone) stops the display link: far fewer
+        // frames than a real run. Say so instead of printing a fake number.
+        let valid = result.frames >= 200
+        let line = String(
+            format: (valid ? "STRESS_RESULT" : "STRESS_INVALID_SCREEN_OFF") + " buildings=%d fps_avg=%.1f fps_worst1pct=%.1f frames=%d seconds=%.1f device=%@ ios=%@ "
+                + "pieces_per_tile_side=2 max_parts_per_stage=%d",
+            placed, result.averageFPS, result.worstOnePercentFPS, result.frames, result.seconds,
+            DeviceInfo.model, UIDevice.current.systemVersion, maxParts)
+        stressResult = line
+        print(line)
+        #endif
+    }
     #endif
 }
 

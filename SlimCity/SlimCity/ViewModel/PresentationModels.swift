@@ -230,3 +230,33 @@ public enum FirstRunPhase: Equatable, Sendable {
     case ghostHall
     case done
 }
+
+// MARK: - Art stages (R25)
+
+/// What the renderer draws for a building.
+public enum BuildVisual: Hashable, Sendable {
+    /// The shared scaffold: a fenced pad with poles and planks sized to the
+    /// footprint, tinted as `progress` (0 to 1) grows (R25.3).
+    case scaffold(progress: Double)
+    /// One of the model's four stage nodes, `stage1` to `stage4` (R25.1, R25.2).
+    case stage(Int)
+    /// A finished building with no stage parts: its model, or a plain box (R25.4).
+    case finished
+}
+
+public enum ArtPlan {
+    /// Stage `k` shows once build progress reaches `k x 25%`. Below 25% the
+    /// shared scaffold shows. Ready and open buildings show stage 4 (R25.1).
+    public static func visual(
+        status: BuildingStatus, scaffold: Scaffold?, art: BuildingArt, progress: Decimal
+    ) -> BuildVisual {
+        let hasStages = art.stages.contains { !$0.isEmpty }
+        var building = false
+        if status == .scaffold { building = true }
+        if status == .scaffold, let scaffold, scaffold.ready { building = false }
+        guard building else { return hasStages ? .stage(4) : .finished }
+        let p = NSDecimalNumber(decimal: min(max(progress, 0), 1)).doubleValue
+        let stage = min(4, Int(p * 4 + 1e-9))
+        return (hasStages && stage >= 1) ? .stage(stage) : .scaffold(progress: p)
+    }
+}

@@ -80,6 +80,8 @@ public final class CityViewModel {
     public private(set) var floatingGains: ResourceBundle = .zero
     private var floatingSince: Date?
     private var collectedToday = CollectedToday()
+    /// The debug stress scene is shown but never saved or logged (R25.9).
+    private var ephemeral = false
 
     public let data: GameData
     public let router: Router
@@ -378,6 +380,14 @@ public final class CityViewModel {
         return RealLifeWork.left(resource, scaffold: scaffold, goal: goal, data: data)
     }
 
+    /// What the renderer draws for a building: the shared scaffold, a stage
+    /// node, or the finished model (R25).
+    public func visual(for b: PlacedBuilding) -> BuildVisual {
+        guard let def = definition(of: b) else { return .finished }
+        let progress = b.status == .scaffold ? (b.scaffold.map(buildProgress) ?? 0) : 1
+        return ArtPlan.visual(status: b.status, scaffold: b.scaffold, art: def.art, progress: progress)
+    }
+
     /// Build progress for the art stages: gathered over cost (R25.1).
     public func buildProgress(_ scaffold: Scaffold) -> Decimal {
         let cost = ResourceType.allCases.reduce(Decimal(0)) { $0 + scaffold.cost[$1] }
@@ -623,12 +633,13 @@ public final class CityViewModel {
         for change in result.changes {
             let timed = TimedChange(time: now, change: change)
             log.append(timed)
-            try? store?.appendLog(timed)
+            if !ephemeral { try? store?.appendLog(timed) }
         }
         persistCity()
     }
 
     private func persistCity() {
+        guard !ephemeral else { return }
         try? store?.saveCity(CitySnapshot(
             schemaVersion: data.schemaVersion, state: state, trackingStartedAt: trackingStartedAt,
             lastSyncAt: lastSyncAt, food: food))
@@ -672,6 +683,51 @@ public final class CityViewModel {
         floatingGains = .zero
         editPicking = false
         router.dismiss()
+    }
+
+    /// Fills the city with 30 buildings at mixed build stages, to measure the frame
+    /// rate on a device (R25.9). It is shown, never saved or logged. One Hall,
+    /// then houses, farms, lumber mills and quarries, packed first-fit on the
+    /// level 5 grid. Every fifth building is finished, the rest are scaffolds
+    /// at about 10, 35, 60 and 85 percent. Returns how many were placed.
+    @discardableResult
+    public func debugLoadStressScene() -> Int {
+        ephemeral = true
+        let hallNodes = (2...5).map { "hall.\($0)" }
+        let order = ["hall"] + Array(repeating: "house", count: 8) + Array(repeating: "farm", count: 7)
+            + Array(repeating: "mill", count: 7) + Array(repeating: "quarry", count: 7)
+        let bounds = Grid.bounds(data.grid, hallLevel: 5)
+        var placed: [PlacedBuilding] = []
+        var taken = Set<GridPosition>()
+        for (index, id) in order.enumerated() {
+            guard let def = data.catalog.definition(for: id) else { continue }
+            let fractions: [Decimal] = [0.1, 0.35, 0.6, 0.85]
+            var b = PlacedBuilding(definitionID: id, anchor: GridPosition(column: 0, row: 0), status: .open)
+            if id == "hall" { b.upgradesOwned = hallNodes }
+            else if index % 5 != 0 {
+                let cost = ResourceBundle(wood: 100)
+                b.status = .scaffold
+                b.scaffold = Scaffold(
+                    target: .newBuilding, cost: cost, gathered: cost.scaled(by: fractions[index % 4]), workers: 1)
+            }
+            search: for row in bounds.minRow...bounds.maxRow {
+                for column in bounds.minColumn...bounds.maxColumn {
+                    let cells = Grid.cells(def.footprint, anchor: GridPosition(column: column, row: row), rotation: 0)
+                    if Grid.isInside(cells, bounds), taken.isDisjoint(with: cells) {
+                        b.anchor = GridPosition(column: column, row: row)
+                        taken.formUnion(cells)
+                        placed.append(b)
+                        break search
+                    }
+                }
+            }
+        }
+        state = CityState(wallet: ResourceBundle(food: 500, wood: 500, stone: 500, gold: 500), buildings: placed)
+        log = StateLog()
+        preview = nil
+        editingID = nil
+        router.dismiss()
+        return placed.count
     }
 
     /// Clears the seen-hints list only.

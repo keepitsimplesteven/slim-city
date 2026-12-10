@@ -50,10 +50,12 @@ public final class BuildingEntityFactory {
     /// Builds an entity for a catalog model name: a clone of the loaded USDZ,
     /// otherwise a primitive placeholder. Never returns nil: a missing asset
     /// degrades to a box rather than an empty scene.
-    public func entity(forModelName modelName: String, footprint: Footprint = Footprint(w: 1, h: 1)) -> Entity {
+    public func entity(forModelName modelName: String, footprint: Footprint = Footprint(w: 1, h: 1), stage: Int = 4) -> Entity {
         if let template = templates[modelName] {
             let container = Entity()
-            container.addChild(template.clone(recursive: true))
+            let model = template.clone(recursive: true)
+            showOnly(stage: stage, in: model)
+            container.addChild(model)
             container.name = "building:\(modelName)"
             return container
         }
@@ -63,7 +65,24 @@ public final class BuildingEntityFactory {
     /// Convenience overload that resolves the model name from a definition. A
     /// building with no USDZ draws a box the size of its footprint.
     public func entity(for definition: BuildingDefinition) -> Entity {
-        entity(forModelName: definition.modelName, footprint: definition.footprint)
+        entity(forModelName: definition.modelName, footprint: definition.footprint, stage: 4)
+    }
+
+    /// The building at one of its four build stages (R25.1, R25.2). The USDZ
+    /// holds one merged mesh per stage, as child nodes `stage1` to `stage4`; only
+    /// the wanted one is enabled. A model without those nodes shows whole, and a
+    /// building with no model is a plain box.
+    public func entity(for definition: BuildingDefinition, stage: Int) -> Entity {
+        entity(forModelName: definition.modelName, footprint: definition.footprint, stage: stage)
+    }
+
+    /// The shared scaffold, sized to the footprint and tinted by progress (R25.3).
+    public func scaffoldEntity(for definition: BuildingDefinition, progress: Double) -> Entity {
+        SharedScaffold.make(footprint: definition.footprint, progress: progress)
+    }
+
+    private func showOnly(stage: Int, in root: Entity) {
+        for k in 1...4 { root.findEntity(named: "stage\(k)")?.isEnabled = (k == stage) }
     }
 
     /// A simple colored box used until real art is dropped in. Color is derived
