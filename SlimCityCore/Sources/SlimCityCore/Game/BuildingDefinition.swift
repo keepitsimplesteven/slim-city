@@ -1,0 +1,156 @@
+import Foundation
+
+/// How wide and tall a building is, in cells, before rotation.
+public struct Footprint: Equatable, Codable, Sendable, Hashable {
+    public let w: Int
+    public let h: Int
+    public init(w: Int, h: Int) {
+        self.w = w
+        self.h = h
+    }
+}
+
+/// One rule that adds to or multiplies a total.
+public struct Effect: Equatable, Codable, Sendable, Hashable {
+    public enum Kind: String, Codable, Sendable { case add, multiply }
+    public enum Scope: String, Codable, Sendable {
+        case `self`, type
+        /// Reserved (hook, off). Parsed, never evaluated (R6.5).
+        case neighbors
+    }
+
+    /// Names this effect so another can replace it (see `replaces`).
+    public let id: String?
+    public let kind: Kind
+    /// A resource id, or `people`, `capacity`, `constructionWorkers`, `foodDrain`.
+    public let target: String
+    public let amount: Decimal
+    /// Repeat once per person stationed in the building, up to its capacity.
+    public let perPerson: Bool
+    public let scope: Scope
+    /// The id of an effect on the same building that this one takes the place of.
+    public let replaces: String?
+
+    public init(
+        id: String? = nil, kind: Kind, target: String, amount: Decimal,
+        perPerson: Bool = false, scope: Scope = .self, replaces: String? = nil
+    ) {
+        self.id = id
+        self.kind = kind
+        self.target = target
+        self.amount = amount
+        self.perPerson = perPerson
+        self.scope = scope
+        self.replaces = replaces
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decodeIfPresent(String.self, forKey: .id),
+            kind: try c.decode(Kind.self, forKey: .kind),
+            target: try c.decode(String.self, forKey: .target),
+            amount: try c.decode(Decimal.self, forKey: .amount),
+            perPerson: try c.decodeIfPresent(Bool.self, forKey: .perPerson) ?? false,
+            scope: try c.decodeIfPresent(Scope.self, forKey: .scope) ?? .self,
+            replaces: try c.decodeIfPresent(String.self, forKey: .replaces))
+    }
+
+    /// The targets an effect may name besides the four resources.
+    public static let extraTargets: Set<String> = ["people", "capacity", "constructionWorkers", "foodDrain"]
+}
+
+/// One step in a building's upgrade chain (R5.3). Levels are a chain of nodes.
+public struct UpgradeNode: Equatable, Codable, Sendable, Hashable, Identifiable {
+    public let id: String
+    public let cost: ResourceBundle
+    public let effects: [Effect]
+    /// Upgrade ids that must be open first.
+    public let needs: [String]
+    /// Upgrade ids that cannot be taken once this one is.
+    public let blocks: [String]
+    /// Building ids the city must own to start this upgrade.
+    public let requiredBuildings: [String]
+
+    public init(
+        id: String, cost: ResourceBundle, effects: [Effect] = [],
+        needs: [String] = [], blocks: [String] = [], requiredBuildings: [String] = []
+    ) {
+        self.id = id
+        self.cost = cost
+        self.effects = effects
+        self.needs = needs
+        self.blocks = blocks
+        self.requiredBuildings = requiredBuildings
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(String.self, forKey: .id),
+            cost: try c.decode(ResourceBundle.self, forKey: .cost),
+            effects: try c.decodeIfPresent([Effect].self, forKey: .effects) ?? [],
+            needs: try c.decodeIfPresent([String].self, forKey: .needs) ?? [],
+            blocks: try c.decodeIfPresent([String].self, forKey: .blocks) ?? [],
+            requiredBuildings: try c.decodeIfPresent([String].self, forKey: .requiredBuildings) ?? [])
+    }
+}
+
+/// Art fields for the stage renderer (R25). Parts are named layout pieces.
+public struct BuildingArt: Equatable, Codable, Sendable, Hashable {
+    public let piecesPerTileSide: Int
+    /// Every part id this building may use.
+    public let parts: [String]
+    /// Four stages, each a list of part ids from `parts`.
+    public let stages: [[String]]
+
+    public init(piecesPerTileSide: Int = 2, parts: [String] = [], stages: [[String]] = [[], [], [], []]) {
+        self.piecesPerTileSide = piecesPerTileSide
+        self.parts = parts
+        self.stages = stages
+    }
+}
+
+/// A building type that can be placed. Defined only in `game-data.json`.
+public struct BuildingDefinition: Equatable, Codable, Sendable, Hashable, Identifiable {
+    public let id: String
+    public let displayName: String
+    /// Render asset key (USDZ file name stem).
+    public let modelName: String
+    public let footprint: Footprint
+    public let baseCost: ResourceBundle
+    /// Overrides the shared cost growth when set.
+    public let costGrowth: Decimal?
+    /// The Hall level that unlocks it.
+    public let unlockLevel: Int
+    public let workerCapacity: Int
+    public let effects: [Effect]
+    public let upgrades: [UpgradeNode]
+    /// Set for a building that opens a feature screen later. Empty in the MVP.
+    public let featureId: String?
+    public let art: BuildingArt
+
+    public init(
+        id: String, displayName: String, modelName: String? = nil,
+        footprint: Footprint, baseCost: ResourceBundle, costGrowth: Decimal? = nil,
+        unlockLevel: Int = 1, workerCapacity: Int = 0, effects: [Effect] = [],
+        upgrades: [UpgradeNode] = [], featureId: String? = nil, art: BuildingArt = BuildingArt()
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.modelName = modelName ?? id
+        self.footprint = footprint
+        self.baseCost = baseCost
+        self.costGrowth = costGrowth
+        self.unlockLevel = unlockLevel
+        self.workerCapacity = workerCapacity
+        self.effects = effects
+        self.upgrades = upgrades
+        self.featureId = featureId
+        self.art = art
+    }
+
+    public func upgrade(_ id: String) -> UpgradeNode? {
+        upgrades.first { $0.id == id }
+    }
+}

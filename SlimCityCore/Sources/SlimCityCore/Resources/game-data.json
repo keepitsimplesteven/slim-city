@@ -1,0 +1,781 @@
+{
+  "schemaVersion": 1,
+  "resources": {
+    "food": {
+      "source": "move",
+      "goal": "health",
+      "base": 100
+    },
+    "wood": {
+      "source": "exercise",
+      "goal": "health",
+      "base": 30
+    },
+    "stone": {
+      "source": "stand",
+      "goal": "health",
+      "base": 12
+    },
+    "gold": {
+      "source": "steps",
+      "goal": 10000,
+      "base": 100
+    }
+  },
+  "earning": {
+    "cap": 1.5,
+    "overflow": {
+      "rate": 0.5,
+      "maxRaw": 2.0
+    },
+    "catchUpDays": 7
+  },
+  "construction": {
+    "assemble": 2.0,
+    "workerCurve": [
+      0,
+      1.0,
+      1.5,
+      1.8
+    ],
+    "maxWorkersPerScaffold": 3
+  },
+  "people": {
+    "foodPerPersonDay": 12,
+    "freeFoodPerPersonDay": 12,
+    "foodIntervalMinutes": 60,
+    "graceDays": 1
+  },
+  "logRetentionDays": 7,
+  "grid": {
+    "start": 8,
+    "growthPerLevel": 1
+  },
+  "costGrowth": 1.2,
+  "buildings": [
+    {
+      "id": "hall",
+      "displayName": "Village Hall",
+      "modelName": "hall",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "baseCost": {
+        "wood": 15,
+        "gold": 50
+      },
+      "costGrowth": null,
+      "unlockLevel": 1,
+      "workerCapacity": 0,
+      "effects": [
+        {
+          "kind": "add",
+          "target": "people",
+          "amount": 1,
+          "scope": "self"
+        },
+        {
+          "kind": "add",
+          "target": "constructionWorkers",
+          "amount": 1,
+          "scope": "self"
+        }
+      ],
+      "upgrades": [
+        {
+          "id": "hall.2",
+          "cost": {
+            "food": 300,
+            "wood": 90,
+            "stone": 36,
+            "gold": 300
+          },
+          "effects": [
+            {
+              "kind": "add",
+              "target": "people",
+              "amount": 1,
+              "scope": "self"
+            }
+          ],
+          "needs": [],
+          "blocks": [],
+          "requiredBuildings": [
+            "house",
+            "farm"
+          ]
+        },
+        {
+          "id": "hall.3",
+          "cost": {
+            "food": 600,
+            "wood": 180,
+            "stone": 72,
+            "gold": 600
+          },
+          "effects": [
+            {
+              "kind": "add",
+              "target": "people",
+              "amount": 1,
+              "scope": "self"
+            }
+          ],
+          "needs": [
+            "hall.2"
+          ],
+          "blocks": [],
+          "requiredBuildings": [
+            "mill",
+            "quarry"
+          ]
+        },
+        {
+          "id": "hall.4",
+          "cost": {
+            "food": 1200,
+            "wood": 360,
+            "stone": 144,
+            "gold": 1200
+          },
+          "effects": [
+            {
+              "kind": "add",
+              "target": "people",
+              "amount": 1,
+              "scope": "self"
+            }
+          ],
+          "needs": [
+            "hall.3"
+          ],
+          "blocks": [],
+          "requiredBuildings": [
+            "board"
+          ]
+        },
+        {
+          "id": "hall.5",
+          "cost": {
+            "food": 2000,
+            "wood": 600,
+            "stone": 240,
+            "gold": 2000
+          },
+          "effects": [
+            {
+              "kind": "add",
+              "target": "people",
+              "amount": 1,
+              "scope": "self"
+            }
+          ],
+          "needs": [
+            "hall.4"
+          ],
+          "blocks": [],
+          "requiredBuildings": [
+            "market",
+            "bank"
+          ]
+        }
+      ],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "house",
+      "displayName": "House",
+      "modelName": "house",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "baseCost": {
+        "wood": 15,
+        "gold": 50
+      },
+      "costGrowth": null,
+      "unlockLevel": 1,
+      "workerCapacity": 0,
+      "effects": [
+        {
+          "kind": "add",
+          "target": "people",
+          "amount": 2,
+          "scope": "self"
+        }
+      ],
+      "upgrades": [
+        {
+          "id": "house.1",
+          "cost": {
+            "wood": 24,
+            "gold": 20
+          },
+          "effects": [
+            {
+              "kind": "add",
+              "target": "people",
+              "amount": 1,
+              "scope": "self"
+            }
+          ],
+          "needs": [],
+          "blocks": [],
+          "requiredBuildings": []
+        }
+      ],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "farm",
+      "displayName": "Farm",
+      "modelName": "farm",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "baseCost": {
+        "wood": 24,
+        "gold": 30
+      },
+      "costGrowth": null,
+      "unlockLevel": 1,
+      "workerCapacity": 3,
+      "effects": [
+        {
+          "kind": "add",
+          "target": "food",
+          "amount": 10,
+          "scope": "self",
+          "id": "farm.add"
+        },
+        {
+          "kind": "multiply",
+          "target": "food",
+          "amount": 1.1,
+          "perPerson": true,
+          "scope": "self",
+          "id": "farm.perPerson"
+        }
+      ],
+      "upgrades": [
+        {
+          "id": "farm.1",
+          "cost": {
+            "wood": 24,
+            "gold": 20
+          },
+          "effects": [
+            {
+              "kind": "multiply",
+              "target": "food",
+              "amount": 1.2,
+              "perPerson": true,
+              "scope": "self",
+              "replaces": "farm.perPerson"
+            }
+          ],
+          "needs": [],
+          "blocks": [],
+          "requiredBuildings": []
+        }
+      ],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "mill",
+      "displayName": "Lumber mill",
+      "modelName": "mill",
+      "footprint": {
+        "w": 2,
+        "h": 3
+      },
+      "baseCost": {
+        "wood": 36,
+        "stone": 5
+      },
+      "costGrowth": null,
+      "unlockLevel": 2,
+      "workerCapacity": 3,
+      "effects": [
+        {
+          "kind": "add",
+          "target": "wood",
+          "amount": 3,
+          "scope": "self",
+          "id": "mill.add"
+        },
+        {
+          "kind": "multiply",
+          "target": "wood",
+          "amount": 1.1,
+          "perPerson": true,
+          "scope": "self",
+          "id": "mill.perPerson"
+        }
+      ],
+      "upgrades": [
+        {
+          "id": "mill.1",
+          "cost": {
+            "wood": 24,
+            "stone": 5
+          },
+          "effects": [
+            {
+              "kind": "multiply",
+              "target": "wood",
+              "amount": 1.2,
+              "perPerson": true,
+              "scope": "self",
+              "replaces": "mill.perPerson"
+            }
+          ],
+          "needs": [],
+          "blocks": [],
+          "requiredBuildings": []
+        }
+      ],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "quarry",
+      "displayName": "Quarry",
+      "modelName": "quarry",
+      "footprint": {
+        "w": 4,
+        "h": 2
+      },
+      "baseCost": {
+        "wood": 45,
+        "stone": 7
+      },
+      "costGrowth": null,
+      "unlockLevel": 2,
+      "workerCapacity": 3,
+      "effects": [
+        {
+          "kind": "add",
+          "target": "stone",
+          "amount": 1.5,
+          "scope": "self",
+          "id": "quarry.add"
+        },
+        {
+          "kind": "multiply",
+          "target": "stone",
+          "amount": 1.1,
+          "perPerson": true,
+          "scope": "self",
+          "id": "quarry.perPerson"
+        }
+      ],
+      "upgrades": [
+        {
+          "id": "quarry.1",
+          "cost": {
+            "wood": 24,
+            "stone": 5
+          },
+          "effects": [
+            {
+              "kind": "multiply",
+              "target": "stone",
+              "amount": 1.2,
+              "perPerson": true,
+              "scope": "self",
+              "replaces": "quarry.perPerson"
+            }
+          ],
+          "needs": [],
+          "blocks": [],
+          "requiredBuildings": []
+        }
+      ],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "carpenter",
+      "displayName": "Carpenter's Workshop",
+      "modelName": "carpenter",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "baseCost": {
+        "wood": 36,
+        "stone": 5,
+        "gold": 40
+      },
+      "costGrowth": null,
+      "unlockLevel": 2,
+      "workerCapacity": 0,
+      "effects": [
+        {
+          "kind": "add",
+          "target": "constructionWorkers",
+          "amount": 1,
+          "scope": "self"
+        }
+      ],
+      "upgrades": [],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "board",
+      "displayName": "Mission board",
+      "modelName": "board",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "baseCost": {
+        "wood": 30
+      },
+      "costGrowth": null,
+      "unlockLevel": 3,
+      "workerCapacity": 0,
+      "effects": [],
+      "upgrades": [],
+      "featureId": "missionBoard",
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "market",
+      "displayName": "Marketplace",
+      "modelName": "market",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "baseCost": {
+        "wood": 60,
+        "gold": 90
+      },
+      "costGrowth": null,
+      "unlockLevel": 4,
+      "workerCapacity": 0,
+      "effects": [],
+      "upgrades": [],
+      "featureId": "marketplace",
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "bank",
+      "displayName": "Bank",
+      "modelName": "bank",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "baseCost": {
+        "wood": 60,
+        "stone": 10,
+        "gold": 60
+      },
+      "costGrowth": null,
+      "unlockLevel": 4,
+      "workerCapacity": 3,
+      "effects": [
+        {
+          "kind": "add",
+          "target": "gold",
+          "amount": 10,
+          "scope": "self",
+          "id": "bank.add"
+        },
+        {
+          "kind": "multiply",
+          "target": "gold",
+          "amount": 1.1,
+          "perPerson": true,
+          "scope": "self",
+          "id": "bank.perPerson"
+        }
+      ],
+      "upgrades": [
+        {
+          "id": "bank.1",
+          "cost": {
+            "wood": 30,
+            "gold": 40
+          },
+          "effects": [
+            {
+              "kind": "multiply",
+              "target": "gold",
+              "amount": 1.2,
+              "perPerson": true,
+              "scope": "self",
+              "replaces": "bank.perPerson"
+            }
+          ],
+          "needs": [],
+          "blocks": [],
+          "requiredBuildings": []
+        }
+      ],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    },
+    {
+      "id": "records",
+      "displayName": "Records",
+      "modelName": "records",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "baseCost": {
+        "wood": 90,
+        "stone": 20,
+        "gold": 100
+      },
+      "costGrowth": null,
+      "unlockLevel": 5,
+      "workerCapacity": 0,
+      "effects": [],
+      "upgrades": [],
+      "featureId": "records",
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      }
+    }
+  ],
+  "badges": [
+    {
+      "id": "ready",
+      "icon": "exclamation",
+      "priority": 100,
+      "reason": "Ready. Tap to open.",
+      "opens": "open"
+    },
+    {
+      "id": "needsWorkers",
+      "icon": "worker",
+      "priority": 50,
+      "reason": "Needs workers.",
+      "opens": "workers"
+    },
+    {
+      "id": "needsFood",
+      "icon": "food",
+      "priority": 40,
+      "reason": "Your people are hungry.",
+      "opens": "people"
+    }
+  ],
+  "hints": [
+    {
+      "id": "start",
+      "trigger": "hallPlaced",
+      "text": "Go exercise. Close your rings, then come back. What you collect shows up here.",
+      "target": "header.resources"
+    },
+    {
+      "id": "rings",
+      "trigger": "firstScaffold",
+      "text": "Each ring is one resource this building needs. Closing the matching ring in real life fills it.",
+      "target": "building.rings"
+    },
+    {
+      "id": "workers",
+      "trigger": "scaffoldNoWorkers",
+      "text": "This build has no workers, so it will not fill. Open it and add one with +.",
+      "target": "building.badge"
+    },
+    {
+      "id": "bang",
+      "trigger": "firstReady",
+      "text": "This building is finished. Tap the ! to cut the ribbon and open it.",
+      "target": "building.readyBadge"
+    },
+    {
+      "id": "food",
+      "trigger": "foodZero",
+      "text": "Food is at 0. Your people are hungry. Build a farm or put workers on one.",
+      "target": "header.food"
+    }
+  ],
+  "onboarding": {
+    "hallStarts": {
+      "done": {
+        "note": "Default. The Hall is placed free at level 1 with its ribbon ready.",
+        "hallStatus": "ready",
+        "hallCost": {},
+        "autoAssignWorkers": 0
+      },
+      "scaffold": {
+        "note": "Written alternative. The Hall is a paid scaffold, 1 worker auto-assigned.",
+        "hallStatus": "scaffold",
+        "hallCost": {
+          "wood": 15,
+          "gold": 50
+        },
+        "autoAssignWorkers": 1
+      }
+    },
+    "steps": [
+      {
+        "kind": "intro",
+        "text": "Slim City only reads your Health data. It never writes anything.",
+        "button": "Allow Health access"
+      },
+      {
+        "kind": "healthAsk"
+      },
+      {
+        "kind": "placeHall",
+        "ghost": true,
+        "hallStart": "done"
+      },
+      {
+        "kind": "start",
+        "wallet": {
+          "wood": 30,
+          "gold": 100
+        },
+        "people": 1,
+        "constructionCap": 1,
+        "retroactiveDays": 1
+      },
+      {
+        "kind": "notificationAsk",
+        "after": "firstScaffold",
+        "where": "drawer"
+      }
+    ]
+  },
+  "hud": {
+    "capColor": "gold",
+    "syncFadeMinutes": 60,
+    "payoutForm": "modal",
+    "notificationsPerDay": 1
+  },
+  "art": {
+    "partsLimit": 40,
+    "scaffoldName": "scaffold"
+  },
+  "hooks": {
+    "foodPenalty": {
+      "on": false,
+      "note": "Set true to apply the penalty after the grace day. The penalty is not decided yet."
+    },
+    "neighborBonuses": {
+      "on": false,
+      "note": "Set true to evaluate the reserved neighbors effect scope. Nothing evaluates it yet."
+    },
+    "typedInFilter": {
+      "on": false,
+      "note": "Set true to drop samples flagged as user-entered before splitting progress."
+    },
+    "ringOverflow": {
+      "on": false,
+      "note": "Set true to pay earning.overflow.rate for progress between the cap and earning.overflow.maxRaw."
+    },
+    "alternativeFillRules": {
+      "on": false,
+      "note": "Reserved for steps-as-effort or stockpile-drawn fill. Not built in the MVP."
+    },
+    "minimalPayoutForm": {
+      "on": false,
+      "note": "Set true to show a small +N payout instead of the collected modal."
+    }
+  }
+}

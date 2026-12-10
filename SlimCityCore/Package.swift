@@ -16,7 +16,8 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "SlimCityCore"
+            name: "SlimCityCore",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "SlimCityCoreTests",
