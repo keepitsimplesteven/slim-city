@@ -57,6 +57,11 @@ final class AppContainer {
         self.limiter = (UserDefaults.standard.data(forKey: Self.limiterKey))
             .flatMap { try? JSONDecoder().decode(NotificationLimiter.self, from: $0) } ?? NotificationLimiter()
         cityViewModel.requestNotifications = { [notifications] in await notifications.requestPermission() }
+        // The first-run intro button shows the system Health ask, unless the
+        // system already has an answer (R16.7).
+        cityViewModel.requestHealthAccess = { [weak self] in await self?.askForHealthAccess() }
+        // Placing the first Hall starts tracking and pays today so far (R16.5).
+        cityViewModel.onHallPlaced = { [weak self] in Task { await self?.syncNow() } }
         rebuildCoordinator()
     }
 
@@ -76,13 +81,19 @@ final class AppContainer {
     /// Called on launch and when the app returns to the foreground (R27.1).
     func onForeground() async {
         appIsActive = true
-        // shortcut: the Health ask runs here with no intro screen. The intro and
-        // the ghost-Hall order are stack-4 work (5.11).
+        // A player with a saved city who was never asked (an older install) is
+        // asked now. A new install is asked from the intro screen instead.
+        if !cityViewModel.needsFirstRun { await askForHealthAccess() }
+        startObservingIfNeeded()
+        await syncNow()
+    }
+
+    /// Shows the system Health ask once. HealthKit gives no "denied", so an
+    /// empty read after this is what turns into the blocked screen (R17).
+    func askForHealthAccess() async {
         if await provider.authorizationStatus() == .notDetermined {
             _ = try? await provider.requestAuthorization()
         }
-        startObservingIfNeeded()
-        await syncNow()
     }
 
     /// Runs one live sync and hands the result to the view model (D9). Skips if

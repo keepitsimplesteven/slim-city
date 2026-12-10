@@ -1,13 +1,9 @@
 import SwiftUI
 import SlimCityCore
 
-/// The city screen: the isometric scene with a plain header, a footer and a
-/// placement bar. Presentations come from the `Router` and are drawn by
-/// `RouteHost`.
-///
-/// This is a bare-bones frame so the app builds and runs on the new Core. The
-/// real header slots, popovers, carousel and sheets are stack-4 work (tasks
-/// 5.3 to 5.8). No styling decisions are made here.
+/// The city screen (R24): the isometric scene is home. Everything else is a
+/// sheet, popover, modal or drawer over it, opened through the one `Router`.
+/// Slots and behavior only: plain controls, no styling choices.
 struct CityScreen: View {
     let viewModel: CityViewModel
     #if DEBUG
@@ -24,8 +20,8 @@ struct CityScreen: View {
             Color.gray.opacity(0.2).ignoresSafeArea()
             #endif
 
-            VStack {
-                HeaderBar(model: viewModel.header)
+            VStack(spacing: 8) {
+                HeaderView(viewModel: viewModel)
                 Spacer()
                 if let error = viewModel.lastError {
                     Text(Self.message(error))
@@ -33,7 +29,7 @@ struct CityScreen: View {
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(.ultraThinMaterial, in: Capsule())
                 }
-                FooterBar(viewModel: viewModel)
+                bottom
             }
             .padding()
 
@@ -51,17 +47,38 @@ struct CityScreen: View {
                 }
                 Spacer()
             }
-            .padding(.top, 64).padding(.trailing, 12)
+            .padding(.top, 110).padding(.trailing, 12)
             #endif
         }
-        .modifier(RouteHost(viewModel: viewModel))
+        .overlayPreferenceValue(HintTargetsKey.self) { targets in
+            RouteOverlays(viewModel: viewModel, targets: targets)
+        }
+        .modifier(RouteSheets(viewModel: viewModel))
         #if DEBUG
         .sheet(isPresented: $showDebugPanel) {
             DebugPanel(viewModel: viewModel, container: container)
         }
         #endif
-        .onAppear {
-            if viewModel.needsFirstRun, viewModel.preview == nil { viewModel.beginPlacement(GameData.hallID) }
+        .task { viewModel.ensureGhostHall() }
+    }
+
+    /// Footer (R24.3): Build and Edit. The carousel rises in its place.
+    @ViewBuilder private var bottom: some View {
+        if viewModel.router.current == .buildCarousel {
+            BuildCarouselView(viewModel: viewModel)
+        } else if viewModel.editPicking {
+            HStack {
+                Text("Tap a building to edit")
+                Button("Cancel") { viewModel.cancelEditPicking() }
+            }
+            .padding(10).background(.ultraThinMaterial, in: Capsule())
+        } else if viewModel.preview == nil, viewModel.editingID == nil, !viewModel.needsFirstRun {
+            HStack(spacing: 12) {
+                Button("Build") { viewModel.router.present(.buildCarousel) }
+                Button("Edit") { viewModel.beginEditPicking() }
+                    .disabled(viewModel.state.buildings.isEmpty)
+            }
+            .buttonStyle(.borderedProminent)
         }
     }
 
@@ -84,65 +101,5 @@ struct CityScreen: View {
         case .noWorkersFree: return "No free people."
         case .workerLimit: return "At the worker limit."
         }
-    }
-}
-
-/// Header: four resources, people used/total, and the sync age. Slots only.
-struct HeaderBar: View {
-    let model: HeaderModel
-
-    var body: some View {
-        HStack(spacing: 14) {
-            ForEach(ResourceType.allCases, id: \.self) { type in
-                Label("\(model.wallet[type] ?? 0)", systemImage: Self.icon(type))
-                    .foregroundStyle(type == .food && model.foodIsRed ? Color.red : Color.primary)
-            }
-            Spacer()
-            Label("\(model.peopleUsed)/\(model.peopleTotal)", systemImage: "person.fill")
-            Image(systemName: "arrow.triangle.2.circlepath")
-        }
-        .font(.headline.monospacedDigit())
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: Capsule())
-    }
-
-    static func icon(_ type: ResourceType) -> String {
-        switch type {
-        case .food: return "leaf.fill"
-        case .wood: return "tree.fill"
-        case .stone: return "mountain.2.fill"
-        case .gold: return "dollarsign.circle.fill"
-        }
-    }
-}
-
-/// Footer: Build and Edit, or the placement controls while a footprint is shown.
-struct FooterBar: View {
-    let viewModel: CityViewModel
-
-    var body: some View {
-        HStack(spacing: 12) {
-            if let preview = viewModel.preview {
-                Button("Rotate") { viewModel.rotatePreview() }
-                Button("Confirm") { viewModel.confirmPlacement() }
-                    .disabled(!preview.isValid)
-                if !viewModel.needsFirstRun { Button("Cancel") { viewModel.cancelPlacement() } }
-            } else if let id = viewModel.editingID {
-                Button("Rotate") { viewModel.editRotate() }
-                Button("Done") { viewModel.endEdit() }
-                Button(viewModel.deleteArmed ? "Really delete" : "Delete", role: .destructive) {
-                    if viewModel.deleteArmed { viewModel.confirmDelete() } else { viewModel.requestDelete() }
-                }
-                .disabled(viewModel.state.building(id)?.definitionID == GameData.hallID)
-            } else {
-                Button("Build") { viewModel.router.present(.buildCarousel) }
-                    .disabled(viewModel.needsFirstRun)
-                Button("Edit") {
-                    if let id = viewModel.state.buildings.first?.id { viewModel.beginEdit(id) }
-                }
-                .disabled(viewModel.state.buildings.isEmpty)
-            }
-        }
-        .buttonStyle(.borderedProminent)
     }
 }
