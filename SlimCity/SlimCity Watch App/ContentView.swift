@@ -19,9 +19,9 @@ struct ContentView: View {
                 Divider()
 
                 Text("City").font(.headline)
-                metricRow("Material", value: "\(model.wallet[.material])", systemImage: "cube.fill")
-                metricRow("Gold", value: "\(model.wallet[.gold])", systemImage: "dollarsign.circle.fill")
-                metricRow("Food", value: "\(model.wallet[.food])", systemImage: "leaf.fill")
+                metricRow("Wood", value: "\(model.wallet.display(.wood))", systemImage: "cube.fill")
+                metricRow("Gold", value: "\(model.wallet.display(.gold))", systemImage: "dollarsign.circle.fill")
+                metricRow("Food", value: "\(model.wallet.display(.food))", systemImage: "leaf.fill")
 
                 Button("Sync to Phone") { Task { await model.syncNow() } }
                     .buttonStyle(.borderedProminent)

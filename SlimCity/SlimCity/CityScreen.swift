@@ -1,42 +1,19 @@
 import SwiftUI
 import SlimCityCore
 
-/// The main city screen: the isometric SceneKit view with a resource/score HUD
-/// overlaid at the top and a building-select menu along the bottom. All state
-/// lives in `CityViewModel`; this view is pure presentation + intent forwarding.
+/// The city screen: the isometric scene with a plain header, a footer and a
+/// placement bar. Presentations come from the `Router` and are drawn by
+/// `RouteHost`.
+///
+/// This is a bare-bones frame so the app builds and runs on the new Core. The
+/// real header slots, popovers, carousel and sheets are stack-4 work (tasks
+/// 5.3 to 5.8). No styling decisions are made here.
 struct CityScreen: View {
-    @State private var viewModel: CityViewModel
-
+    let viewModel: CityViewModel
     #if DEBUG
-    /// The app container, used only by the debug menu to reach reset/simulate
-    /// actions that need the persistence store. Optional so previews (and any
-    /// VM-only call site) still work without a full container.
-    private let container: AppContainer?
+    let container: AppContainer?
     @State private var showDebugPanel = false
-
-    @MainActor
-    init(viewModel: CityViewModel, container: AppContainer? = nil) {
-        _viewModel = State(initialValue: viewModel)
-        self.container = container
-    }
-    #else
-    @MainActor
-    init(viewModel: CityViewModel) {
-        _viewModel = State(initialValue: viewModel)
-    }
     #endif
-
-    /// Convenience initializer that builds a default view model on the main
-    /// actor. Kept separate from the designated init because a default argument
-    /// value is evaluated in a nonisolated context and therefore cannot call
-    /// `CityViewModel`'s @MainActor initializer.
-    @MainActor
-    init() {
-        _viewModel = State(initialValue: CityViewModel())
-        #if DEBUG
-        self.container = nil
-        #endif
-    }
 
     var body: some View {
         ZStack {
@@ -48,142 +25,124 @@ struct CityScreen: View {
             #endif
 
             VStack {
-                WalletHUD(totals: viewModel.walletTotals, score: viewModel.score)
+                HeaderBar(model: viewModel.header)
                 Spacer()
-                if let feedback = viewModel.lastFeedback, !feedback.didPlace {
-                    FeedbackBanner(message: feedback.message)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                if let error = viewModel.lastError {
+                    Text(Self.message(error))
+                        .font(.subheadline.bold())
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(.ultraThinMaterial, in: Capsule())
                 }
-                BuildMenu(
-                    buildings: viewModel.menuBuildings,
-                    selectedID: viewModel.selectedBuildingID,
-                    onSelect: { viewModel.selectBuilding(id: $0) }
-                )
+                FooterBar(viewModel: viewModel)
             }
             .padding()
 
             #if DEBUG
-            // Developer-only entry point, pinned top-trailing clear of the HUD.
             VStack {
                 HStack {
                     Spacer()
-                    DebugMenuButton { showDebugPanel = true }
+                    Button { showDebugPanel = true } label: {
+                        Image(systemName: "ladybug.fill")
+                            .font(.title3).padding(10)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("debug-menu-button")
                 }
                 Spacer()
             }
-            .padding(.top, 64)
-            .padding(.trailing, 12)
+            .padding(.top, 64).padding(.trailing, 12)
             #endif
         }
-        .animation(.easeInOut(duration: 0.2), value: viewModel.lastFeedback)
+        .modifier(RouteHost(viewModel: viewModel))
         #if DEBUG
         .sheet(isPresented: $showDebugPanel) {
             DebugPanel(viewModel: viewModel, container: container)
         }
         #endif
-    }
-}
-
-#if DEBUG
-/// The small corner affordance that opens the debug menu. DEBUG builds only.
-struct DebugMenuButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "ladybug.fill")
-                .font(.title3)
-                .padding(10)
-                .background(.ultraThinMaterial, in: Circle())
+        .onAppear {
+            if viewModel.needsFirstRun, viewModel.preview == nil { viewModel.beginPlacement(GameData.hallID) }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("debug-menu-button")
-        .accessibilityLabel("Debug menu")
+    }
+
+    static func message(_ error: PlacementError) -> String {
+        switch error {
+        case .unknownBuilding: return "Unknown building."
+        case .unknownUpgrade: return "Unknown upgrade."
+        case .notFound: return "That building is gone."
+        case .locked(let level): return "Unlocks at Hall level \(level)."
+        case .notEnoughResources: return "Not enough resources."
+        case .outOfBounds: return "That is off the grid."
+        case .overlap: return "Something is already there."
+        case .hallLimit: return "Only one Village Hall."
+        case .needsBuildings(let ids): return "Needs: \(ids.joined(separator: ", "))."
+        case .upgradeInProgress: return "An upgrade is already running."
+        case .upgradeUnavailable: return "That upgrade is not available."
+        case .noNextUpgrade: return "Nothing left to upgrade."
+        case .hallNotDeletable: return "The Village Hall cannot be deleted."
+        case .wrongStatus: return "Not possible right now."
+        case .noWorkersFree: return "No free people."
+        case .workerLimit: return "At the worker limit."
+        }
     }
 }
-#endif
 
-/// Top HUD: material / gold / food totals and the current city score.
-struct WalletHUD: View {
-    let totals: [(type: ResourceType, amount: Int)]
-    let score: Int
+/// Header: four resources, people used/total, and the sync age. Slots only.
+struct HeaderBar: View {
+    let model: HeaderModel
 
     var body: some View {
-        HStack(spacing: 16) {
-            ForEach(totals, id: \.type) { entry in
-                Label("\(entry.amount)", systemImage: icon(for: entry.type))
-                    .labelStyle(.titleAndIcon)
+        HStack(spacing: 14) {
+            ForEach(ResourceType.allCases, id: \.self) { type in
+                Label("\(model.wallet[type] ?? 0)", systemImage: Self.icon(type))
+                    .foregroundStyle(type == .food && model.foodIsRed ? Color.red : Color.primary)
             }
             Spacer()
-            Label("\(score)", systemImage: "star.fill")
+            Label("\(model.peopleUsed)/\(model.peopleTotal)", systemImage: "person.fill")
+            Image(systemName: "arrow.triangle.2.circlepath")
         }
         .font(.headline.monospacedDigit())
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14).padding(.vertical, 10)
         .background(.ultraThinMaterial, in: Capsule())
     }
 
-    private func icon(for type: ResourceType) -> String {
+    static func icon(_ type: ResourceType) -> String {
         switch type {
-        case .material: return "cube.fill"
-        case .gold:     return "dollarsign.circle.fill"
-        case .food:     return "leaf.fill"
+        case .food: return "leaf.fill"
+        case .wood: return "tree.fill"
+        case .stone: return "mountain.2.fill"
+        case .gold: return "dollarsign.circle.fill"
         }
     }
 }
 
-/// Bottom build menu: one chip per catalog building; tap to select/deselect.
-struct BuildMenu: View {
-    let buildings: [BuildingDefinition]
-    let selectedID: String?
-    let onSelect: (String) -> Void
+/// Footer: Build and Edit, or the placement controls while a footprint is shown.
+struct FooterBar: View {
+    let viewModel: CityViewModel
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(buildings) { building in
-                    Button {
-                        onSelect(building.id)
-                    } label: {
-                        VStack(spacing: 2) {
-                            Text(building.displayName).font(.subheadline.bold())
-                            Text(costSummary(building.cost)).font(.caption2.monospacedDigit())
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(
-                            selectedID == building.id ? AnyShapeStyle(.tint) : AnyShapeStyle(.ultraThinMaterial),
-                            in: RoundedRectangle(cornerRadius: 12)
-                        )
-                        .foregroundStyle(selectedID == building.id ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                    }
-                    .buttonStyle(.plain)
+        HStack(spacing: 12) {
+            if let preview = viewModel.preview {
+                Button("Rotate") { viewModel.rotatePreview() }
+                Button("Confirm") { viewModel.confirmPlacement() }
+                    .disabled(!preview.isValid)
+                if !viewModel.needsFirstRun { Button("Cancel") { viewModel.cancelPlacement() } }
+            } else if let id = viewModel.editingID {
+                Button("Rotate") { viewModel.editRotate() }
+                Button("Done") { viewModel.endEdit() }
+                Button(viewModel.deleteArmed ? "Really delete" : "Delete", role: .destructive) {
+                    if viewModel.deleteArmed { viewModel.confirmDelete() } else { viewModel.requestDelete() }
                 }
+                .disabled(viewModel.state.building(id)?.definitionID == GameData.hallID)
+            } else {
+                Button("Build") { viewModel.router.present(.buildCarousel) }
+                    .disabled(viewModel.needsFirstRun)
+                Button("Edit") {
+                    if let id = viewModel.state.buildings.first?.id { viewModel.beginEdit(id) }
+                }
+                .disabled(viewModel.state.buildings.isEmpty)
             }
-            .padding(.horizontal, 2)
         }
+        .buttonStyle(.borderedProminent)
     }
-
-    private func costSummary(_ cost: ResourceBundle) -> String {
-        "⛏\(cost[.material]) 💰\(cost[.gold]) 🍃\(cost[.food])"
-    }
-}
-
-/// A transient banner for placement rejection feedback.
-struct FeedbackBanner: View {
-    let message: String
-    var body: some View {
-        Text(message)
-            .font(.subheadline.bold())
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.ultraThinMaterial, in: Capsule())
-            .foregroundStyle(.primary)
-    }
-}
-
-#Preview {
-    CityScreen(viewModel: CityViewModel(
-        state: GameState(wallet: ResourceBundle(material: 100, gold: 100, food: 100)),
-        catalog: .default
-    ))
 }
