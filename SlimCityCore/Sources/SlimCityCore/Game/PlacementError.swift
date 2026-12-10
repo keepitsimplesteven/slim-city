@@ -1,15 +1,29 @@
-/// The reason a build action could not be completed.
+/// Why a build, upgrade or edit action was refused.
 ///
-/// Returned (via `PlacementError`) so the UI layer can show specific feedback
-/// without re-deriving the cause. The domain core owns all these rules; the
-/// view only reacts.
+/// The domain core owns every rule. The UI only reacts to the case.
 public enum PlacementError: Error, Equatable, Sendable {
-    /// The target cell is outside the grid bounds.
-    case outOfBounds
-    /// The target cell already has a building.
-    case tileOccupied
-    /// The wallet can't cover the building's cost.
-    case insufficientResources
-    /// The building id isn't in the catalog.
     case unknownBuilding
+    case unknownUpgrade
+    /// The building id is not in the city.
+    case notFound
+    /// Locked until this Hall level.
+    case locked(level: Int)
+    case notEnoughResources
+    case outOfBounds
+    case overlap
+    /// Only one Village Hall.
+    case hallLimit
+    /// An upgrade needs these building ids open first.
+    case needsBuildings([String])
+    case upgradeInProgress
+    /// The upgrade's own `needs` or `blocks` rule forbids it.
+    case upgradeUnavailable
+    /// No upgrade left (the top Hall level).
+    case noNextUpgrade
+    case hallNotDeletable
+    /// The action does not fit the building's status.
+    case wrongStatus
+    case noWorkersFree
+    /// At the worker limit of this scaffold or building.
+    case workerLimit
 }
