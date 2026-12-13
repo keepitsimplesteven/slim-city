@@ -52,6 +52,22 @@ struct DaysTests {
         #expect(later.paid.goals[PaidKey(source: .move, day: DayKey(year: 2026, month: 3, day: 15))] == 100)
     }
 
+    @Test("a zero goal read before Health had data does not lock the day")
+    func zeroGoalDoesNotLock() {
+        var paid = PaidProgress()
+        paid = Days.prepare([reading(15, total: 0, goal: 0)], now: noon, calendar: calendar(), paid: paid, data: data).paid
+        let key = PaidKey(source: .move, day: DayKey(year: 2026, month: 3, day: 15))
+        #expect(paid.goals[key] == nil)
+        let later = Days.prepare([reading(15, total: 50, goal: 100)], now: noon, calendar: calendar(), paid: paid, data: data)
+        #expect(later.readings[0].goal == 100)
+        #expect(later.paid.goals[key] == 100)
+        // A save that already holds a stored zero heals too.
+        var stuck = PaidProgress()
+        stuck.goals[key] = 0
+        let healed = Days.prepare([reading(15, total: 50, goal: 100)], now: noon, calendar: calendar(), paid: stuck, data: data)
+        #expect(healed.readings[0].goal == 100)
+    }
+
     @Test("catch-up pays every unpaid day once, each with its own cap")
     func catchUpPays() {
         let readings = [reading(14, total: 200), reading(15, total: 50)]
