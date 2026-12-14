@@ -1,0 +1,148 @@
+import SwiftUI
+import SlimCityCore
+
+/// The one building sheet (R22). The body changes with the building's state:
+/// scaffold, ready, open, stub. An open building with an upgrade running shows
+/// the open body plus the upgrade progress part below it. Plain controls only.
+struct BuildingSheetView: View {
+    let viewModel: CityViewModel
+    let id: UUID
+    let part: SheetPart?
+
+    @State private var confirmCancel = false
+    @State private var showUpgrades = false
+
+    var body: some View {
+        if let b = viewModel.state.building(id), let def = viewModel.definition(of: b) {
+            let model = viewModel.sheetModel(for: b)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(def.displayName).font(.title2.bold())
+                        if model.kind == .stub { Text("Coming soon").foregroundStyle(.secondary) }
+                        if model.upgradeReady || model.kind == .ready { readyPart(b).id(SheetPart.open.rawValue) }
+                        if model.kind == .scaffold { scaffoldPart(b, title: "Building") }
+                        if model.kind == .open || model.kind == .stub { openCard(b, def, model) }
+                        if model.upgradeInProgress, let s = b.scaffold { scaffoldPart(b, scaffold: s, title: "Upgrade").id(SheetPart.upgrade.rawValue) }
+                    }
+                    .padding()
+                }
+                .onAppear {
+                    if let part { DispatchQueue.main.async { proxy.scrollTo(part.rawValue, anchor: .top) } }
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .confirmationDialog(
+                "Cancel this build?", isPresented: $confirmCancel, titleVisibility: .visible
+            ) {
+                Button("Cancel build", role: .destructive) { viewModel.cancelConstruction(id) }
+                Button("Keep building", role: .cancel) {}
+            } message: {
+                Text("You get every resource back. Progress so far is lost.")
+            }
+        } else {
+            Text("That building is gone.").padding()
+        }
+    }
+
+    // MARK: Ready
+
+    private func readyPart(_ b: PlacedBuilding) -> some View {
+        Button { viewModel.openBuilding(id) } label: { Label("Open it", systemImage: "exclamationmark.circle.fill") }
+            .buttonStyle(.borderedProminent)
+    }
+
+    // MARK: Scaffold and upgrade progress (R22.2, R22.5)
+
+    private func scaffoldPart(_ b: PlacedBuilding, scaffold: Scaffold? = nil, title: String) -> some View {
+        let s = scaffold ?? b.scaffold ?? Scaffold(target: .newBuilding, cost: .zero)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            ForEach(ResourceType.allCases.filter { s.cost[$0] > 0 }, id: \.self) { type in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        RingView(progress: ringProgress(s, type)).frame(width: 28, height: 28)
+                        Text("\(type.rawValue.capitalized): \(s.gathered.display(type)) of \(s.cost.display(type))")
+                    }
+                    if let text = WorkLeftText.text(viewModel.workLeft(s, type)) {
+                        Text(text).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            HStack {
+                Text("Workers: \(s.workers)")
+                Button { viewModel.removeWorker(id) } label: { Image(systemName: "minus.circle") }
+                Button { viewModel.addWorker(id) } label: { Image(systemName: "plus.circle") }
+            }
+            .id(SheetPart.workers.rawValue)
+            if let message = viewModel.lastError.map { CityScreen.message($0) } { Text(message).font(.footnote).foregroundStyle(.red) }
+            Button(title == "Upgrade" ? "Cancel upgrade" : "Cancel", role: .destructive) { confirmCancel = true }
+        }
+    }
+
+    private func ringProgress(_ s: Scaffold, _ type: ResourceType) -> Double {
+        let cost = s.cost[type]
+        guard cost > 0 else { return 0 }
+        return NSDecimalNumber(decimal: s.gathered[type] / cost).doubleValue
+    }
+
+    // MARK: Open card (R22.4)
+
+    private func openCard(_ b: PlacedBuilding, _ def: BuildingDefinition, _ model: SheetModel) -> some View {
+        let people = People.summary(viewModel.state, data: viewModel.data)
+        let capacity = EffectsEngine.capacity(of: b, in: viewModel.state, catalog: viewModel.data.catalog)
+        return VStack(alignment: .leading, spacing: 10) {
+            let effects = (def.effects + b.upgradesOwned.compactMap { def.upgrade($0) }.flatMap(\.effects))
+            if !effects.isEmpty {
+                Text("Effects").font(.headline)
+                ForEach(Array(effects.enumerated()), id: \.offset) { _, e in Text(EffectText.describe(e)) }
+            }
+            if capacity > 0 {
+                HStack {
+                    Text("People: \(b.stationed) of \(capacity)  (free: \(people.free))")
+                    Button { viewModel.removeStationed(id) } label: { Image(systemName: "minus.circle") }
+                    Button { viewModel.addStationed(id) } label: { Image(systemName: "plus.circle") }
+                }
+                .id(SheetPart.people.rawValue)
+            }
+            HStack {
+                Button("Edit") { viewModel.beginEdit(id) }
+                if !model.upgradeInProgress && !model.upgradeReady && !def.upgrades.isEmpty {
+                    Button("Upgrade") { showUpgrades.toggle() }
+                }
+            }
+            .buttonStyle(.bordered)
+            if showUpgrades { upgradeMenu() }
+        }
+    }
+
+    private func upgradeMenu() -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(viewModel.upgradeChoices(for: id)) { choice in
+                VStack(alignment: .leading, spacing: 2) {
+                    Button { viewModel.startUpgrade(id, node: choice.id); showUpgrades = false } label: {
+                        Text("\(choice.node.id)  \(ResourceText.cost(choice.node.cost))")
+                    }
+                    .disabled(choice.blockedBy != nil)
+                    ForEach(Array(choice.node.effects.enumerated()), id: \.offset) { _, e in
+                        Text(EffectText.describe(e)).font(.footnote)
+                    }
+                    if let why = choice.blockedBy { Text(CityScreen.message(why)).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+}
+
+/// A plain progress ring.
+struct RingView: View {
+    let progress: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(lineWidth: 4).opacity(0.25)
+            Circle().trim(from: 0, to: min(max(progress, 0), 1)).stroke(style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+}

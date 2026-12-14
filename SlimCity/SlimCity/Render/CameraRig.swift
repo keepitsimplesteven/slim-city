@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import simd
 
 /// Pure pan/zoom/tap math for the isometric camera, kept free of the renderer so
@@ -64,6 +65,18 @@ struct CameraRig: Equatable {
         let right = (screenX - viewWidth / 2) * unitsPerPoint
         let up = (viewHeight / 2 - screenY) * unitsPerPoint
         return focus + right * Self.screenRight + (up * Self.verticalFactor) * Self.screenUp
+    }
+
+    /// The screen point (points) of a ground-plane (x, z) point: the inverse of
+    /// `groundPoint`. The on-building controls, badges and rings use it to sit
+    /// on their building (R10.4, R20.7).
+    func screenPoint(ground: SIMD2<Double>, viewWidth: Double, viewHeight: Double) -> CGPoint {
+        guard viewWidth > 0, viewHeight > 0 else { return .zero }
+        let unitsPerPoint = (2 * scale) / viewWidth
+        let delta = ground - focus
+        let right = simd_dot(delta, Self.screenRight)
+        let up = simd_dot(delta, Self.screenUp) / Self.verticalFactor
+        return CGPoint(x: viewWidth / 2 + right / unitsPerPoint, y: viewHeight / 2 - up / unitsPerPoint)
     }
 
     /// Zooms by a pinch factor (>1 zooms in), clamped to the allowed range.
