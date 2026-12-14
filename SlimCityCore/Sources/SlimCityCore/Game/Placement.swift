@@ -1,0 +1,67 @@
+import Foundation
+
+/// Pure checks for placing, moving and upgrading (R9, R11.3, R11.5).
+public enum Placement {
+    /// Checks a new placement, or a move or turn when `ignoring` is the
+    /// building's own id (so it does not overlap itself and costs nothing).
+    public static func check(
+        _ definition: BuildingDefinition, anchor: GridPosition, rotation: Int,
+        in state: CityState, data: GameData, ignoring: UUID? = nil
+    ) throws(PlacementError) {
+        if ignoring == nil {
+            if definition.id == GameData.hallID {
+                if state.hallLevel > 0 { throw .hallLimit }
+            } else if definition.unlockLevel > state.hallLevel {
+                throw .locked(level: definition.unlockLevel)
+            }
+        }
+        let cells = Grid.cells(definition.footprint, anchor: anchor, rotation: rotation)
+        guard Grid.isInside(cells, Grid.bounds(data.grid, hallLevel: state.hallLevel)) else { throw .outOfBounds }
+        for other in state.buildings where other.id != ignoring {
+            guard let otherDef = data.catalog.definition(for: other.definitionID) else { continue }
+            let otherCells = Grid.cells(otherDef.footprint, anchor: other.anchor, rotation: other.rotation)
+            if Grid.overlap(cells, otherCells) { throw .overlap }
+        }
+        if ignoring == nil {
+            guard state.wallet.canAfford(Pricing.cost(of: definition, in: state, data: data)) else {
+                throw .notEnoughResources
+            }
+        }
+    }
+
+    /// The next upgrade a building can take: the first node not yet owned.
+    public static func nextUpgrade(of building: PlacedBuilding, data: GameData) -> UpgradeNode? {
+        data.catalog.definition(for: building.definitionID)?
+            .upgrades.first { !building.upgradesOwned.contains($0.id) }
+    }
+
+    /// Checks starting an upgrade. The building must be open with no scaffold
+    /// running (one upgrade at a time, the Hall included).
+    @discardableResult
+    public static func checkUpgrade(
+        buildingID: UUID, nodeID: String? = nil, in state: CityState, data: GameData
+    ) throws(PlacementError) -> UpgradeNode {
+        guard let building = state.building(buildingID) else { throw .notFound }
+        guard let def = data.catalog.definition(for: building.definitionID) else { throw .unknownBuilding }
+        guard building.status == .open else { throw .wrongStatus }
+        guard building.scaffold == nil else { throw .upgradeInProgress }
+        let node: UpgradeNode
+        if let nodeID {
+            guard let named = def.upgrade(nodeID) else { throw .unknownUpgrade }
+            guard !building.upgradesOwned.contains(nodeID) else { throw .upgradeUnavailable }
+            node = named
+        } else {
+            guard let next = nextUpgrade(of: building, data: data) else { throw .noNextUpgrade }
+            node = next
+        }
+        let owned = building.upgradesOwned
+        if !node.needs.allSatisfy(owned.contains) { throw .upgradeUnavailable }
+        let blockedByOwned = owned.contains { id in def.upgrade(id)?.blocks.contains(node.id) ?? false }
+        if blockedByOwned || node.blocks.contains(where: owned.contains) { throw .upgradeUnavailable }
+        let open = Set(state.buildings.filter { $0.status == .open }.map(\.definitionID))
+        let missing = node.requiredBuildings.filter { !open.contains($0) }
+        if !missing.isEmpty { throw .needsBuildings(missing) }
+        guard state.wallet.canAfford(node.cost) else { throw .notEnoughResources }
+        return node
+    }
+}

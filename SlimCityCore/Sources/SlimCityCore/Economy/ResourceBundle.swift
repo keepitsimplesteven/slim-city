@@ -56,6 +56,13 @@ public struct ResourceBundle: Equatable, Codable, Sendable, Hashable {
         ResourceBundle(amounts.mapValues { $0 * factor })
     }
 
+    /// Each amount cut down to at most the matching amount of `limit`.
+    public func clamped(toMax limit: ResourceBundle) -> ResourceBundle {
+        var result: [ResourceType: Decimal] = [:]
+        for type in ResourceType.allCases { result[type] = min(self[type], limit[type]) }
+        return ResourceBundle(result)
+    }
+
     /// True when every resource is at least the cost, compared exactly.
     public func canAfford(_ cost: ResourceBundle) -> Bool {
         ResourceType.allCases.allSatisfy { self[$0] >= cost[$0] }

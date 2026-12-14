@@ -84,3 +84,94 @@ Later stacks append entries. Format: date, stack, task, decision, why, how to ch
 - **Decision:** No `StateLog` or store protocol (2.5). `PlacementError` is unchanged (2.1). No people pool (2.4).
 - **Why:** Out of scope for phases 0 and 1.
 - **Change:** n/a.
+
+## 2026-11-30, stack 2
+
+### PlacementError replaced, not just extended
+- **Task:** 2.1, 2.3.
+- **Decision:** The old cases `tileOccupied` and `insufficientResources` became `overlap` and `notEnoughResources` (nothing else used them). New cases cover upgrades, edits and workers: `notFound`, `locked(level:)`, `hallLimit`, `needsBuildings([id])`, `upgradeInProgress`, `upgradeUnavailable`, `noNextUpgrade`, `hallNotDeletable`, `wrongStatus`, `noWorkersFree`, `workerLimit`.
+- **Why:** One typed error for every construction action, as D5 says.
+- **Change:** `Game/PlacementError.swift`.
+
+### Placement check order and the Hall
+- **Task:** 2.1.
+- **Decision:** Order is hall limit or locked, bounds, overlap, resources. The Hall ignores the unlock level (a city with no Hall has level 0). Bounds use `max(1, hallLevel)`. A move or turn passes `ignoring: id` and skips lock and cost checks. A Hall upgrade needs each required building to be `open`, not just placed.
+- **Why:** The first Hall must be placeable on an empty city. "Owns" is read as "has opened".
+- **Change:** `Game/Placement.swift`.
+
+### Upgrade chain order
+- **Task:** 2.1.
+- **Decision:** With no node id given, the next upgrade is the first node in the list that is not owned. `needs` must all be owned. `blocks` works both ways (an owned node blocking this one, or this one blocking an owned one).
+- **Why:** Levels are a chain in data order.
+- **Change:** `Placement.nextUpgrade`, `checkUpgrade`.
+
+### Refund and costPaid
+- **Task:** 2.3.
+- **Decision:** A new building's `costPaid` equals its scaffold cost from placement. An opened upgrade adds its cost to `costPaid`. Delete refunds `costPaid` plus an upgrade scaffold in progress. Cancel refunds `scaffold.cost`. A ready new building keeps its scaffold (full bars) until opened, so cancel and delete both refund in full.
+- **Why:** Keeps one rule, with no double refund.
+- **Change:** `Game/ConstructionEngine.swift`.
+
+### People total keeps the base person
+- **Task:** 2.4.
+- **Decision:** Total people = 1 + the sum of `people` effects of open buildings. The base 1 is not removed once the Hall opens (the sim starts at 1 and adds). The construction cap is 1 until a Hall is open, then the sum of `constructionWorkers` effects. Effective workers = `min(cap, total)`.
+- **Why:** Design 3 says "base of 1 until the Hall is opened", which reads either way. The sim and the first-run text ("1 person, cap 1 until the Hall opens") fit a permanent base.
+- **Change:** `Game/People.swift`.
+
+### Shrink order
+- **Task:** 2.4.
+- **Decision:** When people drop below the assigned count, the last buildings in the list lose people first, workers before stationed. Then workers over the cap are trimmed the same way. The state keeps no assignment times, so "most recently placed" is list order.
+- **Why:** Matches R7.8 closely without adding a timestamp.
+- **Change:** `People.shrinkChanges`.
+
+### Earning details the spec leaves open
+- **Task:** 2.6.
+- **Decision:**
+  - `SyncInput` has an extra `lastSyncAt` (used for the no-sample price time, falls back to `now`).
+  - `SyncResult` carries the new state, paid progress, payout, per-building bar fills, ready ids, the `.ready` changes to log, and which resources hit the cap.
+  - Ready is detected after fills: all bars at cost and the cost not empty. A zero-cost scaffold never auto-readies.
+  - With the typed-in filter on, flagged samples are dropped before the split. If all are flagged, nothing is paid and the progress is still marked paid.
+  - Overflow on: progress = cap + (min(raw, maxRaw) - cap) x rate.
+  - A scaffold in the old state that is gone or ready now gets no fill.
+- **Why:** Needed to write the engine.
+- **Change:** `Earning/EarningEngine.swift`.
+
+### Days
+- **Task:** 2.8.
+- **Decision:** `Days.prepare` keeps readings inside the catch-up window, sorts oldest first, swaps in the first-seen goal per source and day, and (given `retroactiveDays`) marks earlier days paid at `min(total/goal, cap)` with no credit. Goals and paid progress live in one `PaidProgress` value, which Persistence stores. The retroactive window counts today as day 1.
+- **Why:** One saved value covers both R2.4 and R16.5.
+- **Change:** `Earning/Days.swift`, `Earning/PaidProgress.swift`.
+
+### Food
+- **Task:** 2.9.
+- **Decision:** Need per interval = (working people x rate + free people x free rate) x `foodDrain` multiplier x interval / 1440. Working = stationed + construction workers. `foodDrain` is a multiplier effect (0.9 = 10% slower). A short interval eats what is left, starts the grace day if none runs, and a full interval ends it. After the grace day the penalty hook only sets `penaltyDue` when it is on. Nothing is ever applied. A gap is cut to the last 7 days of intervals; `lastFoodAt` still jumps to the last whole interval. Every missed interval uses today's people and buildings.
+- **Why:** The penalty is undecided. Replaying the log for people is not needed yet.
+- **Change:** `Earning/FoodService.swift` (the shortcut is noted in the file).
+
+### Badges, hints, onboarding
+- **Task:** 2.10.
+- **Decision:** `needsFood` shows on open buildings with people stationed while food is short (the caller passes `hungry`). `needsWorkers` shows on any unfinished scaffold with 0 workers, upgrades too. `ready` shows for a ready building or a ready upgrade. `HintState` (seen set + tips on) is Codable and has `gotIt`, `turnTipsOff`, `setTips`, `showAllAgain`. `OnboardingState` waits on a step's `after` event. `Onboarding.confirmHall` builds the first city from the script: `done` places a free ready Hall, `scaffold` pays for it and auto-assigns workers.
+- **Why:** The spec names the rules, not the shapes.
+- **Change:** `Rules/Rules.swift`.
+
+### Persistence shape
+- **Task:** 3.1, 3.2.
+- **Decision:**
+  - `CitySnapshot` holds schema version, `CityState`, tracking start, last sync and `FoodState`.
+  - Wallet is four `Decimal` columns. Cost paid, upgrades owned, scaffold and log payloads are JSON `Data`. Buildings have an `order` column to keep list order.
+  - Each controller call uses its own `ModelContext`, so nothing is `@MainActor`. The controller is `Sendable` and conforms to `StateLogStore`.
+  - Paid progress is one row per source and day, with optional paid and optional goal.
+  - Seen hints, the tips switch and feature data have their own rows.
+- **Why:** The `StateLogStore` protocol is not main-actor, and one saved value per concern is easy to test.
+- **Change:** `SlimCityPersistence/Sources/...`.
+
+### Wipe on schema change
+- **Task:** 3.3.
+- **Decision:** `init` calls `wipeIfSchemaChanged(expected:)` with the data file's `schemaVersion`. A store with no city is left alone. On disk, if the store cannot open at all (a pre-MVP save), the store files are deleted and it is created again. That recovery path is not tested (it needs an old on-disk store).
+- **Why:** R16.9: nothing old is kept.
+- **Change:** `PersistenceController.init`.
+
+### Old persistence removed
+- **Task:** 3.4.
+- **Decision:** `GameSnapshot`, `StoredLedgerEntry`, `saveGameState`, `loadGameState`, `upsertLedgerEntry`, `loadLedgerEntries` and their tests are gone in the same commit that adds the new code. Persistence has its own `scripts/test.sh`, a copy of Core's.
+- **Why:** The package cannot compile half old, half new.
+- **Change:** n/a.
