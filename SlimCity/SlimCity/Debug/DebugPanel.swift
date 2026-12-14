@@ -37,6 +37,11 @@ struct DebugPanel: View {
                         .disabled(container == nil)
                     if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
                 }
+                Section("Frame rate (task 6.6)") {
+                    Button("Load 30-building scene and measure 10 s") { Task { await container?.runStressTest() } }
+                        .disabled(container == nil)
+                    if let text = container?.stressResult, !text.isEmpty { Text(text).font(.caption2.monospaced()) }
+                }
                 Section("Add resource") {
                     Picker("Type", selection: $creditType) {
                         ForEach(ResourceType.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }

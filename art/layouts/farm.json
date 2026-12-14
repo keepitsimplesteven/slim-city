@@ -1,0 +1,481 @@
+{
+ "id": "farm",
+ "modelName": "farm",
+ "footprint": {
+  "w": 3,
+  "h": 3
+ },
+ "piecesPerTileSide": 2,
+ "parts": [
+  {
+   "id": "base_1_1",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "base_1_3",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "base_3_1",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "base_3_3",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "pole0_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "pole1_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "pole2_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "pole3_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_w1_1",
+   "piece": "wall-wood-window-small",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_n1_1",
+   "piece": "wall-wood-window-small",
+   "turn": 90,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_w1_2",
+   "piece": "wall-wood",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.25
+  },
+  {
+   "id": "w0_w1_3",
+   "piece": "wall-wood-window-small",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_w1_4",
+   "piece": "wall-wood",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_s1_4",
+   "piece": "wall-wood",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_n2_1",
+   "piece": "wall-wood",
+   "turn": 90,
+   "scale": 0.5,
+   "x": -0.25,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_s2_4",
+   "piece": "wall-wood-door",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -0.25,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_n3_1",
+   "piece": "wall-wood-window-small",
+   "turn": 90,
+   "scale": 0.5,
+   "x": 0.25,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_s3_4",
+   "piece": "wall-wood-door",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 0.25,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_e4_1",
+   "piece": "wall-wood-window-small",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_n4_1",
+   "piece": "wall-wood",
+   "turn": 90,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_e4_2",
+   "piece": "wall-wood",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.25
+  },
+  {
+   "id": "w0_e4_3",
+   "piece": "wall-wood-window-small",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_e4_4",
+   "piece": "wall-wood",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "w0_s4_4",
+   "piece": "wall-wood",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 0.75
+  },
+  {
+   "id": "roof_1_1",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": -0.5,
+   "y": 0.5,
+   "z": -0.5
+  },
+  {
+   "id": "roof_1_3",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": -0.5,
+   "y": 0.5,
+   "z": 0.5
+  },
+  {
+   "id": "roof_3_1",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 0.5,
+   "y": 0.5,
+   "z": -0.5
+  },
+  {
+   "id": "roof_3_3",
+   "piece": "roof-gable",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.5
+  },
+  {
+   "id": "fence_n0",
+   "piece": "fence",
+   "turn": 90,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": -1.45
+  },
+  {
+   "id": "fence_s0",
+   "piece": "fence",
+   "turn": 90,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": 1.45
+  },
+  {
+   "id": "fence_w0",
+   "piece": "fence",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -1.45,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "fence_e0",
+   "piece": "fence",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 1.45,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "fence_n1",
+   "piece": "fence",
+   "turn": 90,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": -1.45
+  },
+  {
+   "id": "fence_s1",
+   "piece": "fence-gate",
+   "turn": 90,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": 1.45
+  },
+  {
+   "id": "fence_w1",
+   "piece": "fence",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -1.45,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "fence_e1",
+   "piece": "fence",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 1.45,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "fence_n2",
+   "piece": "fence",
+   "turn": 90,
+   "scale": 1.0,
+   "x": 1.5,
+   "y": 0,
+   "z": -1.45
+  },
+  {
+   "id": "fence_s2",
+   "piece": "fence",
+   "turn": 90,
+   "scale": 1.0,
+   "x": 1.5,
+   "y": 0,
+   "z": 1.45
+  },
+  {
+   "id": "fence_w2",
+   "piece": "fence",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -1.45,
+   "y": 0,
+   "z": 1.5
+  },
+  {
+   "id": "fence_e2",
+   "piece": "fence",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 1.45,
+   "y": 0,
+   "z": 1.5
+  },
+  {
+   "id": "cart",
+   "piece": "cart",
+   "turn": 20,
+   "scale": 0.5,
+   "x": 1.0,
+   "y": 0,
+   "z": 1.0
+  }
+ ],
+ "stages": [
+  [
+   "base_1_1",
+   "base_1_3",
+   "base_3_1",
+   "base_3_3",
+   "pole0_0",
+   "pole1_0",
+   "pole2_0",
+   "pole3_0"
+  ],
+  [
+   "base_1_1",
+   "base_1_3",
+   "base_3_1",
+   "base_3_3",
+   "w0_w1_1",
+   "w0_n1_1",
+   "w0_w1_2",
+   "w0_w1_3",
+   "w0_w1_4",
+   "w0_s1_4",
+   "w0_n2_1",
+   "w0_s2_4",
+   "pole0_0",
+   "pole1_0",
+   "pole2_0",
+   "pole3_0",
+   "fence_n0",
+   "fence_s0",
+   "fence_w0",
+   "fence_e0"
+  ],
+  [
+   "w0_w1_1",
+   "w0_n1_1",
+   "w0_w1_2",
+   "w0_w1_3",
+   "w0_w1_4",
+   "w0_s1_4",
+   "w0_n2_1",
+   "w0_s2_4",
+   "w0_n3_1",
+   "w0_s3_4",
+   "w0_e4_1",
+   "w0_n4_1",
+   "w0_e4_2",
+   "w0_e4_3",
+   "w0_e4_4",
+   "w0_s4_4",
+   "roof_1_1",
+   "roof_1_3",
+   "fence_n0",
+   "fence_s0",
+   "fence_w0",
+   "fence_e0",
+   "fence_n1",
+   "fence_s1",
+   "fence_w1",
+   "fence_e1",
+   "fence_n2",
+   "fence_s2",
+   "fence_w2",
+   "fence_e2"
+  ],
+  [
+   "w0_w1_1",
+   "w0_n1_1",
+   "w0_w1_2",
+   "w0_w1_3",
+   "w0_w1_4",
+   "w0_s1_4",
+   "w0_n2_1",
+   "w0_s2_4",
+   "w0_n3_1",
+   "w0_s3_4",
+   "w0_e4_1",
+   "w0_n4_1",
+   "w0_e4_2",
+   "w0_e4_3",
+   "w0_e4_4",
+   "w0_s4_4",
+   "roof_1_1",
+   "roof_1_3",
+   "roof_3_1",
+   "roof_3_3",
+   "fence_n0",
+   "fence_s0",
+   "fence_w0",
+   "fence_e0",
+   "fence_n1",
+   "fence_s1",
+   "fence_w1",
+   "fence_e1",
+   "fence_n2",
+   "fence_s2",
+   "fence_w2",
+   "fence_e2",
+   "cart"
+  ]
+ ]
+}
