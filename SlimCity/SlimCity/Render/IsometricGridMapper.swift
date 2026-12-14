@@ -2,72 +2,56 @@ import Foundation
 import simd
 import SlimCityCore
 
-/// Pure, framework-light mapping between integer `GridPosition`s and continuous
-/// world-space coordinates on the ground plane.
+/// Pure mapping between integer `GridPosition`s and world-space coordinates on
+/// the ground plane. Split out of the live scene so the math can be tested
+/// headlessly.
 ///
-/// This type is deliberately split out from the live SceneKit scene so the
-/// coordinate math can be unit-tested headlessly (no `SCNView`, no renderer).
-/// `SceneView`/`BuildingNodeFactory` depend on it; it depends only on
-/// `SlimCityCore` + `simd`.
-///
-/// Convention: the grid lies on SceneKit's X/Z ground plane (Y is up). A cell's
-/// world position is its center. `column` runs along +X, `row` runs along +Z,
-/// each cell `tileSize` world units wide. The grid is centered on the origin so
-/// the camera can frame it symmetrically. "Isometric" is achieved by the
-/// camera's orientation (see `SceneView`), NOT by skewing these coordinates —
-/// keeping the mapping a plain affine transform makes it exactly invertible and
-/// trivial to test.
+/// Cells are centered on (0, 0) and may be negative (R9.2), so growing the grid
+/// never moves a building. The mapper is built from the current `GridBounds`.
+/// The world origin sits at the middle of the bounds, so the camera frames the
+/// board symmetrically. A cell's world position is its center. `column` runs
+/// along +X and `row` along +Z. "Isometric" comes from the camera angle, not
+/// from skewing these coordinates, so the mapping is exactly invertible.
 public struct IsometricGridMapper: Equatable, Sendable {
-    /// Number of columns (x) and rows (z) in the grid.
-    public let columns: Int
-    public let rows: Int
+    public let bounds: GridBounds
     /// World-space edge length of one square tile.
     public let tileSize: Double
 
-    public init(columns: Int, rows: Int, tileSize: Double = 1.0) {
-        self.columns = max(1, columns)
-        self.rows = max(1, rows)
+    public init(bounds: GridBounds, tileSize: Double = 1.0) {
+        self.bounds = bounds
         self.tileSize = tileSize > 0 ? tileSize : 1.0
     }
 
-    /// Convenience: build a mapper sized to a game state's grid.
-    public init(gameState: GameState, tileSize: Double = 1.0) {
-        self.init(columns: gameState.columns, rows: gameState.rows, tileSize: tileSize)
-    }
-
-    /// Half the world-space extent of the whole grid, used to center it on origin.
-    private var originOffset: SIMD2<Double> {
+    /// The middle of the bounds in cell units (between cells when the side is even).
+    private var middle: SIMD2<Double> {
         SIMD2(
-            (Double(columns) - 1) * tileSize / 2,
-            (Double(rows) - 1) * tileSize / 2
-        )
+            Double(bounds.minColumn + bounds.maxColumn) / 2,
+            Double(bounds.minRow + bounds.maxRow) / 2)
     }
 
-    /// The world-space (x, z) center of a grid cell. Y (height) is caller-owned.
+    /// The world-space (x, z) center of a cell.
     public func worldCenter(of position: GridPosition) -> SIMD2<Double> {
         SIMD2(
-            Double(position.column) * tileSize - originOffset.x,
-            Double(position.row) * tileSize - originOffset.y
-        )
+            (Double(position.column) - middle.x) * tileSize,
+            (Double(position.row) - middle.y) * tileSize)
     }
 
-    /// The grid cell whose center is nearest a world-space (x, z) point, by
-    /// rounding. Returns the cell even if it is off-grid; callers that need a
-    /// valid cell should filter with `gridPosition(atWorld:)`.
+    /// The world-space center of a footprint of `w` x `h` cells from its corner.
+    public func worldCenter(anchor: GridPosition, width w: Int, height h: Int) -> SIMD2<Double> {
+        let corner = worldCenter(of: anchor)
+        return SIMD2(corner.x + Double(w - 1) * tileSize / 2, corner.y + Double(h - 1) * tileSize / 2)
+    }
+
+    /// The cell whose center is nearest a world point. It may be off the grid.
     public func nearestCell(toWorld world: SIMD2<Double>) -> GridPosition {
-        let shifted = world + originOffset
-        let column = Int((shifted.x / tileSize).rounded())
-        let row = Int((shifted.y / tileSize).rounded())
-        return GridPosition(column: column, row: row)
+        GridPosition(
+            column: Int((world.x / tileSize + middle.x).rounded()),
+            row: Int((world.y / tileSize + middle.y).rounded()))
     }
 
-    /// The in-bounds grid cell at a world point, or nil if the point rounds to a
-    /// cell outside the grid. This is the hit-test entry point the tap handler
-    /// uses after converting a SceneKit hit to the ground plane.
+    /// The in-bounds cell at a world point, or nil. The tap hit test uses this.
     public func gridPosition(atWorld world: SIMD2<Double>) -> GridPosition? {
         let cell = nearestCell(toWorld: world)
-        guard cell.column >= 0, cell.column < columns,
-              cell.row >= 0, cell.row < rows else { return nil }
-        return cell
+        return bounds.contains(cell) ? cell : nil
     }
 }

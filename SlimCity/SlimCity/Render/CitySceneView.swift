@@ -4,22 +4,27 @@ import simd
 import SlimCityCore
 
 /// Builds and owns the RealityKit scene for the isometric city: an orthographic
-/// camera at a fixed ~45° angle, basic lighting, a ground grid, and one entity
-/// per placed building (positioned via `IsometricGridMapper`).
+/// camera at a fixed ~45 degree angle, basic lighting, a ground grid that grows
+/// with the Hall level, one entity per placed building (a footprint-sized box
+/// or its USDZ), and a highlight for the footprint being placed.
 ///
-/// Rendering only — it reads a `GameState` and draws it. All rules stay in the
-/// domain core; placement comes back through `CityViewModel`.
+/// Rendering only. It reads the view model and draws it. All rules stay in Core.
+/// Stage models, rings and badges are stack-4 and later work (tasks 5.9, 6.1).
 @MainActor
 final class CitySceneController {
     /// Everything the scene draws hangs off this entity.
     let root = Entity()
-    let mapper: IsometricGridMapper
+    private(set) var mapper: IsometricGridMapper
     private let factory: BuildingEntityFactory
     private let buildingsRoot = Entity()
+    private let groundRoot = Entity()
+    private let previewRoot = Entity()
     private let cameraEntity = Entity()
     private var cameraOffset = SIMD3<Float>.zero
-    private var rig = CameraRig(gridSpan: 10)
-    private let span: Double
+    private var rig: CameraRig
+    private var span: Double
+    private var bounds: GridBounds
+    private let data: GameData
 
     /// RealityKit's `OrthographicCameraComponent.scale` per unit of `CameraRig.scale`
     /// (the rig's value is the half-width of the view in world units).
@@ -63,22 +68,28 @@ final class CitySceneController {
 
     // The factory defaults to nil, not `BuildingEntityFactory()`: default-argument
     // values run in a nonisolated context, and the factory is main-actor.
-    init(gameState: GameState, factory: BuildingEntityFactory? = nil, tileSize: Double = 1.0) {
-        self.mapper = IsometricGridMapper(gameState: gameState, tileSize: tileSize)
+    init(data: GameData, bounds: GridBounds, factory: BuildingEntityFactory? = nil) {
+        self.data = data
+        self.bounds = bounds
+        self.mapper = IsometricGridMapper(bounds: bounds)
         self.factory = factory ?? BuildingEntityFactory()
-        self.span = Double(max(gameState.columns, gameState.rows)) * tileSize
+        self.span = Double(bounds.side)
+        self.rig = CameraRig(gridSpan: Double(bounds.side))
         buildingsRoot.name = "buildingsRoot"
+        groundRoot.name = "groundRoot"
+        previewRoot.name = "previewRoot"
+        root.addChild(groundRoot)
         root.addChild(buildingsRoot)
+        root.addChild(previewRoot)
         configureCamera()
         configureLighting()
-        addGroundGrid(for: gameState)
-        rebuild(from: gameState)
+        addGroundGrid()
     }
 
     /// Loads building models. Call once, before the first `rebuild`, so the
     /// USDZ houses show instead of the placeholder boxes.
     func preload() async {
-        await factory.preload(modelNames: BuildingCatalog.default.definitions.map(\.modelName))
+        await factory.preload(modelNames: data.buildings.map(\.modelName))
     }
 
     /// Orthographic camera tilted to the classic isometric 3/4 view.
@@ -91,9 +102,9 @@ final class CitySceneController {
         camera.near = 0.1
         camera.far = Float(span * 10)
         cameraEntity.components.set(camera)
-        // Offset equally on X/Y/Z — the equal offsets create the classic
-        // isometric 3/4 view — then AIM at the focus with a look-at. Panning moves
-        // the focus and camera together, so the angle never changes.
+        // Offset equally on X/Y/Z, which creates the classic isometric 3/4 view,
+        // then AIM at the focus with a look-at. Panning moves the focus and the
+        // camera together, so the angle never changes.
         let distance = Float(span)
         cameraOffset = SIMD3(distance, distance, distance)
         cameraEntity.name = "isoCamera"
@@ -103,7 +114,7 @@ final class CitySceneController {
 
     private func configureLighting() {
         // RealityKit's virtual camera supplies soft ambient light of its own;
-        // this adds the sun, matching the old SceneKit direction.
+        // this adds the sun.
         let sun = DirectionalLight()
         sun.light.intensity = 2500
         sun.orientation = simd_quatf(angle: Float.pi / 5, axis: [0, 1, 0])
@@ -111,55 +122,87 @@ final class CitySceneController {
         root.addChild(sun)
     }
 
-    /// A thin floor plus grid lines so empty tiles are visible.
-    private func addGroundGrid(for state: GameState) {
-        let width = Float(Double(state.columns) * mapper.tileSize)
-        let depth = Float(Double(state.rows) * mapper.tileSize)
-        // The floor shows through the gaps between tiles, so it acts as the
-        // grid outline: a lighter green than the tiles (Kenney hedge highlight).
+    /// A thin floor plus one tile per cell so empty tiles are visible.
+    private func addGroundGrid() {
+        groundRoot.children.removeAll()
+        let width = Float(bounds.side)
         let floorMaterial = SimpleMaterial(color: Self.gridLineGreen, roughness: 1, isMetallic: false)
         let floor = ModelEntity(
-            mesh: .generateBox(width: width, height: 0.05, depth: depth),
+            mesh: .generateBox(width: width, height: 0.05, depth: width),
             materials: [floorMaterial]
         )
         floor.position = SIMD3(0, -0.025, 0)
         floor.name = "ground"
-        root.addChild(floor)
+        groundRoot.addChild(floor)
 
-        // One slightly inset tile per cell, in Kenney's tree-foliage green.
         let inset = Float(mapper.tileSize) * 0.94
         let tileMaterial = SimpleMaterial(color: Self.groundGreen, roughness: 1, isMetallic: false)
         let tileMesh = MeshResource.generateBox(width: inset, height: 0.01, depth: inset)
-        let tilesRoot = Entity()
-        tilesRoot.name = "groundTiles"
-        for column in 0..<state.columns {
-            for row in 0..<state.rows {
+        for column in bounds.minColumn...bounds.maxColumn {
+            for row in bounds.minRow...bounds.maxRow {
                 let center = mapper.worldCenter(of: GridPosition(column: column, row: row))
                 let tile = ModelEntity(mesh: tileMesh, materials: [tileMaterial])
                 tile.name = "ground"
                 tile.position = SIMD3(Float(center.x), 0.005, Float(center.y))
-                tilesRoot.addChild(tile)
+                groundRoot.addChild(tile)
             }
         }
-        root.addChild(tilesRoot)
     }
 
-    /// Clears and rebuilds all building entities from the current state.
-    func rebuild(from state: GameState) {
+    /// Redraws from the view model: ground (when the Hall level grew), buildings,
+    /// and the placement or edit highlight.
+    func rebuild(from viewModel: CityViewModel) {
+        let newBounds = viewModel.bounds
+        if newBounds != bounds {
+            bounds = newBounds
+            mapper = IsometricGridMapper(bounds: newBounds)
+            span = Double(newBounds.side)
+            rig = CameraRig(gridSpan: span)
+            applyRig()
+            addGroundGrid()
+        }
+
         buildingsRoot.children.removeAll()
-        let catalog = BuildingCatalog.default
-        for placed in state.buildings {
-            guard let definition = catalog.definition(for: placed.definitionID) else { continue }
+        for placed in viewModel.state.buildings {
+            guard let definition = viewModel.definition(of: placed) else { continue }
             let entity = factory.entity(for: definition)
-            let world = mapper.worldCenter(of: placed.position)
-            entity.position = SIMD3(Float(world.x), entity.position.y, Float(world.y))
+            place(entity, definition: definition, anchor: placed.anchor, rotation: placed.rotation)
             buildingsRoot.addChild(entity)
         }
+
+        previewRoot.children.removeAll()
+        if let preview = viewModel.preview, let definition = viewModel.data.catalog.definition(for: preview.definitionID) {
+            addHighlight(definition, anchor: preview.anchor, rotation: preview.rotation, valid: preview.isValid)
+        } else if let id = viewModel.editingID, let b = viewModel.state.building(id),
+                  let definition = viewModel.definition(of: b) {
+            addHighlight(definition, anchor: b.anchor, rotation: b.rotation, valid: true)
+        }
+    }
+
+    /// Puts an entity at the center of its (rotated) footprint and turns it.
+    private func place(_ entity: Entity, definition: BuildingDefinition, anchor: GridPosition, rotation: Int) {
+        let size = Grid.size(definition.footprint, rotation: rotation)
+        let world = mapper.worldCenter(anchor: anchor, width: size.w, height: size.h)
+        entity.position = SIMD3(Float(world.x), entity.position.y, Float(world.y))
+        entity.orientation = simd_quatf(angle: Float(rotation) * .pi / 2, axis: [0, 1, 0])
+    }
+
+    private func addHighlight(_ definition: BuildingDefinition, anchor: GridPosition, rotation: Int, valid: Bool) {
+        let size = Grid.size(definition.footprint, rotation: rotation)
+        let color = valid
+            ? PlatformColor(red: 0.2, green: 0.9, blue: 0.4, alpha: 0.55)
+            : PlatformColor(red: 0.95, green: 0.2, blue: 0.2, alpha: 0.55)
+        let mesh = MeshResource.generateBox(width: Float(size.w), height: 0.08, depth: Float(size.h))
+        let highlight = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: color)])
+        let world = mapper.worldCenter(anchor: anchor, width: size.w, height: size.h)
+        highlight.position = SIMD3(Float(world.x), 0.06, Float(world.y))
+        highlight.name = "placementHighlight"
+        previewRoot.addChild(highlight)
     }
 }
 
 #if canImport(UIKit)
-/// Embeds the city `RealityView` in SwiftUI and routes taps to the view-model.
+/// Embeds the city `RealityView` in SwiftUI and routes taps to the view model.
 struct CitySceneView: View {
     let viewModel: CityViewModel
 
@@ -168,18 +211,19 @@ struct CitySceneView: View {
     @State private var lastMagnification = 1.0
 
     var body: some View {
-        // Read the state here so SwiftUI re-runs `update` when it changes.
-        let state = viewModel.state
+        // Read what the scene draws here so SwiftUI re-runs `update` when it changes.
+        let observed = (viewModel.state, viewModel.preview, viewModel.editingID)
         GeometryReader { geometry in
             RealityView { content in
-                let controller = CitySceneController(gameState: viewModel.state)
+                let controller = CitySceneController(data: viewModel.data, bounds: viewModel.bounds)
                 await controller.preload()
-                controller.rebuild(from: viewModel.state)
+                controller.rebuild(from: viewModel)
                 content.camera = .virtual
                 content.add(controller.root)
                 self.controller = controller
             } update: { _ in
-                controller?.rebuild(from: state)
+                _ = observed
+                controller?.rebuild(from: viewModel)
             }
             .realityViewCameraControls(.none)
             .gesture(
@@ -187,10 +231,10 @@ struct CitySceneView: View {
                     guard let controller,
                           let cell = controller.gridPosition(atScreen: tap.location, viewSize: geometry.size)
                     else { return }
-                    viewModel.placeSelected(at: cell)
+                    viewModel.tapCell(cell)
                 }
             )
-            // Pan (one finger drag) and pinch-zoom. A tap still places; a drag
+            // Pan (one finger drag) and pinch-zoom. A tap still acts; a drag
             // past the minimum distance becomes a pan instead.
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8).onChanged { drag in

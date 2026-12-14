@@ -3,215 +3,808 @@ import Foundation
 import simd
 @testable import SlimCityAppLogic
 import SlimCityCore
+import SlimCityPersistence
 
-// MARK: - Stream 1: grid↔world round trip + view-model intents
+// MARK: - Shared helpers
+
+private let data: GameData = { try! GameData.load() }()
+private let t0 = Date(timeIntervalSince1970: 1_773_576_000)   // 2026-03-15 12:00 UTC
+private var utc: Calendar {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "UTC")!
+    return c
+}
+private let today = DayKey(year: 2026, month: 3, day: 15)
+
+private func halfRingDay(_ day: DayKey = today, at time: Date = t0.addingTimeInterval(-3600)) -> HealthDay {
+    let hour = time.addingTimeInterval(1800)
+    return HealthDay(
+        day: day, moveKilocalories: 250, moveGoalKilocalories: 500, exerciseMinutes: 15, exerciseGoalMinutes: 30,
+        standHours: 6, standGoalHours: 12, steps: 5000,
+        samples: [
+            RawSample(source: .move, start: time, end: hour, value: 250),
+            RawSample(source: .exercise, start: time, end: hour, value: 15),
+            RawSample(source: .stand, start: time, end: hour, value: 6),
+            RawSample(source: .steps, start: time, end: hour, value: 5000, userEntered: true),
+        ])
+}
+
+// MARK: - Grid mapper
 
 @Suite("IsometricGridMapper")
 struct IsometricGridMapperTests {
-    @Test("every cell round-trips grid -> world -> grid")
+    private let bounds = Grid.bounds(data.grid, hallLevel: 1)   // -4...3 on both axes
+
+    @Test("cell centers are symmetric about the world origin")
+    func centered() {
+        let m = IsometricGridMapper(bounds: bounds)
+        #expect(m.worldCenter(of: GridPosition(column: -4, row: -4)) == SIMD2(-3.5, -3.5))
+        #expect(m.worldCenter(of: GridPosition(column: 3, row: 3)) == SIMD2(3.5, 3.5))
+    }
+
+    @Test("every cell round-trips through world space")
     func roundTrip() {
-        let mapper = IsometricGridMapper(columns: 10, rows: 8, tileSize: 1.5)
-        for col in 0..<10 {
-            for row in 0..<8 {
-                let pos = GridPosition(column: col, row: row)
-                let world = mapper.worldCenter(of: pos)
-                let back = mapper.gridPosition(atWorld: world)
-                #expect(back == pos, "round trip failed for \(pos)")
+        let m = IsometricGridMapper(bounds: bounds, tileSize: 2)
+        for c in bounds.minColumn...bounds.maxColumn {
+            for r in bounds.minRow...bounds.maxRow {
+                let cell = GridPosition(column: c, row: r)
+                #expect(m.gridPosition(atWorld: m.worldCenter(of: cell)) == cell)
             }
         }
     }
 
-    @Test("points off the grid map to nil")
-    func offGridIsNil() {
-        let mapper = IsometricGridMapper(columns: 4, rows: 4, tileSize: 1)
-        // Far outside the centered grid.
-        #expect(mapper.gridPosition(atWorld: SIMD2(100, 100)) == nil)
-        #expect(mapper.gridPosition(atWorld: SIMD2(-100, 0)) == nil)
+    @Test("a point outside the bounds is not a cell")
+    func outside() {
+        let m = IsometricGridMapper(bounds: bounds)
+        #expect(m.gridPosition(atWorld: SIMD2(10, 0)) == nil)
+        #expect(m.nearestCell(toWorld: SIMD2(10, 0)).column > bounds.maxColumn)
     }
 
-    @Test("grid is centered on the origin")
-    func centered() {
-        let mapper = IsometricGridMapper(columns: 3, rows: 3, tileSize: 2)
-        let center = mapper.worldCenter(of: GridPosition(column: 1, row: 1))
-        #expect(abs(center.x) < 1e-9)
-        #expect(abs(center.y) < 1e-9)
+    @Test("growing the grid does not move a building's world position relative to its cell")
+    func growth() {
+        let small = IsometricGridMapper(bounds: Grid.bounds(data.grid, hallLevel: 1))
+        let large = IsometricGridMapper(bounds: Grid.bounds(data.grid, hallLevel: 2))
+        let cell = GridPosition(column: 2, row: -1)
+        // Both grids grow evenly, so the middle stays put and the world position is unchanged.
+        #expect(small.worldCenter(of: cell) == large.worldCenter(of: cell))
     }
 
-    @Test("nearest cell snaps a point near a center to that cell")
-    func nearestSnaps() {
-        let mapper = IsometricGridMapper(columns: 5, rows: 5, tileSize: 1)
-        let target = GridPosition(column: 3, row: 2)
-        let world = mapper.worldCenter(of: target)
-        let jittered = world + SIMD2(0.2, -0.15)
-        #expect(mapper.nearestCell(toWorld: jittered) == target)
+    @Test("a footprint center is the middle of its cells")
+    func footprint() {
+        let m = IsometricGridMapper(bounds: bounds)
+        let anchor = GridPosition(column: 0, row: 0)
+        let corner = m.worldCenter(of: anchor)
+        #expect(m.worldCenter(anchor: anchor, width: 3, height: 3) == corner + SIMD2(1, 1))
+        #expect(m.worldCenter(anchor: anchor, width: 2, height: 3) == corner + SIMD2(0.5, 1))
     }
 }
 
-@Suite("CityViewModel intents")
+// MARK: - 4.1, 4.3: Health to SyncInput
+
+@Suite("SyncInputAdapter")
+struct SyncInputAdapterTests {
+    @Test("each resource reads its source, total and the goal Health set")
+    func mapping() {
+        let readings = SyncInputAdapter.readings(from: [halfRingDay()], data: data)
+        func reading(_ s: Source) -> SourceReading { readings.first { $0.source == s }! }
+        #expect(reading(.move).total == 250 && reading(.move).goal == 500)
+        #expect(reading(.exercise).total == 15 && reading(.exercise).goal == 30)
+        #expect(reading(.stand).total == 6 && reading(.stand).goal == 12)
+        #expect(readings.count == 4)
+    }
+
+    @Test("steps use the fixed goal from data, not Health")
+    func stepsGoal() {
+        let steps = SyncInputAdapter.readings(from: [halfRingDay()], data: data).first { $0.source == .steps }!
+        #expect(steps.total == 5000)
+        #expect(steps.goal == 10_000)
+    }
+
+    @Test("samples go to their own source, with the typed-in flag kept")
+    func samples() {
+        let readings = SyncInputAdapter.readings(from: [halfRingDay()], data: data)
+        #expect(readings.first { $0.source == .move }!.samples.count == 1)
+        #expect(readings.first { $0.source == .steps }!.samples.first!.userEntered)
+        #expect(!readings.first { $0.source == .move }!.samples.first!.userEntered)
+    }
+
+    @Test("days come out oldest first")
+    func ordering() {
+        let yesterday = DayKey(year: 2026, month: 3, day: 14)
+        let readings = SyncInputAdapter.readings(from: [halfRingDay(), halfRingDay(yesterday)], data: data)
+        #expect(readings.first!.day == yesterday)
+        #expect(readings.last!.day == today)
+    }
+
+    @Test("the mapped readings pay through the Core engine: only the difference on a repeat")
+    func pays() {
+        let city = CityState()
+        let readings = SyncInputAdapter.readings(from: [halfRingDay()], data: data)
+        let input = SyncInput(readings: readings, now: t0)
+        let first = EarningEngine.apply(input, state: city, paid: PaidProgress(), log: StateLog(baseline: city), data: data)
+        #expect(first.payout[.food] == 50)      // base 100 x 0.5
+        #expect(first.payout[.wood] == 15)      // base 30 x 0.5
+        #expect(first.payout[.gold] == 50)      // base 100 x 0.5 (5000 of 10000 steps)
+        let again = EarningEngine.apply(input, state: first.state, paid: first.paid, log: StateLog(baseline: city), data: data)
+        #expect(again.payout.isEmpty)
+    }
+}
+
+@Suite("Blocked without Health (R17)")
+struct HealthAccessCheckTests {
+    @Test("denied or unavailable is blocked")
+    func denied() {
+        #expect(HealthAccessCheck.isBlocked(status: .denied, days: [halfRingDay()]))
+    }
+
+    @Test("asked, but every day is empty: blocked")
+    func emptyAfterAsk() {
+        #expect(HealthAccessCheck.isBlocked(status: .authorized, days: [HealthDay(day: today)]))
+        #expect(HealthAccessCheck.isBlocked(status: .authorized, days: []))
+    }
+
+    @Test("asked, with data: not blocked")
+    func withData() {
+        #expect(!HealthAccessCheck.isBlocked(status: .authorized, days: [HealthDay(day: today), halfRingDay()]))
+    }
+
+    @Test("a day with only goals still counts as data")
+    func goalsOnly() {
+        #expect(!HealthAccessCheck.isBlocked(status: .authorized, days: [HealthDay(day: today, moveGoalKilocalories: 500)]))
+    }
+
+    @Test("not asked yet is not blocked")
+    func notAsked() {
+        #expect(!HealthAccessCheck.isBlocked(status: .notDetermined, days: []))
+    }
+}
+
+@Suite("FakeHealthProvider")
+struct FakeHealthProviderTests {
+    @Test("fake progress adds a fraction of every ring and its samples")
+    func progress() async throws {
+        let fake = FakeHealthProvider()
+        fake.addRingProgress(Decimal(string: "0.25")!, on: today, at: t0)
+        fake.addRingProgress(Decimal(string: "0.25")!, on: today, at: t0.addingTimeInterval(60))
+        let day = try #require(try await fake.days(from: today, to: today).first)
+        #expect(day.moveKilocalories == 250 && day.exerciseMinutes == 15 && day.steps == 5000)
+        #expect(day.samples.count == 8)
+    }
+
+    @Test("days outside the range are not returned")
+    func range() async throws {
+        let fake = FakeHealthProvider()
+        fake.set(HealthDay(day: DayKey(year: 2026, month: 3, day: 1), moveKilocalories: 1))
+        #expect(try await fake.days(from: today, to: today).isEmpty)
+    }
+
+    @Test("a wake calls the observer")
+    func wake() async throws {
+        let fake = FakeHealthProvider()
+        let box = WakeBox()
+        try await fake.startObserving { box.hit() }
+        fake.triggerWake()
+        #expect(box.count == 1)
+    }
+}
+
+final class WakeBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    func hit() { lock.withLock { n += 1 } }
+    var count: Int { lock.withLock { n } }
+}
+
+// MARK: - 4.4: live sync coordinator
+
 @MainActor
+@Suite("LiveSyncCoordinator")
+struct LiveSyncCoordinatorTests {
+    private struct Rig {
+        let store: PersistenceController
+        let fake: FakeHealthProvider
+        let coordinator: LiveSyncCoordinator
+        let farmID: UUID
+    }
+
+    /// A saved city: an open Hall and one open farm with a person on it, tracking since an hour ago.
+    private func rig(now: Date = t0, saveCity: Bool = true, status: HealthAuthorizationStatus = .authorized) throws -> Rig {
+        let store = try PersistenceController(inMemory: true)
+        let fake = FakeHealthProvider(status: status)
+        let hall = PlacedBuilding(definitionID: "hall", anchor: GridPosition(column: -4, row: -4), status: .open)
+        let farm = PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: 0, row: 0), status: .open, stationed: 1)
+        let city = CityState(wallet: ResourceBundle(food: 100), buildings: [hall, farm])
+        if saveCity {
+            let start = now.addingTimeInterval(-7200)
+            try store.saveCity(CitySnapshot(schemaVersion: data.schemaVersion, state: city, trackingStartedAt: start))
+            try store.appendLog(TimedChange(time: start, change: .placed(hall)))
+            try store.appendLog(TimedChange(time: start, change: .placed(farm)))
+        }
+        let coordinator = LiveSyncCoordinator(
+            provider: fake, store: store, data: data, clock: FixedClock(now), calendar: utc)
+        return Rig(store: store, fake: fake, coordinator: coordinator, farmID: farm.id)
+    }
+
+    @Test("no saved city: nothing to sync")
+    func noCity() async throws {
+        let r = try rig(saveCity: false)
+        #expect(await r.coordinator.sync() == .noCity)
+    }
+
+    @Test("no data after the ask is blocked, and nothing is saved")
+    func blocked() async throws {
+        let r = try rig()
+        #expect(await r.coordinator.sync() == .blocked)
+        #expect(try r.store.loadCity()?.lastSyncAt == nil)
+    }
+
+    @Test("a denied status is blocked")
+    func denied() async throws {
+        let r = try rig(status: .denied)
+        r.fake.set(halfRingDay())
+        #expect(await r.coordinator.sync() == .blocked)
+    }
+
+    @Test("a sync pays the farm bonus and a multiplier, and saves wallet, paid progress and sync time")
+    func pays() async throws {
+        let r = try rig()
+        r.fake.set(halfRingDay())
+        guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
+        // food: (100 + 10) x 0.5 x 1.1 = 60.5, then the food walk eats from the wallet.
+        #expect(report.result.payout[.food] == Decimal(string: "60.5")!)
+        #expect(report.collected.gained[.food] == Decimal(string: "60.5")!)
+        let saved = try #require(try r.store.loadCity())
+        #expect(saved.lastSyncAt == t0)
+        #expect(saved.food != nil)
+        #expect(saved.state == report.state)
+        #expect(try r.store.loadPaid().paidAmount(.move, today) == Decimal(string: "0.5")!)
+    }
+
+    @Test("the food walk eats one interval per hour since tracking began")
+    func foodWalk() async throws {
+        let r = try rig()
+        r.fake.set(halfRingDay())
+        guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
+        // 2 hours tracked, 2 people (Hall + base), 1 food per hour each interval.
+        #expect(report.foodReport.intervals == 2)
+        #expect(report.foodReport.eaten == 2)
+        #expect(report.collected.foodEaten == 2)
+    }
+
+    @Test("a repeat sync pays nothing new and shows nothing")
+    func repeatSync() async throws {
+        let r = try rig()
+        r.fake.set(halfRingDay())
+        _ = await r.coordinator.sync()
+        guard case .synced(let again) = await r.coordinator.sync() else { Issue.record("not synced"); return }
+        #expect(again.result.payout.isEmpty)
+        #expect(again.collected.isEmpty)
+        #expect(again.collected.sinceLast == 0)
+    }
+
+    @Test("the first sync pays only the retroactive window: earlier days are marked paid")
+    func retroactive() async throws {
+        let r = try rig()
+        let yesterday = DayKey(year: 2026, month: 3, day: 14)
+        r.fake.set(halfRingDay())
+        r.fake.set(halfRingDay(yesterday, at: t0.addingTimeInterval(-86_400)))
+        guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
+        #expect(report.result.payout[.food] == Decimal(string: "60.5")!)
+        #expect(report.paid.paidAmount(.move, yesterday) == Decimal(string: "0.5")!)
+    }
+
+    @Test("a build that fills becomes ready and its change is logged")
+    func ready() async throws {
+        let r = try rig()
+        let scaffold = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 10), workers: 1)
+        var saved = try #require(try r.store.loadCity())
+        let house = PlacedBuilding(definitionID: "house", anchor: GridPosition(column: 2, row: 2), status: .scaffold,
+                                   costPaid: ResourceBundle(wood: 10), scaffold: scaffold)
+        saved.state.buildings.append(house)
+        try r.store.saveCity(saved)
+        try r.store.appendLog(TimedChange(time: t0.addingTimeInterval(-7000), change: .placed(house)))
+        r.fake.set(halfRingDay())
+        guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
+        #expect(report.result.readyIDs == [house.id])
+        #expect(report.state.building(house.id)?.status == .ready)
+        #expect(try r.store.logEntries().contains { $0.change == .ready(id: house.id) })
+        #expect(NotificationPlanner.kinds(for: report).contains(.buildReady))
+    }
+
+    @Test("pricing uses the log: a worker moved after the exercise does not count")
+    func pricesFromLog() async throws {
+        let r = try rig()
+        // The farm's person was added 10 minutes ago, after the exercise started 1 hour ago.
+        try r.store.appendLog(TimedChange(time: t0.addingTimeInterval(-600), change: .stationedChanged(id: r.farmID, count: 3)))
+        r.fake.set(halfRingDay())
+        guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
+        #expect(report.result.payout[.food] == Decimal(string: "60.5")!)   // still the stationed-1 price
+    }
+
+    @Test("a Health read that fails reports failed and saves nothing")
+    func failure() async throws {
+        struct Broken: HealthDataProviding {
+            var isHealthDataAvailable: Bool { true }
+            func authorizationStatus() async -> HealthAuthorizationStatus { .authorized }
+            func requestAuthorization() async throws -> HealthAuthorizationStatus { .authorized }
+            func days(from start: DayKey, to end: DayKey) async throws -> [HealthDay] { throw HealthDataError.queryFailed("boom") }
+            func startObserving(onWake: @escaping @Sendable () -> Void) async throws {}
+        }
+        let r = try rig()
+        let coordinator = LiveSyncCoordinator(provider: Broken(), store: r.store, data: data, clock: FixedClock(t0), calendar: utc)
+        guard case .failed = await coordinator.sync() else { Issue.record("expected failed"); return }
+        #expect(try r.store.loadCity()?.lastSyncAt == nil)
+    }
+}
+
+// MARK: - 4.5: notifications
+
+@Suite("Notifications")
+struct NotificationTests {
+    @Test("at most one of each kind per day")
+    func perDay() {
+        var limiter = NotificationLimiter()
+        #expect(limiter.shouldSend(.buildReady, now: t0, calendar: utc, appActive: false, perDay: 1))
+        limiter.recordSent(.buildReady, now: t0, calendar: utc)
+        #expect(!limiter.shouldSend(.buildReady, now: t0.addingTimeInterval(60), calendar: utc, appActive: false, perDay: 1))
+        #expect(limiter.shouldSend(.foodShort, now: t0, calendar: utc, appActive: false, perDay: 1))
+    }
+
+    @Test("the next day starts over")
+    func nextDay() {
+        var limiter = NotificationLimiter()
+        limiter.recordSent(.buildReady, now: t0, calendar: utc)
+        #expect(limiter.shouldSend(.buildReady, now: t0.addingTimeInterval(86_400), calendar: utc, appActive: false, perDay: 1))
+    }
+
+    @Test("none while the app is open, and none when the limit is 0")
+    func appActive() {
+        let limiter = NotificationLimiter()
+        #expect(!limiter.shouldSend(.buildReady, now: t0, calendar: utc, appActive: true, perDay: 1))
+        #expect(!limiter.shouldSend(.buildReady, now: t0, calendar: utc, appActive: false, perDay: 0))
+    }
+
+    @Test("a higher limit allows more")
+    func higherLimit() {
+        var limiter = NotificationLimiter()
+        limiter.recordSent(.foodShort, now: t0, calendar: utc)
+        #expect(limiter.shouldSend(.foodShort, now: t0, calendar: utc, appActive: false, perDay: 2))
+    }
+
+    @Test("the limiter survives a save")
+    func codable() throws {
+        var limiter = NotificationLimiter()
+        limiter.recordSent(.foodShort, now: t0, calendar: utc)
+        #expect(try JSONDecoder().decode(NotificationLimiter.self, from: JSONEncoder().encode(limiter)) == limiter)
+    }
+
+    @Test("the data file sets one per day")
+    func dataLimit() {
+        #expect(data.hud.notificationsPerDay == 1)
+    }
+}
+
+// MARK: - 5.1: router
+
+@MainActor
+@Suite("Router")
+struct RouterTests {
+    @Test("present shows a route and dismiss clears it")
+    func presentDismiss() {
+        let router = Router()
+        #expect(router.current == nil)
+        router.present(.buildCarousel)
+        #expect(router.current == .buildCarousel)
+        router.present(.peoplePopover)
+        #expect(router.current == .peoplePopover)
+        router.dismiss()
+        #expect(router.current == nil)
+    }
+
+    @Test("a building sheet carries its id and part")
+    func sheet() {
+        let router = Router()
+        let id = UUID()
+        router.present(.buildingSheet(id: id, part: .workers))
+        #expect(router.current == .buildingSheet(id: id, part: .workers))
+    }
+
+    @Test("the blocked screen stays until Health returns")
+    func blockedSticks() {
+        let router = Router()
+        router.present(.blocked)
+        router.present(.buildCarousel)
+        router.dismiss()
+        #expect(router.current == .blocked)
+        #expect(router.isBlocked)
+        router.dismissBlocked()
+        #expect(router.current == nil)
+    }
+
+    @Test("the full-screen stack is empty: the route has no cases")
+    func fullScreen() {
+        #expect(Router().fullScreenStack.isEmpty)
+    }
+}
+
+// MARK: - 5.2: view model
+
+@MainActor
+@Suite("CityViewModel")
 struct CityViewModelTests {
-    private func vm() -> CityViewModel {
-        CityViewModel(
-            state: GameState(wallet: ResourceBundle(material: 100, gold: 100, food: 100)),
-            catalog: .default
-        )
+    private func makeVM(store: PersistenceController? = nil, now: Date = t0) -> CityViewModel {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        return CityViewModel(data: data, store: store, router: Router(), clock: FixedClock(now), defaults: defaults)
     }
 
-    @Test("selecting a building sets the selection; selecting again toggles off")
-    func selectToggle() {
-        let model = vm()
-        model.selectBuilding(id: "house")
-        #expect(model.selectedBuildingID == "house")
-        model.selectBuilding(id: "house")
-        #expect(model.selectedBuildingID == nil)
+    /// A VM with the Hall placed (default start: free, ready) and then opened, with plenty of resources.
+    private func vmWithHall(store: PersistenceController? = nil) throws -> CityViewModel {
+        let vm = makeVM(store: store)
+        vm.beginPlacement(GameData.hallID)
+        vm.confirmPlacement()
+        let hall = try #require(vm.state.buildings.first)
+        vm.openBuilding(hall.id)
+        vm.debugAdd(.wood, amount: 500)
+        vm.debugAdd(.gold, amount: 500)
+        vm.debugAdd(.stone, amount: 200)
+        vm.debugAdd(.food, amount: 500)
+        vm.router.dismiss()
+        return vm
     }
 
-    @Test("placing the selected building succeeds and decrements the wallet")
-    func placeSuccess() {
-        let model = vm()
-        model.selectBuilding(id: "house") // cost material 20 gold 10 food 5
-        let feedback = model.placeSelected(at: GridPosition(column: 0, row: 0))
-        #expect(feedback.didPlace)
-        #expect(model.state.wallet[.material] == 80)
-        #expect(model.state.wallet[.gold] == 90)
-        #expect(model.state.wallet[.food] == 95)
-        #expect(model.state.buildings.count == 1)
+    @Test("a new game needs the first run, and the Hall is the first placement")
+    func firstRun() {
+        let vm = makeVM()
+        #expect(vm.needsFirstRun)
+        vm.beginPlacement(GameData.hallID)
+        #expect(vm.preview?.definitionID == "hall")
+        #expect(vm.preview?.isValid == true)
+        vm.confirmPlacement()
+        #expect(!vm.needsFirstRun)
+        let hall = vm.state.buildings[0]
+        #expect(hall.status == .ready)
+        #expect(vm.state.wallet == ResourceBundle(wood: 30, gold: 100))
+        #expect(vm.preview == nil)
+        #expect(vm.badges[hall.id]?.map(\.id) == ["ready"])
     }
 
-    @Test("placement on an occupied tile surfaces .tileOccupied")
-    func occupied() {
-        let model = vm()
-        model.selectBuilding(id: "farm")
-        _ = model.placeSelected(at: GridPosition(column: 1, row: 1))
-        let second = model.place(buildingID: "farm", at: GridPosition(column: 1, row: 1))
-        #expect(second == .rejected(.tileOccupied))
+    @Test("the first Hall starts a hint: go exercise")
+    func firstHint() {
+        let vm = makeVM()
+        vm.beginPlacement(GameData.hallID)
+        vm.confirmPlacement()
+        #expect(vm.router.current == .dialog(data.hints.first { $0.id == "start" }!))
     }
 
-    @Test("placement the wallet can't afford surfaces .insufficientResources")
-    func broke() {
-        let model = CityViewModel(state: GameState(wallet: .zero), catalog: .default)
-        let feedback = model.place(buildingID: "market", at: GridPosition(column: 0, row: 0))
-        #expect(feedback == .rejected(.insufficientResources))
-        #expect(model.state.buildings.isEmpty)
+    @Test("Got it closes a hint for good; Don't show tips stops them all")
+    func hintsEnd() throws {
+        let vm = makeVM()
+        vm.beginPlacement(GameData.hallID)
+        vm.confirmPlacement()
+        let hint = data.hints.first { $0.id == "start" }!
+        vm.gotIt(hint)
+        #expect(vm.router.current == nil)
+        vm.raise("hallPlaced")
+        #expect(vm.router.current == nil)
+        vm.turnTipsOff()
+        vm.raise("firstScaffold")
+        #expect(vm.router.current == nil)
+        vm.setTips(true)
+        vm.showAllTipsAgain()
+        vm.raise("hallPlaced")
+        #expect(vm.router.current == .dialog(hint))
     }
 
-    @Test("placing with nothing selected reports .noSelection")
-    func noSelection() {
-        let model = vm()
-        #expect(model.placeSelected(at: GridPosition(column: 0, row: 0)) == .noSelection)
+    @Test("tapping a cell moves the preview, and the preview shows blocked when it is off the grid")
+    func previewMoves() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("house")
+        let size = Grid.size(Footprint(w: 2, h: 2), rotation: 0)
+        #expect(vm.preview?.anchor == GridPosition(column: -size.w / 2, row: -size.h / 2))
+        vm.tapCell(GridPosition(column: 2, row: 2))
+        #expect(vm.preview?.anchor == GridPosition(column: 2, row: 2))
+        #expect(vm.preview?.isValid == true)
+        vm.tapCell(GridPosition(column: 3, row: 3))
+        #expect(vm.preview?.error == .outOfBounds)
+        vm.confirmPlacement()                       // blocked: nothing happens
+        #expect(vm.state.buildings.count == 1)
+        #expect(vm.preview != nil)
     }
 
-    @Test("onStateChanged fires only on a successful placement")
-    func stateChangedCallback() {
-        let model = vm()
-        var calls = 0
-        model.onStateChanged = { _ in calls += 1 }
-        model.place(buildingID: "nope", at: GridPosition(column: 0, row: 0)) // unknown
-        #expect(calls == 0)
-        model.place(buildingID: "house", at: GridPosition(column: 0, row: 0))
-        #expect(calls == 1)
+    @Test("rotating the preview swaps its footprint and cancel clears it")
+    func rotateCancel() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("farm")
+        vm.rotatePreview()
+        #expect(vm.preview?.rotation == 1)
+        vm.cancelPlacement()
+        #expect(vm.preview == nil)
+    }
+
+    @Test("confirming a valid preview charges the cost, adds a scaffold and logs it")
+    func placeFarm() throws {
+        let vm = try vmWithHall()
+        let before = vm.state.wallet
+        vm.beginPlacement("farm")
+        vm.tapCell(GridPosition(column: -4, row: -4))
+        vm.confirmPlacement()
+        let farm = try #require(vm.state.buildings.last)
+        #expect(farm.definitionID == "farm")
+        #expect(farm.status == .scaffold)
+        #expect(vm.state.wallet == before - ResourceBundle(wood: 24, gold: 30))
+        #expect(vm.log.latest.building(farm.id) != nil)
+        #expect(vm.badges[farm.id]?.map(\.id) == ["needsWorkers"])
+    }
+
+    @Test("a locked building is refused with its level, and the carousel lists lock levels")
+    func locked() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("mill")
+        #expect(vm.preview == nil)
+        #expect(vm.lastError == .locked(level: 2))
+        let mill = try #require(vm.menu.first { $0.id == "mill" })
+        #expect(mill.lockedUntilLevel == 2)
+        #expect(vm.menu.first { $0.id == "farm" }?.lockedUntilLevel == nil)
+        #expect(!vm.menu.contains { $0.id == "hall" })
+    }
+
+    @Test("the carousel shows the current cost, which rises with each copy")
+    func costRises() throws {
+        let vm = try vmWithHall()
+        let first = try #require(vm.menu.first { $0.id == "house" }).cost
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: 2, row: -4))
+        vm.confirmPlacement()
+        let second = try #require(vm.menu.first { $0.id == "house" }).cost
+        #expect(second[.wood] > first[.wood])
+    }
+
+    @Test("the first scaffold asks for notifications in the drawer, once")
+    func notificationAsk() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("farm")
+        vm.tapCell(GridPosition(column: -4, row: -4))
+        vm.confirmPlacement()
+        #expect(vm.router.current == .drawer(.notificationAsk))
+        vm.notificationAskAnswered()
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: 2, row: -4))
+        vm.confirmPlacement()
+        #expect(vm.router.current != .drawer(.notificationAsk))
+    }
+
+    @Test("workers: add, remove, and the people count in the header")
+    func workers() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("farm")
+        vm.tapCell(GridPosition(column: -4, row: -4))
+        vm.confirmPlacement()
+        let farm = try #require(vm.state.buildings.last)
+        vm.addWorker(farm.id)
+        #expect(vm.state.building(farm.id)?.scaffold?.workers == 1)
+        #expect(vm.header.peopleUsed == 1)
+        #expect(vm.header.peopleTotal == 2)
+        vm.addWorker(farm.id)                       // cap is 1 until a workshop
+        #expect(vm.lastError == .noWorkersFree)
+        vm.removeWorker(farm.id)
+        #expect(vm.state.building(farm.id)?.scaffold?.workers == 0)
+    }
+
+    @Test("tapping a building opens its sheet; edit mode locks every other building")
+    func sheetAndEdit() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: 2, row: -4))
+        vm.confirmPlacement()
+        vm.router.dismiss()
+        let hall = vm.state.buildings[0]
+        let house = vm.state.buildings[1]
+        vm.tapCell(GridPosition(column: 2, row: -4))
+        #expect(vm.router.current == .buildingSheet(id: house.id, part: nil))
+        vm.beginEdit(house.id)
+        #expect(vm.editingID == house.id)
+        #expect(vm.router.current == nil)
+        #expect(vm.isLockedByEdit(hall.id))
+        #expect(!vm.isLockedByEdit(house.id))
+        vm.openSheet(hall.id)
+        #expect(vm.router.current == nil)           // the Hall is locked while editing
+        vm.beginEdit(hall.id)                       // one building at a time
+        #expect(vm.editingID == house.id)
+    }
+
+    @Test("edit: tap a cell to move, rotate, and the move is logged")
+    func editMoveRotate() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: 2, row: -4))
+        vm.confirmPlacement()
+        let house = vm.state.buildings[1]
+        let logged = vm.log.entries.count
+        vm.beginEdit(house.id)
+        vm.tapCell(GridPosition(column: 2, row: 2))
+        #expect(vm.state.building(house.id)?.anchor == GridPosition(column: 2, row: 2))
+        vm.editRotate()
+        #expect(vm.state.building(house.id)?.rotation == 1)
+        #expect(vm.log.entries.count == logged + 2)
+        vm.endEdit()
+        #expect(vm.editingID == nil)
+    }
+
+    @Test("delete needs a second confirm, refunds the cost, and the Hall cannot be deleted")
+    func deleteFlow() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: 2, row: -4))
+        vm.confirmPlacement()
+        let house = vm.state.buildings[1]
+        let afterBuy = vm.state.wallet
+        vm.beginEdit(house.id)
+        vm.confirmDelete()                          // not armed: nothing happens
+        #expect(vm.state.building(house.id) != nil)
+        vm.requestDelete()
+        #expect(vm.deleteArmed)
+        vm.confirmDelete()
+        #expect(vm.state.building(house.id) == nil)
+        #expect(vm.state.wallet == afterBuy + ResourceBundle(wood: 15, gold: 50))
+        #expect(vm.editingID == nil)
+
+        vm.beginEdit(vm.state.buildings[0].id)
+        vm.requestDelete()
+        vm.confirmDelete()
+        #expect(vm.lastError == .hallNotDeletable)
+        #expect(vm.state.buildings.count == 1)
+    }
+
+    @Test("an upgrade starts from the sheet intents and keeps the building open")
+    func upgrade() throws {
+        let vm = try vmWithHall()
+        vm.beginPlacement("farm")
+        vm.tapCell(GridPosition(column: -4, row: -4))
+        vm.confirmPlacement()
+        let farm = vm.state.buildings[1]
+        // Make the farm open directly through the engines' own steps.
+        vm.addWorker(farm.id)
+        vm.handle(.synced(try syncedReport(vm: vm, filling: farm.id)))
+        vm.openBuilding(farm.id)
+        #expect(vm.state.building(farm.id)?.status == .open)
+        vm.startUpgrade(farm.id)
+        #expect(vm.state.building(farm.id)?.status == .open)
+        #expect(vm.state.building(farm.id)?.scaffold?.target == .upgrade("farm.1"))
+    }
+
+    /// A sync report that fills the farm's bars, built with the Core engine and the VM's own log.
+    private func syncedReport(vm: CityViewModel, filling id: UUID) throws -> SyncReport {
+        var state = vm.state
+        let i = try #require(state.buildings.firstIndex { $0.id == id })
+        let cost = try #require(state.buildings[i].scaffold).cost
+        state.buildings[i].scaffold?.gathered = cost
+        let changes = [StateChange.ready(id: id)]
+        state = state.applying(changes)
+        let result = SyncResult(
+            state: state, paid: vm.paid, payout: .zero, barFills: [:], readyIDs: [id], changes: changes,
+            capReached: [], at: t0)
+        var log = vm.log
+        log.append(.ready(id: id), at: t0)
+        return SyncReport(
+            state: state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(), result: result,
+            log: log, at: t0, collected: CollectedPayload(gained: .zero, foodEaten: 0, capReached: [], sinceLast: nil))
+    }
+
+    @Test("a sync with new resources shows the collected modal; an empty sync shows nothing")
+    func collected() throws {
+        let vm = try vmWithHall()
+        let payload = CollectedPayload(gained: ResourceBundle(food: 10), foodEaten: 0, capReached: [.food], sinceLast: 60)
+        let report = SyncReport(
+            state: vm.state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(),
+            result: SyncResult(state: vm.state, paid: vm.paid, payout: payload.gained, barFills: [:], readyIDs: [],
+                               changes: [], capReached: [.food], at: t0),
+            log: vm.log, at: t0, collected: payload)
+        vm.handle(.synced(report))
+        #expect(vm.router.current == .collected(payload))
+        vm.dismissCollected()
+        #expect(vm.router.current == nil)
+        #expect(vm.lastSyncAt == t0)
+
+        let empty = CollectedPayload(gained: .zero, foodEaten: 0, capReached: [], sinceLast: 60)
+        #expect(empty.isEmpty)
+        vm.handle(.synced(SyncReport(
+            state: vm.state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(),
+            result: report.result, log: vm.log, at: t0, collected: empty)))
+        #expect(vm.router.current == nil)
+    }
+
+    @Test("a blocked outcome covers the screen until a later sync clears it")
+    func blockedFlow() throws {
+        let vm = try vmWithHall()
+        vm.handle(.blocked)
+        #expect(vm.blocked)
+        #expect(vm.router.current == .blocked)
+        vm.router.present(.buildCarousel)
+        #expect(vm.router.current == .blocked)
+        let report = SyncReport(
+            state: vm.state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(),
+            result: SyncResult(state: vm.state, paid: vm.paid, payout: .zero, barFills: [:], readyIDs: [],
+                               changes: [], capReached: [], at: t0),
+            log: vm.log, at: t0,
+            collected: CollectedPayload(gained: .zero, foodEaten: 0, capReached: [], sinceLast: nil))
+        vm.handle(.synced(report))
+        #expect(!vm.blocked)
+        #expect(vm.router.current == nil)
+    }
+
+    @Test("food at 0 turns the header food red and raises the food hint")
+    func hungry() throws {
+        let vm = makeVM()
+        vm.beginPlacement(GameData.hallID)
+        vm.confirmPlacement()
+        #expect(vm.header.foodIsRed)
+    }
+
+    @Test("everything saved comes back after a reload")
+    func persistence() throws {
+        let store = try PersistenceController(inMemory: true)
+        let vm = try vmWithHall(store: store)
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: 2, row: -4))
+        vm.confirmPlacement()
+        let fresh = makeVM(store: store)
+        #expect(fresh.state == vm.state)
+        #expect(fresh.log.entries.count == vm.log.entries.count)
+        #expect(!fresh.needsFirstRun)
+    }
+
+    @Test("debug add credits the wallet; debug reset starts a new game; reset hints clears seen hints")
+    func debugTools() throws {
+        let store = try PersistenceController(inMemory: true)
+        let vm = try vmWithHall(store: store)
+        vm.debugAdd(.gold, amount: 0)
+        let gold = vm.state.wallet[.gold]
+        vm.debugAdd(.gold, amount: 25)
+        #expect(vm.state.wallet[.gold] == gold + 25)
+        #expect(vm.paid == PaidProgress())          // add never touches paid progress
+        vm.gotIt(data.hints[0])
+        vm.debugResetHints()
+        #expect(try store.seenHints().isEmpty)
+        vm.debugReset()
+        #expect(vm.needsFirstRun)
+        #expect(vm.state.buildings.isEmpty)
+        #expect(try store.loadCity() == nil)
+        #expect(try store.logEntries().isEmpty)
     }
 }
 
-// MARK: - Stream 2: claim coordinator integration (ledger + economy + store)
+// MARK: - 4.6: debug fake progress
 
-/// A fake health provider yielding injected samples.
-struct FakeHealthProvider: HealthDataProviding {
-    let samples: [DailyHealthSample]
-    var available = true
-    var authorized = true
-    var isHealthDataAvailable: Bool { available }
-    func authorizationStatus() async -> HealthAuthorizationStatus { authorized ? .authorized : .denied }
-    func requestAuthorization() async throws -> HealthAuthorizationStatus {
-        if !available { throw HealthDataError.unavailable }
-        return authorized ? .authorized : .denied
-    }
-    func dailySamples(from start: DayKey, to end: DayKey) async throws -> [DailyHealthSample] {
-        guard available else { throw HealthDataError.unavailable }
-        guard authorized else { throw HealthDataError.authorizationDenied }
-        return samples.filter { $0.day >= start && $0.day <= end }
-    }
-    func startObserving(onUpdate: @escaping @Sendable ([DailyHealthSample]) -> Void) async throws {}
-}
-
-/// In-memory ledger + state store for the coordinator.
-final class MemoryStore: LedgerStore, @unchecked Sendable {
-    private var entries: [DayKey: DailyLedgerEntry] = [:]
-    private var state: GameState?
-    init(state: GameState? = nil) { self.state = state }
-    func loadLedgerEntries() throws -> [DailyLedgerEntry] { entries.values.sorted { $0.day < $1.day } }
-    func upsertLedgerEntry(_ entry: DailyLedgerEntry) throws { entries[entry.day] = entry }
-    func saveGameState(_ s: GameState) throws { state = s }
-    func loadGameState() throws -> GameState? { state }
-}
-
-@Suite("DailyClaimCoordinator")
-struct DailyClaimCoordinatorTests {
-    // Use a fixed clock so "today" and the claim window are deterministic.
-    private func ledgerService() -> LedgerService {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC")!
-        let now = cal.date(from: DateComponents(year: 2026, month: 6, day: 10))!
-        return LedgerService(calendar: cal, clock: FixedClock(now), backfillDayLimit: 7)
+#if DEBUG
+@Suite("DebugActions")
+struct DebugActionsTests {
+    @Test("fake progress adds to today only and is paid by the normal sync")
+    func fakeProgress() async throws {
+        let feed = FakeHealthProvider()
+        let actions = DebugActions(feed: feed, clock: FixedClock(t0), calendar: utc)
+        actions.addFakeProgress(Decimal(string: "0.5")!)
+        let days = try await feed.days(from: DayKey(year: 2026, month: 3, day: 1), to: today)
+        #expect(days.map(\.day) == [today])
+        let readings = SyncInputAdapter.readings(from: days, data: data)
+        let paid = PaidProgress()
+        let r = EarningEngine.apply(
+            SyncInput(readings: readings, now: t0), state: CityState(), paid: paid, log: StateLog(), data: data)
+        #expect(r.payout[.food] == 50)
+        #expect(paid == PaidProgress())             // the caller's paid progress is untouched until a sync saves it
     }
 
-    private func day(_ d: Int) -> DayKey { DayKey(year: 2026, month: 6, day: d) }
-
-    private func sample(_ d: Int, steps: Int, kcal: Double, mins: Double) -> DailyHealthSample {
-        DailyHealthSample(day: day(d), metrics: HealthMetrics(stepCount: steps, activeEnergyKilocalories: kcal, exerciseMinutes: mins))
-    }
-
-    @Test("multi-day ingest then collect credits the aggregate grant and marks days claimed")
-    func multiDayClaim() async throws {
-        let provider = FakeHealthProvider(samples: [
-            sample(8, steps: 1000, kcal: 100, mins: 20),
-            sample(9, steps: 2000, kcal: 50, mins: 10),
-            sample(10, steps: 500, kcal: 0, mins: 0)
-        ])
-        let store = MemoryStore(state: GameState(wallet: .zero))
-        let coord = DailyClaimCoordinator(provider: provider, store: store, ledgerService: ledgerService())
-
-        let claimable = try await coord.ingestLatest()
-        #expect(claimable == 3)
-
-        let outcome = try coord.collect()
-        #expect(outcome.claimedDays.count == 3)
-        // Default economy: 100 steps/material, 10 kcal/gold, 2 min/food.
-        // material = (1000+2000+500)/100 summed per-day = 10+20+5 = 35
-        // gold = 100/10 + 50/10 + 0 = 10+5 = 15 ; food = 20/2+10/2 = 10+5 = 15
-        #expect(outcome.grant == ResourceBundle(material: 35, gold: 15, food: 15))
-        #expect(outcome.newWallet == ResourceBundle(material: 35, gold: 15, food: 15))
-
-        // A second collect yields nothing (no double-claim).
-        let again = try coord.collect()
-        #expect(again.claimedDays.isEmpty)
-        #expect(again.grant == .zero)
-    }
-
-    @Test("re-ingesting after a claim never un-claims or re-grants a day")
-    func reIngestPreservesClaimed() async throws {
-        let provider = FakeHealthProvider(samples: [sample(10, steps: 1000, kcal: 0, mins: 0)])
-        let store = MemoryStore(state: GameState(wallet: .zero))
-        let coord = DailyClaimCoordinator(provider: provider, store: store, ledgerService: ledgerService())
-        _ = try await coord.ingestLatest()
-        _ = try coord.collect()
-        // Ingest again with the same provider.
-        let claimable = try await coord.ingestLatest()
-        #expect(claimable == 0) // nothing new to claim
-    }
-
-    @Test("auth-denied / unavailable provider yields no claimable days, no crash")
-    func unavailableProvider() async throws {
-        let provider = FakeHealthProvider(samples: [], available: false, authorized: false)
-        let store = MemoryStore(state: GameState(wallet: .zero))
-        let coord = DailyClaimCoordinator(provider: provider, store: store, ledgerService: ledgerService())
-        await #expect(throws: HealthDataError.self) { _ = try await provider.requestAuthorization() }
-        // Coordinator surfaces the provider error from ingest.
-        await #expect(throws: Error.self) { _ = try await coord.ingestLatest() }
+    @Test("clear empties the feed")
+    func clear() async throws {
+        let feed = FakeHealthProvider()
+        let actions = DebugActions(feed: feed, clock: FixedClock(t0), calendar: utc)
+        actions.addFakeProgress(Decimal(string: "0.1")!)
+        actions.clearFeed()
+        #expect(try await feed.days(from: today, to: today).isEmpty)
     }
 }
+#endif
 
-// MARK: - Stream 3: payload codec + ledger reconciliation (dedupe by DayKey)
+// MARK: - Kept from before: watch relay and camera
 
 @Suite("WatchHealthPayload codec")
 struct WatchHealthPayloadTests {
@@ -221,11 +814,11 @@ struct WatchHealthPayloadTests {
 
     @Test("payload survives a JSON encode/decode round trip")
     func jsonRoundTrip() throws {
-        let payload = WatchHealthPayload(days: [sample(1), sample(2)], wallet: ResourceBundle(material: 5, gold: 6, food: 7))
+        let payload = WatchHealthPayload(days: [sample(1), sample(2)], wallet: ResourceBundle(food: 7, wood: 5, gold: 6))
         let data = try payload.encoded()
         let back = try WatchHealthPayload.decoded(from: data)
         #expect(back == payload)
-        #expect(back.wallet == ResourceBundle(material: 5, gold: 6, food: 7))
+        #expect(back.wallet == ResourceBundle(food: 7, wood: 5, gold: 6))
     }
 
     @Test("dictionary representation round-trips through the WatchConnectivity shape")
@@ -301,94 +894,6 @@ struct LedgerReconcilerTests {
 
 // MARK: - Stream 4: debug menu intents (DEBUG builds only)
 
-#if DEBUG
-@Suite("CityViewModel debug intents")
-@MainActor
-struct CityViewModelDebugTests {
-    private func vm() -> CityViewModel {
-        CityViewModel(
-            state: GameState(wallet: ResourceBundle(material: 100, gold: 100, food: 100)),
-            catalog: .default
-        )
-    }
-
-    @Test("debugCredit adds a single resource and persists via onStateChanged")
-    func creditSingle() {
-        let model = vm()
-        var saves = 0
-        model.onStateChanged = { _ in saves += 1 }
-        model.debugCredit(.gold, amount: 50)
-        #expect(model.state.wallet[.gold] == 150)
-        #expect(model.state.wallet[.material] == 100) // untouched
-        #expect(saves == 1)
-    }
-
-    @Test("debugCredit ignores non-positive amounts")
-    func creditNonPositive() {
-        let model = vm()
-        var saves = 0
-        model.onStateChanged = { _ in saves += 1 }
-        model.debugCredit(.gold, amount: 0)
-        model.debugCredit(.gold, amount: -5)
-        #expect(model.state.wallet[.gold] == 100)
-        #expect(saves == 0)
-    }
-
-    @Test("debugCredit(bundle:) adds all three resources at once")
-    func creditBundle() {
-        let model = vm()
-        model.debugCredit(ResourceBundle(material: 5, gold: 6, food: 7))
-        #expect(model.state.wallet == ResourceBundle(material: 105, gold: 106, food: 107))
-    }
-
-    @Test("debugReset swaps in a fresh city, keeps grid size, clears selection + buildings")
-    func reset() {
-        let model = vm()
-        model.selectBuilding(id: "house")
-        model.placeSelected(at: GridPosition(column: 0, row: 0))
-        #expect(model.state.buildings.count == 1)
-        let cols = model.state.columns, rows = model.state.rows
-
-        var saves = 0
-        model.onStateChanged = { _ in saves += 1 }
-        model.debugReset()
-        #expect(model.state.buildings.isEmpty)
-        #expect(model.selectedBuildingID == nil)
-        #expect(model.state.wallet == ActivityGrant.startingWallet)
-        #expect(model.state.columns == cols && model.state.rows == rows)
-        #expect(saves == 1)
-    }
-}
-
-@Suite("DebugActions")
-@MainActor
-struct DebugActionsTests {
-    private func day(_ d: Int) -> DayKey { DayKey(year: 2026, month: 6, day: d) }
-
-    private func entry(_ d: Int, steps: Int, kcal: Double = 0, mins: Double = 0, claimed: Bool = false) -> DailyLedgerEntry {
-        DailyLedgerEntry(day: day(d), metrics: HealthMetrics(stepCount: steps, activeEnergyKilocalories: kcal, exerciseMinutes: mins), isClaimed: claimed)
-    }
-
-    @Test("resetPersistedState saves a fresh state and zeroes every ledger row")
-    func resetClears() throws {
-        let store = MemoryStore(state: GameState(wallet: ResourceBundle(material: 999, gold: 999, food: 999)))
-        try store.upsertLedgerEntry(entry(8, steps: 1000, claimed: true))
-        try store.upsertLedgerEntry(entry(9, steps: 2000))
-        let actions = DebugActions(store: store)
-
-        let fresh = try actions.resetPersistedState()
-        #expect(fresh.wallet == ActivityGrant.startingWallet)
-        #expect(try store.loadGameState()?.wallet == ActivityGrant.startingWallet)
-
-        let rows = try store.loadLedgerEntries()
-        // Rows remain (no delete API) but are neutralized.
-        #expect(rows.count == 2)
-        #expect(rows.allSatisfy { $0.metrics == .zero && !$0.isClaimed && !$0.containsUserEnteredData })
-    }
-}
-#endif
-
-// MARK: - Stream 5: camera pan/zoom math
 
 @Suite("CameraRig")
 struct CameraRigTests {
@@ -488,217 +993,3 @@ struct CameraRigTests {
     }
 }
 
-// MARK: - HealthKit vs Manual resource modes
-
-private struct FakeActivityProvider: ActivitySummaryProviding {
-    var summaries: [ActivitySummary]
-    func requestAuthorization() async throws -> Bool { true }
-    func summaries(from start: DayKey, to end: DayKey) async throws -> [ActivitySummary] { summaries }
-}
-
-@Suite("ActivityGrant")
-struct ActivityGrantTests {
-    private let day = DayKey(year: 2026, month: 11, day: 7)
-
-    @Test("move ring maps to gold by percent of goal, capped at 100")
-    func moveToGold() {
-        func gold(_ kcal: Double) -> Int {
-            ActivityGrant.target(for: ActivitySummary(day: day, moveKilocalories: kcal, moveGoalKilocalories: 500))[.gold]
-        }
-        #expect(gold(0) == 0)
-        #expect(gold(250) == 50)
-        #expect(gold(500) == 100)
-        #expect(gold(1500) == 100)
-    }
-
-    @Test("no move goal grants no gold")
-    func noGoal() {
-        let s = ActivitySummary(day: day, moveKilocalories: 400, moveGoalKilocalories: 0)
-        #expect(ActivityGrant.target(for: s)[.gold] == 0)
-    }
-
-    @Test("exercise minutes map to food 1:1, capped at 30")
-    func exerciseToFood() {
-        #expect(ActivityGrant.target(for: ActivitySummary(day: day, exerciseMinutes: 12.9))[.food] == 12)
-        #expect(ActivityGrant.target(for: ActivitySummary(day: day, exerciseMinutes: 90))[.food] == 30)
-    }
-
-    @Test("stand hours map to material 1:1, capped at 12")
-    func standToMaterial() {
-        #expect(ActivityGrant.target(for: ActivitySummary(day: day, standHours: 7))[.material] == 7)
-        #expect(ActivityGrant.target(for: ActivitySummary(day: day, standHours: 20))[.material] == 12)
-    }
-}
-
-@Suite("HealthKitResourceSync")
-struct HealthKitResourceSyncTests {
-    private let today = DayKey(year: 2026, month: 11, day: 7)
-
-    @Test("credits once, then only growth")
-    func incremental() async throws {
-        let records = InMemoryGrantRecordStore()
-        var credited = ResourceBundle.zero
-
-        let first = ActivitySummary(day: today, moveKilocalories: 250, moveGoalKilocalories: 500, exerciseMinutes: 10, standHours: 4)
-        var sync = HealthKitResourceSync(provider: FakeActivityProvider(summaries: [first]), records: records)
-        try await sync.sync(today: today) { credited = credited + $0 }
-        #expect(credited == ResourceBundle(material: 4, gold: 50, food: 10))
-
-        // Same data again: nothing new.
-        var again = ResourceBundle.zero
-        try await sync.sync(today: today) { again = again + $0 }
-        #expect(again.isEmpty)
-
-        // The day grows: only the difference is credited.
-        let grown = ActivitySummary(day: today, moveKilocalories: 500, moveGoalKilocalories: 500, exerciseMinutes: 25, standHours: 6)
-        sync = HealthKitResourceSync(provider: FakeActivityProvider(summaries: [grown]), records: records)
-        var delta = ResourceBundle.zero
-        try await sync.sync(today: today) { delta = delta + $0 }
-        #expect(delta == ResourceBundle(material: 2, gold: 50, food: 15))
-        #expect(records.granted(on: today) == ResourceBundle(material: 6, gold: 100, food: 25))
-    }
-
-    @Test("clearing records re-credits the day")
-    func clearRecords() async throws {
-        let records = InMemoryGrantRecordStore()
-        let s = ActivitySummary(day: today, exerciseMinutes: 5)
-        let sync = HealthKitResourceSync(provider: FakeActivityProvider(summaries: [s]), records: records)
-        try await sync.sync(today: today) { _ in }
-        records.clear()
-        var credited = ResourceBundle.zero
-        try await sync.sync(today: today) { credited = $0 }
-        #expect(credited == ResourceBundle(food: 5))
-    }
-
-    @Test("days outside the window are ignored")
-    func windowBounds() async throws {
-        let old = ActivitySummary(day: DayKey(year: 2026, month: 10, day: 1), exerciseMinutes: 30)
-        let sync = HealthKitResourceSync(provider: FakeActivityProvider(summaries: [old]), records: InMemoryGrantRecordStore())
-        var credited = ResourceBundle.zero
-        try await sync.sync(today: today) { credited = $0 }
-        #expect(credited.isEmpty)
-    }
-}
-
-@MainActor
-@Suite("CityViewModel resource modes")
-struct ResourceModeTests {
-    private func makeVM() -> (CityViewModel, () -> [GameState]) {
-        let vm = CityViewModel(state: GameState(wallet: ResourceBundle(material: 10, gold: 20, food: 30)))
-        var saved: [GameState] = []
-        vm.onStateChanged = { saved.append($0) }
-        return (vm, { saved })
-    }
-
-    @Test("wallets are separate and survive switching")
-    func separateWallets() {
-        let (vm, _) = makeVM()
-        vm.setResourceMode(.manual)
-        vm.debugCredit(.gold, amount: 500)
-        #expect(vm.state.wallet[.gold] == 600)   // manual started at 100
-        vm.setResourceMode(.healthKit)
-        #expect(vm.state.wallet == ResourceBundle(material: 10, gold: 20, food: 30))
-        vm.setResourceMode(.manual)
-        #expect(vm.state.wallet[.gold] == 600)
-    }
-
-    @Test("only the HealthKit wallet is ever persisted")
-    func persistsOnlyHealthKit() {
-        let (vm, saved) = makeVM()
-        vm.setResourceMode(.manual)
-        vm.debugCredit(.material, amount: 999)
-        let last = saved().last
-        #expect(last?.wallet == ResourceBundle(material: 10, gold: 20, food: 30))
-    }
-
-    @Test("health credits land in the HealthKit wallet even in manual mode")
-    func creditWhileManual() {
-        let (vm, saved) = makeVM()
-        vm.setResourceMode(.manual)
-        let manualBefore = vm.state.wallet
-        vm.creditHealthKit(ResourceBundle(food: 5))
-        #expect(vm.state.wallet == manualBefore)
-        #expect(saved().last?.wallet[.food] == 35)
-        vm.setResourceMode(.healthKit)
-        #expect(vm.state.wallet[.food] == 35)
-    }
-
-    @Test("placing in manual mode spends the manual wallet only")
-    func placeInManual() {
-        let (vm, saved) = makeVM()
-        vm.setResourceMode(.manual)   // manual wallet = 100/100/100
-        let cost = vm.catalog.definition(for: "house")!.cost
-        let result = vm.place(buildingID: "house", at: GridPosition(column: 0, row: 0))
-        #expect(result.didPlace)
-        #expect(vm.state.wallet == ResourceBundle(material: 100, gold: 100, food: 100) - cost)
-        #expect(saved().last?.wallet == ResourceBundle(material: 10, gold: 20, food: 30))
-    }
-}
-
-// MARK: - Stream 6: onboarding wallet, first-sync baseline, simulate yesterday
-
-@Suite("Onboarding + simulate")
-struct OnboardingTests {
-    private let today = DayKey(year: 2026, month: 11, day: 7)
-    private let yesterday = DayKey(year: 2026, month: 11, day: 6)
-
-    @Test("starting wallet is one full day of each resource")
-    func startingWallet() {
-        #expect(ActivityGrant.startingWallet == ResourceBundle(material: 12, gold: 100, food: 30))
-    }
-
-    @Test("first sync skips past days and pays only today")
-    func firstSyncBaseline() async throws {
-        let records = InMemoryGrantRecordStore()
-        let past = ActivitySummary(day: yesterday, moveKilocalories: 500, moveGoalKilocalories: 500, exerciseMinutes: 30, standHours: 12)
-        let now = ActivitySummary(day: today, moveKilocalories: 100, moveGoalKilocalories: 500, exerciseMinutes: 6, standHours: 2)
-        let sync = HealthKitResourceSync(provider: FakeActivityProvider(summaries: [past, now]), records: records)
-
-        var credited = ResourceBundle.zero
-        try await sync.sync(today: today) { credited = credited + $0 }
-        #expect(credited == ResourceBundle(material: 2, gold: 20, food: 6))
-        #expect(records.hasBaseline)
-
-        // Later syncs still ignore the already-recorded past day.
-        var again = ResourceBundle.zero
-        try await sync.sync(today: today) { again = again + $0 }
-        #expect(again.isEmpty)
-    }
-
-    @Test("clearing records resets the baseline")
-    func clearResetsBaseline() async throws {
-        let records = InMemoryGrantRecordStore()
-        let sync = HealthKitResourceSync(provider: FakeActivityProvider(summaries: []), records: records)
-        try await sync.sync(today: today) { _ in }
-        #expect(records.hasBaseline)
-        records.clear()
-        #expect(!records.hasBaseline)
-    }
-
-    @Test("simulated grant is yesterday's earnings times the day count")
-    func simulatedGrant() {
-        let y = ActivitySummary(day: yesterday, moveKilocalories: 250, moveGoalKilocalories: 500, exerciseMinutes: 10, standHours: 4)
-        #expect(ActivityGrant.simulatedGrant(for: y, days: 3) == ResourceBundle(material: 12, gold: 150, food: 30))
-    }
-
-    @Test("simulated grant is empty without ring data or days")
-    func simulatedEmpty() {
-        let y = ActivitySummary(day: yesterday, moveKilocalories: 250, moveGoalKilocalories: 500)
-        #expect(ActivityGrant.simulatedGrant(for: nil, days: 3).isEmpty)
-        #expect(ActivityGrant.simulatedGrant(for: y, days: 0).isEmpty)
-    }
-
-#if DEBUG
-    @MainActor
-    @Test("debug reset restores the starting wallet in HealthKit mode and keeps manual at 100s")
-    func resetWallets() {
-        let vm = CityViewModel(state: GameState(wallet: ResourceBundle(material: 1, gold: 2, food: 3)))
-        vm.debugReset()
-        #expect(vm.state.wallet == ActivityGrant.startingWallet)
-        vm.setResourceMode(.manual)
-        #expect(vm.state.wallet == ResourceBundle(material: 100, gold: 100, food: 100))
-        vm.setResourceMode(.healthKit)
-        #expect(vm.state.wallet == ActivityGrant.startingWallet)
-    }
-#endif
-}

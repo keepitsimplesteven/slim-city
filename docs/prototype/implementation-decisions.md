@@ -175,3 +175,77 @@ Later stacks append entries. Format: date, stack, task, decision, why, how to ch
 - **Decision:** `GameSnapshot`, `StoredLedgerEntry`, `saveGameState`, `loadGameState`, `upsertLedgerEntry`, `loadLedgerEntries` and their tests are gone in the same commit that adds the new code. Persistence has its own `scripts/test.sh`, a copy of Core's.
 - **Why:** The package cannot compile half old, half new.
 - **Change:** n/a.
+
+## 2026-11-30, stack 3
+
+### Where the new app logic lives
+- **Task:** 4.1 to 4.7, 5.1, 5.2.
+- **Decision:** All pure app logic is plain Swift files under `SlimCity/SlimCity/` (Health, Sync, Notifications, Router, ViewModel, Debug), also symlinked into `SlimCityAppLogic` so `swift test` can run them. `SlimCityAppLogic` now depends on Core and Persistence. HealthKit and UserNotifications code stays out of the harness. The Xcode project uses synchronized folders, so new files needed no `.pbxproj` edit.
+- **Why:** The existing seam from earlier slices; the project file stays untouched (no signing edits).
+- **Change:** n/a.
+
+### Health reads become `HealthDay`
+- **Task:** 4.1, 4.3.
+- **Decision:** `HealthDataProviding` now returns one `HealthDay` per local day (ring totals and goals, steps, samples with start, end and typed-in flag) and takes an `onWake` observer. `SyncInputAdapter` (pure) maps days to Core `SourceReading`s using the data file's source and goal rules: Health goals for move, exercise and stand, the fixed 10000 for steps. Stand samples are one `1` per hour with a `stood` value. Samples go to the day of their start time.
+- **Why:** Matches D9 and keeps the HealthKit-only code thin.
+- **Change:** `Health/*.swift`.
+
+### Blocked detection
+- **Task:** 4.7.
+- **Decision:** HealthKit cannot say whether read access was given. `authorizationStatus` returns `.authorized` once the ask was made (via `statusForAuthorizationRequest`). `HealthAccessCheck.isBlocked` is true when Health is unavailable, or when the ask was made and every day in the window is completely empty (no totals, no goals, no samples). A day with only goals counts as data. Not asked yet is never blocked. The coordinator returns `.blocked` and the view model presents `.blocked`. A later good sync clears it. The app re-checks on every foreground (scene phase).
+- **Why:** R17.1 says to treat "no data after the ask" as blocked.
+- **Change:** `Health/SyncInputAdapter.swift`.
+
+### Live sync coordinator
+- **Task:** 4.4.
+- **Decision:** `LiveSyncCoordinator` is `@MainActor`. It reads Health first, then, with no suspension point left, loads city, paid progress and log, runs `Days.prepare` and `EarningEngine.apply`, walks food, appends the `ready` changes to the log, saves city and paid progress, and prunes the log to the retention window. A first sync (no `lastSyncAt`) passes the onboarding script's `retroactiveDays`. No-sample progress is priced at `lastSyncAt`, else the tracking start. The food walk starts at `trackingStartedAt`. It returns `noCity`, `blocked`, `failed` or `synced(report)`.
+- **Why:** Nothing else can change the city between load and save; priced-by-start-time needs the log.
+- **Change:** `Sync/LiveSyncCoordinator.swift`.
+
+### Core got two public initializers
+- **Task:** 4.4.
+- **Decision:** `SyncResult` and `FoodReport` got public initializers so the app-layer tests and view model can build them. No behavior change. Core still has 180 passing tests.
+- **Why:** The memberwise inits were internal.
+- **Change:** `Earning/EarningEngine.swift`, `Earning/FoodService.swift`.
+
+### Notifications
+- **Task:** 4.5.
+- **Decision:** The send rule is a pure `NotificationLimiter` (per kind per day, none while the app is active, limit from `hud.notificationsPerDay`), saved as JSON in `UserDefaults`. `NotificationPlanner` turns a sync into `buildReady` and `foodShort`. `UserNotificationService` never asks permission by itself and sends nothing until allowed. The ask is a drawer route after the first scaffold, answered once; "answered" is a `UserDefaults` flag.
+- **Why:** R16.8, R26: one ask, no second prompt.
+- **Change:** `Notifications/*.swift`.
+
+### Debug tools and the fake feed
+- **Task:** 4.6.
+- **Decision:** DEBUG builds get a `FakeHealthProvider` and a switch to use it instead of Health. "Fake progress" adds a percentage of every ring to today with samples stamped now, then the normal sync pays it. Add resources, reset all (wipes the store, log, paid progress, hints) and reset seen hints are view-model intents. Nothing edits paid progress directly. The panel is a bare form; layout is stack-4 work.
+- **Why:** R29, R17.4.
+- **Change:** `Debug/*.swift`, `ViewModel/CityViewModel.swift`.
+
+### Router and view model shape
+- **Task:** 5.1, 5.2.
+- **Decision:** `Route` follows D9 exactly, plus `SheetPart` (`open`, `workers`, `people`, `upgrade`, matching the badge `opens` values), `DrawerContent.notificationAsk`, and an empty `FullScreenRoute`. The blocked route cannot be replaced or dismissed except by `dismissBlocked`. The view model owns the router's callers: preview with validity, tap-a-cell to move it (no dragging), rotate, confirm, cancel; edit mode for one building with every other locked; delete needs `requestDelete` then `confirmDelete`; sheet intents for workers, stationed people, upgrade, cancel and open; sync handling; collected payload; hint queue; header and carousel models. Every change returned by an engine is logged with the current time and saved.
+- **Why:** Spec D9, R9, R10.
+- **Change:** `Router/Router.swift`, `ViewModel/CityViewModel.swift`.
+
+### First Hall flow
+- **Task:** 5.2.
+- **Decision:** On an empty city the Hall preview is free (the check uses a probe wallet) and confirming it runs `Onboarding.confirmHall`. The tracking start is the confirm time. The first-run intro and the Health ask screens are not built (stack 4, task 5.11). For now `AppContainer.onForeground` asks for Health access if it has not been asked, with no intro text.
+- **Why:** 5.11 owns the first-run screens.
+- **Change:** `AppContainer.swift`.
+
+### Grid mapper and scene
+- **Task:** fixes so the app compiles.
+- **Decision:** `IsometricGridMapper` takes Core `GridBounds` (centered cells, negative allowed) and can place a whole footprint. The scene draws the ground for the current Hall level, rebuilds it when the level grows, draws buildings as footprint-sized boxes (or their USDZ), turns them by rotation, and highlights the preview or the edited footprint green or red. No stages, rings or badges (5.9, 6.1).
+- **Why:** The old mapper assumed a 0-based grid.
+- **Change:** `Render/*.swift`.
+
+### Watch relay keeps its own ledger types
+- **Task:** fixes so the app compiles.
+- **Decision:** `HealthMetrics` and `DailyLedgerEntry` (and a small `LedgerStore` protocol on the phone side) now live in `LegacyLedgerTypes.swift` in the phone and watch targets, so the watch relay files keep compiling. `WatchHealthPayload` keeps its old field names on the wire and maps wood to its old `walletMaterial` field. The watch face says "Wood". None of this is wired to the new sync, and the watch is still not embedded in the iOS app.
+- **Why:** The brief said to leave these files and not re-add the embed.
+- **Change:** `Connectivity/LegacyLedgerTypes.swift` (both targets).
+
+### Entitlement
+- **Task:** 4.2.
+- **Decision:** Added `com.apple.developer.healthkit.background-delivery` to `SlimCity/SlimCity.entitlements`. Signing settings, the bundle id and the watch embed were not touched. The device build signed and installed with it.
+- **Why:** R27.3.
+- **Change:** n/a.

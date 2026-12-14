@@ -63,6 +63,20 @@ public struct SyncResult: Equatable, Sendable {
     /// Resources whose daily cap is reached (for the "Daily max" text).
     public let capReached: Set<ResourceType>
     public let at: Date
+
+    public init(
+        state: CityState, paid: PaidProgress, payout: ResourceBundle, barFills: [UUID: ResourceBundle],
+        readyIDs: [UUID], changes: [StateChange], capReached: Set<ResourceType>, at: Date
+    ) {
+        self.state = state
+        self.paid = paid
+        self.payout = payout
+        self.barFills = barFills
+        self.readyIDs = readyIDs
+        self.changes = changes
+        self.capReached = capReached
+        self.at = at
+    }
 }
 
 /// Turns Health progress into resources and bar fill (D4).

@@ -26,13 +26,14 @@ public struct WatchHealthPayload: Equatable, Codable, Sendable {
     public init(days: [DaySample], wallet: ResourceBundle = .zero, version: Int = WatchHealthPayload.currentVersion) {
         self.version = version
         self.days = days
-        self.walletMaterial = wallet[.material]
-        self.walletGold = wallet[.gold]
-        self.walletFood = wallet[.food]
+        // The wire field keeps its old name; it now carries wood.
+        self.walletMaterial = wallet.display(.wood)
+        self.walletGold = wallet.display(.gold)
+        self.walletFood = wallet.display(.food)
     }
 
     public var wallet: ResourceBundle {
-        ResourceBundle(material: walletMaterial, gold: walletGold, food: walletFood)
+        ResourceBundle(food: Decimal(walletFood), wood: Decimal(walletMaterial), gold: Decimal(walletGold))
     }
 
     /// One day of metrics on the wire.
