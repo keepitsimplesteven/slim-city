@@ -33,13 +33,65 @@ struct PlacementTests {
         try check("mill", 0, 0, in: s)
     }
 
-    @Test("not enough resources, compared exactly")
+    @Test("timed: an empty wallet does not stop placing")
+    func timedNoWallet() {
+        let hall = T.building("hall", at: GridPosition(column: -4, row: -4))
+        #expect(throws: Never.self) { try check("house", 0, 0, in: city(.zero, hall)) }
+    }
+
+    @Test("instant: not enough resources, compared exactly")
     func resources() {
         let hall = T.building("hall", at: GridPosition(column: -4, row: -4))
+        func instant(_ s: CityState) throws(PlacementError) {
+            try Placement.check(def("house"), anchor: GridPosition(column: 0, row: 0), rotation: 0, in: s, data: T.data, mode: .instant)
+        }
         let short = city(ResourceBundle(wood: Decimal(string: "14.999")!, gold: 50), hall)
-        #expect(throws: PlacementError.notEnoughResources) { try check("house", 0, 0, in: short) }
+        #expect(throws: PlacementError.notEnoughResources) { try instant(short) }
         let exact = city(ResourceBundle(wood: 15, gold: 50), hall)
-        #expect(throws: Never.self) { try check("house", 0, 0, in: exact) }
+        #expect(throws: Never.self) { try instant(exact) }
+    }
+
+    @Test("the fourth open scaffold is refused; a ready one does not count")
+    func scaffoldCap() {
+        func scaffold(_ c: Int, status: BuildingStatus = .scaffold) -> PlacedBuilding {
+            T.building("house", at: GridPosition(column: c, row: 2), status: status,
+                       scaffold: Scaffold(target: .newBuilding, cost: .zero))
+        }
+        let hall = T.building("hall", at: GridPosition(column: -4, row: -4))
+        let three = city(.zero, hall, scaffold(0), scaffold(2), scaffold(4))
+        #expect(Placement.openScaffolds(in: three) == 3)
+        #expect(throws: PlacementError.tooManyScaffolds) { try check("house", 0, 0, in: three) }
+        let oneReady = city(.zero, hall, scaffold(0, status: .ready), scaffold(2), scaffold(4))
+        #expect(throws: Never.self) { try check("house", 0, 0, in: oneReady) }
+    }
+
+    @Test("an upgrade in progress and the Hall upgrade take a slot")
+    func upgradesCount() {
+        var hall = T.building("hall", at: GridPosition(column: -4, row: -4))
+        hall.scaffold = Scaffold(target: .upgrade("hall.2"), cost: .zero)
+        var farm = T.building("farm", at: GridPosition(column: 4, row: 4))
+        farm.scaffold = Scaffold(target: .upgrade("farm.1"), cost: .zero)
+        let house = T.building("house", at: GridPosition(column: 0, row: 2), status: .scaffold,
+                               scaffold: Scaffold(target: .newBuilding, cost: .zero))
+        let s = city(.zero, hall, farm, house)
+        #expect(Placement.openScaffolds(in: s) == 3)
+        #expect(throws: PlacementError.tooManyScaffolds) { try check("house", 0, 0, in: s) }
+    }
+
+    @Test("maxOpenScaffolds is read from data")
+    func capFromData() throws {
+        var json = try JSONSerialization.jsonObject(with: Data(contentsOf: #require(Bundle.module.url(forResource: "game-data", withExtension: "json")))) as! [String: Any]
+        var c = json["construction"] as! [String: Any]
+        c["maxOpenScaffolds"] = 1
+        json["construction"] = c
+        let data = try GameData.decode(JSONSerialization.data(withJSONObject: json))
+        let hall = T.building("hall", at: GridPosition(column: -4, row: -4))
+        let one = T.building("house", at: GridPosition(column: 0, row: 2), status: .scaffold,
+                             scaffold: Scaffold(target: .newBuilding, cost: .zero))
+        #expect(throws: PlacementError.tooManyScaffolds) {
+            try Placement.check(data.catalog.definition(for: "house")!, anchor: GridPosition(column: 0, row: 0),
+                                rotation: 0, in: city(.zero, hall, one), data: data)
+        }
     }
 
     @Test("out of bounds")
@@ -139,10 +191,13 @@ struct PlacementTests {
         }
     }
 
-    @Test("an upgrade needs the exact cost")
+    @Test("instant: an upgrade needs the exact cost")
     func upgradeCost() {
         let s = hallWithRequirements(wallet: ResourceBundle(food: 300, wood: 90, stone: 36, gold: 299))
         #expect(throws: PlacementError.notEnoughResources) {
+            try Placement.checkUpgrade(buildingID: s.buildings[0].id, in: s, data: T.data, mode: .instant)
+        }
+        #expect(throws: Never.self) {
             try Placement.checkUpgrade(buildingID: s.buildings[0].id, in: s, data: T.data)
         }
     }
