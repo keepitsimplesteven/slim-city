@@ -98,6 +98,9 @@ public enum EarningEngine {
         let catalog = data.catalog
         let typedInFilter = data.hooks["typedInFilter"]?.on == true
         let overflowOn = data.hooks["ringOverflow"]?.on == true
+        // The daily max is about today, the newest day in the input. Older
+        // catch-up days that hit the cap must not mark today's resources.
+        let today = input.readings.map(\.day).max()
 
         for reading in input.readings {
             guard reading.goal > 0 else { continue }
@@ -110,7 +113,7 @@ public enum EarningEngine {
                     let over = min(raw, data.earning.overflow.maxRaw) - cap
                     progress = cap + over * data.earning.overflow.rate
                 }
-                if raw >= cap { capReached.insert(type) }
+                if raw >= cap, reading.day == today { capReached.insert(type) }
 
                 let key = PaidKey(source: reading.source, day: reading.day)
                 let new = progress - (paid.paid[key] ?? 0)

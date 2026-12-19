@@ -69,6 +69,18 @@ struct EarningEngineTests {
         #expect(r.capReached == [.food])
     }
 
+    @Test("a capped earlier day does not mark today's resource as at the daily max")
+    func capOnlyToday() {
+        let yesterday = DayKey(year: 2026, month: 3, day: 14)
+        let r = sync(
+            [reading(.move, total: 300, day: yesterday), reading(.move, total: 50),
+             reading(.exercise, total: 300, day: yesterday), reading(.exercise, total: 10)],
+            state: farmCity())
+        #expect(r.capReached.isEmpty)
+        let capped = sync([reading(.move, total: 50, day: yesterday), reading(.move, total: 300)], state: farmCity())
+        #expect(capped.capReached == [.food])
+    }
+
     @Test("the cap is per source and per day")
     func perDay() {
         let other = DayKey(year: 2026, month: 3, day: 14)

@@ -309,3 +309,14 @@ struct GameDataTests {
         }
     }
 }
+
+@Suite("Feedback 1 data")
+struct Feedback1DataTests {
+    @Test("every resource has a name and icon; every upgrade has a display name")
+    func names() {
+        let d = T.data
+        for (id, rule) in d.resources { #expect(!rule.displayName.isEmpty && !rule.icon.isEmpty, "\(id)") }
+        for b in d.buildings { for u in b.upgrades { #expect(u.displayName != nil, "\(u.id)") } }
+        #expect(d.buildings.first { $0.id == "hall" }?.upgrades.first?.title == "Village Hall Lv 2")
+    }
+}

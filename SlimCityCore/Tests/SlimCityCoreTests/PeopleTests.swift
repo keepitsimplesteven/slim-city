@@ -17,28 +17,28 @@ struct PeopleTests {
         #expect(p.constructionCap == 1)
     }
 
-    @Test("an open Hall adds a person and gives cap 1; a house adds 2; a house upgrade adds 1")
+    @Test("an open Hall adds a person and gives cap 2; a house adds 2; a house upgrade adds 1")
     func openHall() {
         var s = city(T.building("hall"))
         #expect(People.summary(s, data: data).total == 2)
         s.buildings.append(T.building("house", upgrades: ["house.1"]))
         #expect(People.summary(s, data: data).total == 5)
-        #expect(People.summary(s, data: data).constructionCap == 1)
+        #expect(People.summary(s, data: data).constructionCap == 2)
     }
 
     @Test("the Workshop adds a construction worker")
     func workshop() {
         let s = city(T.building("hall"), T.building("carpenter"))
-        #expect(People.summary(s, data: data).constructionCap == 2)
+        #expect(People.summary(s, data: data).constructionCap == 3)
     }
 
-    @Test("a cap of 3 with 2 people gives 2 workers")
+    @Test("a cap of 4 with 2 people gives 2 workers")
     func capVersusPeople() {
-        // Hall 1 + base 1 = 2 people; Hall + 2 workshops = cap 3.
+        // Hall 1 + base 1 = 2 people; Hall 2 + 2 workshops = cap 4.
         let s = city(T.building("hall"), T.building("carpenter"), T.building("carpenter"))
         let p = People.summary(s, data: data)
         #expect(p.total == 2)
-        #expect(p.constructionCap == 3)
+        #expect(p.constructionCap == 4)
         #expect(p.effectiveConstructionWorkers == 2)
     }
 
@@ -75,10 +75,10 @@ struct PeopleTests {
     @Test("a worker needs a free person, a cap slot and room on the scaffold")
     func workerLimits() throws {
         let scaffold = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 1))
-        var s = city(T.building("hall"), T.building("house"), T.building("carpenter"),
+        var s = city(T.building("hall"), T.building("house"),
                      T.building("farm", status: .scaffold, scaffold: scaffold),
                      T.building("farm", status: .scaffold, scaffold: scaffold))
-        let a = s.buildings[3].id, b = s.buildings[4].id   // 4 people, cap 2
+        let a = s.buildings[2].id, b = s.buildings[3].id   // 4 people, cap 2
         s = try ConstructionEngine.addWorker(a, in: s, data: data).state
         s = try ConstructionEngine.addWorker(a, in: s, data: data).state
         #expect(throws: PlacementError.noWorkersFree) { try ConstructionEngine.addWorker(b, in: s, data: data) }
@@ -121,9 +121,10 @@ struct PeopleTests {
         let scaffold = Scaffold(target: .newBuilding, cost: .zero, workers: 1)
         let s = city(T.building("hall"), T.building("house"),
                      T.building("farm", status: .scaffold, scaffold: scaffold),
+                     T.building("farm", status: .scaffold, scaffold: scaffold),
                      T.building("farm", status: .scaffold, scaffold: scaffold))
-        // 2 workers, cap 1 (no workshop): the later scaffold loses its worker.
+        // 3 workers, cap 2 (no workshop): the later scaffold loses its worker.
         let changes = People.shrinkChanges(s, data: data)
-        #expect(changes == [.workersChanged(id: s.buildings[3].id, count: 0)])
+        #expect(changes == [.workersChanged(id: s.buildings[4].id, count: 0)])
     }
 }

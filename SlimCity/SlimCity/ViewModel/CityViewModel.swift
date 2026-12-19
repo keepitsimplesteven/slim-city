@@ -183,11 +183,34 @@ public final class CityViewModel {
         let cap = data.earning.cap
         let progress = min(resourceProgress(type), cap)
         let remaining = cap > 0 ? (cap - progress) / cap * 100 : 0
+        let rule = data.rule(for: type)
         return ResourcePopoverModel(
             resource: type,
+            name: rule?.displayName ?? type.rawValue.capitalized,
+            icon: rule?.icon ?? "",
+            ring: rule.map { RingText.label($0.source) } ?? "",
+            ringPercent: (progress * 100).truncatedInt,
+            maxPercent: (cap * 100).truncatedInt,
             collectedToday: collectedToday.amounts(on: todayKey).display(type),
             percentRemaining: remaining.truncatedInt,
             maxReached: progress >= cap)
+    }
+
+    /// The daily summary: each resource with the ring that feeds it (feedback 1).
+    public var dailySummary: DailySummaryModel {
+        DailySummaryModel(rows: ResourceType.allCases.map { type in
+            let p = resourcePopover(type)
+            return DailySummaryRow(
+                resource: type, resourceName: p.name, icon: p.icon, ring: p.ring, ringPercent: p.ringPercent,
+                maxPercent: p.maxPercent, collectedToday: p.collectedToday, maxReached: p.maxReached)
+        })
+    }
+
+    public func openDailySummary() { router.present(.dailySummary) }
+
+    /// The note shown when Health data looks old, or nil. Threshold and text are data.
+    public var syncNote: String? {
+        SyncAge.isStale(last: lastSyncAt, now: clock.now, staleMinutes: data.hud.staleSyncMinutes) ? data.hud.staleNote : nil
     }
 
     /// The popover under the people count (R18.5).
@@ -355,11 +378,18 @@ public final class CityViewModel {
         return def.upgrades.filter { !b.upgradesOwned.contains($0.id) }.map { node in
             do {
                 try Placement.checkUpgrade(buildingID: id, nodeID: node.id, in: state, data: data)
-                return UpgradeChoice(node: node, blockedBy: nil)
+                return upgradeChoice(node, of: def, blockedBy: nil)
             } catch {
-                return UpgradeChoice(node: node, blockedBy: error as? PlacementError ?? .wrongStatus)
+                return upgradeChoice(node, of: def, blockedBy: error as? PlacementError ?? .wrongStatus)
             }
         }
+    }
+
+    private func upgradeChoice(_ node: UpgradeNode, of def: BuildingDefinition, blockedBy: PlacementError?) -> UpgradeChoice {
+        UpgradeChoice(
+            node: node, blockedBy: blockedBy,
+            unlocks: UpgradeText.unlocks(node, of: def, state: state, data: data),
+            needs: node.requiredBuildings.compactMap { id in data.buildings.first { $0.id == id }?.displayName })
     }
 
     /// Today's goal for a source: the one fixed for today, else the data value.
