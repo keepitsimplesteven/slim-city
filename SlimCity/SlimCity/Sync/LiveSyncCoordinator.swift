@@ -2,15 +2,46 @@ import Foundation
 import SlimCityCore
 import SlimCityPersistence
 
+/// Per-scaffold gains in one sync: what came from workouts and what from stock (R7).
+public struct ScaffoldGain: Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public let earned: ResourceBundle
+    public let pulled: ResourceBundle
+    public var total: ResourceBundle { earned + pulled }
+
+    public init(id: UUID, earned: ResourceBundle, pulled: ResourceBundle) {
+        self.id = id
+        self.earned = earned
+        self.pulled = pulled
+    }
+}
+
 /// What the player sees after a sync (R19). Built from a `SyncResult` and the
-/// food walk.
+/// construction replay.
 public struct CollectedPayload: Equatable, Sendable {
+    /// What this sync earned from the rings (before it was split onto scaffolds).
     public let gained: ResourceBundle
     public let foodEaten: Decimal
     /// Resources whose daily cap is reached, for the "Daily max" mark.
     public let capReached: Set<ResourceType>
     /// Seconds since the last sync, nil on the first.
     public let sinceLast: TimeInterval?
+    /// Per scaffold, earned and pulled this sync.
+    public let scaffoldGains: [ScaffoldGain]
+    /// Earned resources that could not go to a scaffold and went to the stockpile.
+    public let toStockpile: ResourceBundle
+
+    public init(
+        gained: ResourceBundle, foodEaten: Decimal, capReached: Set<ResourceType>, sinceLast: TimeInterval?,
+        scaffoldGains: [ScaffoldGain] = [], toStockpile: ResourceBundle = .zero
+    ) {
+        self.gained = gained
+        self.foodEaten = foodEaten
+        self.capReached = capReached
+        self.sinceLast = sinceLast
+        self.scaffoldGains = scaffoldGains
+        self.toStockpile = toStockpile
+    }
 
     /// A sync with nothing new shows nothing (R19.4).
     public var isEmpty: Bool { gained.isEmpty && foodEaten == 0 }
@@ -23,9 +54,42 @@ public struct SyncReport: Equatable, Sendable {
     public let food: FoodState
     public let foodReport: FoodReport
     public let result: SyncResult
+    /// Buildings that became ready during this sync's replay.
+    public let readyIDs: [UUID]
     public let log: StateLog
     public let at: Date
     public let collected: CollectedPayload
+    /// The first sync of a new local day (R10). Never on the very first sync.
+    public let rolledOver: Bool
+    /// "While you were away": set only on a roll-over that gained something.
+    public let overnight: OvernightReport?
+    /// Today's ring fractions after this sync, nil when Health sent no data for today.
+    public let todayRings: TodayRings?
+    /// Where this sync's replay ended; the next one starts here.
+    public let lastPullAt: Date
+    public let lastOpenedDay: DayKey
+
+    public init(
+        state: CityState, paid: PaidProgress, food: FoodState, foodReport: FoodReport, result: SyncResult,
+        readyIDs: [UUID] = [], log: StateLog, at: Date, collected: CollectedPayload, rolledOver: Bool = false,
+        overnight: OvernightReport? = nil, todayRings: TodayRings? = nil, lastPullAt: Date? = nil,
+        lastOpenedDay: DayKey? = nil
+    ) {
+        self.state = state
+        self.paid = paid
+        self.food = food
+        self.foodReport = foodReport
+        self.result = result
+        self.readyIDs = readyIDs
+        self.log = log
+        self.at = at
+        self.collected = collected
+        self.rolledOver = rolledOver
+        self.overnight = overnight
+        self.todayRings = todayRings
+        self.lastPullAt = lastPullAt ?? at
+        self.lastOpenedDay = lastOpenedDay ?? DayKey(date: at, calendar: .current)
+    }
 }
 
 public enum SyncOutcome: Equatable, Sendable {
@@ -38,8 +102,9 @@ public enum SyncOutcome: Equatable, Sendable {
     case synced(SyncReport)
 }
 
-/// Runs one live sync: read Health, build a `SyncInput`, run the Core engine,
-/// walk the food intervals, and save (D9). Replaces the once-per-day claim.
+/// Runs one live sync: read Health, turn it into earn events, replay the
+/// construction timeline (earn, pull and food on one clock), log, and save
+/// (design section 5). Replaces the once-per-day claim.
 ///
 /// It runs on the main actor so the code after the Health read has no
 /// suspension point: nothing else can change the city between the load and the
@@ -51,6 +116,8 @@ public final class LiveSyncCoordinator {
     private let data: GameData
     private let clock: Clock
     private let calendar: Calendar
+    /// `.instant` is the debug build mode (R9). The app sets it from its debug setting.
+    public var mode: ConstructionMode = .timed
 
     public init(
         provider: any HealthDataProviding, store: PersistenceController, data: GameData,
@@ -95,29 +162,71 @@ public final class LiveSyncCoordinator {
         let prepared = Days.prepare(
             readings, now: now, calendar: calendar, paid: paid, data: data, retroactiveDays: retro)
         let input = SyncInput(
-            readings: prepared.readings, now: now, lastSyncAt: city.lastSyncAt ?? city.trackingStartedAt)
-        let result = EarningEngine.apply(input, state: city.state, paid: prepared.paid, log: log, data: data)
+            readings: prepared.readings, now: now, lastSyncAt: city.lastSyncAt ?? city.trackingStartedAt,
+            calendar: calendar)
+        let result = EarningEngine.apply(input, paid: prepared.paid, log: log, data: data)
 
+        // Earn, pull and food share one timeline from the last replay to now (R7).
+        let from = min(city.lastPullAt ?? city.lastSyncAt ?? city.trackingStartedAt ?? now, now)
         let foodStart = city.food ?? FoodState(lastFoodAt: city.trackingStartedAt ?? now)
-        let eaten = FoodService.consume(to: now, state: result.state, food: foodStart, data: data)
+        let replay = ConstructionReplay.run(
+            city.state, events: result.events, food: foodStart, from: from, to: now, data: data, mode: mode)
 
-        // Log the ready changes, then save city, paid progress and trim the log.
-        for change in result.changes { try store.appendLog(TimedChange(time: now, change: change)) }
+        let today = DayKey(date: now, calendar: calendar)
+        let rolledOver = city.lastSyncAt != nil && city.lastOpenedDay != today
+        let overnight = rolledOver ? OvernightReport.make(events: result.events, replay: replay) : nil
+        let rings = Self.todayRings(prepared.readings, today: today, now: now) ?? city.todayRings.flatMap { $0.day == today ? $0 : nil }
+
+        // Log the replay's changes at their own times, then save city, paid progress and trim the log.
+        for change in replay.changes { try store.appendLog(change) }
         let sinceLast = city.lastSyncAt.map { now.timeIntervalSince($0) }
-        city.state = eaten.state
+        city.state = replay.state
         city.lastSyncAt = now
-        city.food = eaten.food
+        city.food = replay.food
+        city.lastPullAt = replay.lastPullAt
+        city.lastOpenedDay = today
+        city.todayRings = rings
         try store.saveCity(city)
         try store.savePaid(result.paid)
         let fullLog = try StateLog(store: store)
         let cutoff = StateLog.cutoff(now: now, retentionDays: data.logRetentionDays)
         let kept = try fullLog.prune(before: cutoff, in: store)
 
+        var earned: [UUID: ResourceBundle] = [:]
+        var pulled: [UUID: ResourceBundle] = [:]
+        var readyIDs: [UUID] = []
+        for timed in replay.changes {
+            switch timed.change {
+            case .earned(let id, let amount): earned[id] = (earned[id] ?? .zero) + amount
+            case .pulled(let id, let amount): pulled[id] = (pulled[id] ?? .zero) + amount
+            case .ready(let id): readyIDs.append(id)
+            default: break
+            }
+        }
+        let gains = replay.state.buildings.compactMap { b -> ScaffoldGain? in
+            guard earned[b.id] != nil || pulled[b.id] != nil else { return nil }
+            return ScaffoldGain(id: b.id, earned: earned[b.id] ?? .zero, pulled: pulled[b.id] ?? .zero)
+        }
+
         return SyncReport(
-            state: eaten.state, paid: result.paid, food: eaten.food, foodReport: eaten.report, result: result,
-            log: kept, at: now,
+            state: replay.state, paid: result.paid, food: replay.food, foodReport: replay.foodReport, result: result,
+            readyIDs: readyIDs, log: kept, at: now,
             collected: CollectedPayload(
-                gained: result.payout, foodEaten: eaten.report.eaten, capReached: result.capReached,
-                sinceLast: sinceLast))
+                gained: result.payout, foodEaten: replay.foodReport.eaten, capReached: result.capReached,
+                sinceLast: sinceLast, scaffoldGains: gains, toStockpile: replay.earnedToStock),
+            rolledOver: rolledOver, overnight: overnight, todayRings: rings, lastPullAt: replay.lastPullAt,
+            lastOpenedDay: today)
+    }
+
+    /// Today's move, exercise and stand fractions (total / goal) from the readings
+    /// the engine pays on (R11). Nil when Health sent nothing for today.
+    static func todayRings(_ readings: [SourceReading], today: DayKey, now: Date) -> TodayRings? {
+        let mine = readings.filter { $0.day == today }
+        guard !mine.isEmpty else { return nil }
+        func fraction(_ source: Source) -> Decimal {
+            guard let r = mine.first(where: { $0.source == source }), r.goal > 0 else { return 0 }
+            return r.total / r.goal
+        }
+        return TodayRings(day: today, move: fraction(.move), exercise: fraction(.exercise), stand: fraction(.stand), asOf: now)
     }
 }

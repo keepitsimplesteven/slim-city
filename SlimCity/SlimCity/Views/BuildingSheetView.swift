@@ -64,10 +64,13 @@ struct BuildingSheetView: View {
                         RingView(progress: ringProgress(s, type)).frame(width: 28, height: 28)
                         Text("\(type.rawValue.capitalized): \(s.gathered.display(type)) of \(s.cost.display(type))")
                     }
-                    if let text = WorkLeftText.text(viewModel.workLeft(s, type)) {
-                        Text(text).font(.footnote).foregroundStyle(.secondary)
-                    }
                 }
+            }
+            // Plain status line and causes log; slice f lays them out properly.
+            let status = viewModel.scaffoldStatus(s)
+            if let line = status.line { Text(line).font(.footnote).foregroundStyle(.secondary) }
+            ForEach(viewModel.recentCauses(for: id), id: \.self) { cause in
+                Text(cause).font(.caption2).foregroundStyle(.secondary)
             }
             HStack {
                 Text("Workers: \(s.workers)")
