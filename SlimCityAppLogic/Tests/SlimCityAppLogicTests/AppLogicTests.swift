@@ -238,6 +238,18 @@ struct LiveSyncCoordinatorTests {
         #expect(try r.store.loadCity()?.lastSyncAt == nil)
     }
 
+    @Test("a sync reports the newest sample end time")
+    func newestSample() async throws {
+        let r = try rig()
+        var day = halfRingDay()
+        day.samples = [
+            RawSample(source: .move, start: t0.addingTimeInterval(-7200), end: t0.addingTimeInterval(-3600), value: 10),
+            RawSample(source: .move, start: t0.addingTimeInterval(-1800), end: t0.addingTimeInterval(-900), value: 10)]
+        r.fake.set(day)
+        guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
+        #expect(report.newestSampleAt == t0.addingTimeInterval(-900))
+    }
+
     @Test("a denied status is blocked")
     func denied() async throws {
         let r = try rig(status: .denied)
