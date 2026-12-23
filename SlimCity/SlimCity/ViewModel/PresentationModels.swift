@@ -1,5 +1,6 @@
 import Foundation
 import SlimCityCore
+import SlimCityPersistence
 
 // Pure models and text for the UI slots (tasks 5.3 to 5.10). They hold behavior
 // and wording only, no styling, so they can be tested headlessly. The views read
@@ -160,24 +161,38 @@ public struct CollectedView: Equatable, Sendable {
     /// Resources at their daily max, with their own text.
     public let maxReached: [ResourceType]
     public let sinceLastText: String?
+    /// Of what was earned: what went onto scaffolds, and what went to the stockpile (R2).
+    public let toScaffolds: [(type: ResourceType, amount: Int)]
+    public let toStock: [(type: ResourceType, amount: Int)]
 
     public static func == (a: CollectedView, b: CollectedView) -> Bool {
         a.gained.map(\.type) == b.gained.map(\.type) && a.gained.map(\.amount) == b.gained.map(\.amount)
             && a.foodEaten == b.foodEaten && a.maxReached == b.maxReached && a.sinceLastText == b.sinceLastText
+            && a.toScaffolds.map(\.type) == b.toScaffolds.map(\.type)
+            && a.toScaffolds.map(\.amount) == b.toScaffolds.map(\.amount)
+            && a.toStock.map(\.type) == b.toStock.map(\.type) && a.toStock.map(\.amount) == b.toStock.map(\.amount)
     }
 
     public static let maxReachedText = "Daily max reached"
 
     /// The modal's content. No build bars and no day ledger (R19.2).
     public static func make(_ payload: CollectedPayload) -> CollectedView {
-        CollectedView(
+        func list(_ bundle: ResourceBundle) -> [(type: ResourceType, amount: Int)] {
+            ResourceType.allCases.compactMap { type in
+                let amount = bundle.display(type)
+                return amount > 0 ? (type, amount) : nil
+            }
+        }
+        let onScaffolds = payload.scaffoldGains.reduce(ResourceBundle.zero) { $0 + $1.earned }
+        return CollectedView(
             gained: ResourceType.allCases.compactMap { type in
                 let amount = payload.gained.display(type)
                 return amount > 0 ? (type, amount) : nil
             },
             foodEaten: payload.foodEaten.truncatedInt,
             maxReached: ResourceType.allCases.filter { payload.capReached.contains($0) },
-            sinceLastText: payload.sinceLast.map { "Since last collected: \(duration($0))" })
+            sinceLastText: payload.sinceLast.map { "Since last collected: \(duration($0))" },
+            toScaffolds: list(onScaffolds), toStock: list(payload.toStockpile))
     }
 
     static func duration(_ seconds: TimeInterval) -> String {
@@ -274,26 +289,99 @@ public enum EffectText {
     }
 }
 
-public enum WorkLeftText {
-    /// "About 12 min of exercise", "No workers", or nil when the bar is full.
-    public static func text(_ left: WorkLeft?) -> String? {
-        switch left {
-        case .none: return "Work left: unknown"
-        case .some(.done): return nil
-        case .some(.noWorkers): return "No workers"
-        case .some(.amount(let value, let source)):
-            let rounded = NSDecimalNumber(decimal: value).doubleValue.rounded(.up)
-            return "About \(Int(rounded)) \(unit(source))"
-        }
+// MARK: - Scaffold status line and causes (R12)
+
+/// The status line under a scaffold's bars. It never shows a made-up number: with
+/// no workers it says so, with an empty stock it names what it waits on, and the
+/// hour count shows only when `ScaffoldStatus.etaHours` can tell it.
+public struct ScaffoldStatusModel: Equatable, Sendable {
+    public let needsWorker: Bool
+    /// Display names of the resources the stockpile cannot supply.
+    public let waitingOn: [String]
+    public let etaHours: Decimal?
+
+    public var line: String? {
+        if needsWorker { return "Needs a worker" }
+        if !waitingOn.isEmpty { return "Waiting on: " + waitingOn.joined(separator: ", ") }
+        guard let hours = etaHours else { return nil }
+        if hours < 1 { return "Under 1 h left at this pace" }
+        var up = Decimal()
+        var value = hours
+        NSDecimalRound(&up, &value, 0, .up)
+        return "About \(NSDecimalNumber(decimal: up).intValue) h left at this pace"
     }
 
-    static func unit(_ source: Source) -> String {
-        switch source {
-        case .move: return "kcal of move"
-        case .exercise: return "min of exercise"
-        case .stand: return "h of standing"
-        case .steps: return "steps"
+    public static func make(_ scaffold: Scaffold, stock: ResourceBundle, data: GameData) -> ScaffoldStatusModel {
+        guard !scaffold.ready else { return ScaffoldStatusModel(needsWorker: false, waitingOn: [], etaHours: nil) }
+        return ScaffoldStatusModel(
+            needsWorker: scaffold.workers == 0,
+            waitingOn: ScaffoldStatus.waitingOn(scaffold, stock: stock).map { data.rule(for: $0)?.displayName ?? $0.rawValue.capitalized },
+            etaHours: ScaffoldStatus.etaHours(scaffold, stock: stock, data: data))
+    }
+}
+
+public enum CauseText {
+    /// The newest lines first: "+25 Wood from workouts", "20 Wood from stock".
+    /// Amounts under 1 are left out, like every amount on screen.
+    public static func lines(_ entries: [TimedChange], for id: UUID, data: GameData, limit: Int = 5) -> [String] {
+        var lines: [String] = []
+        for timed in entries.reversed() {
+            switch timed.change {
+            case .earned(let who, let amount) where who == id:
+                lines += describe(amount, data: data).map { "+\($0) from workouts" }
+            case .pulled(let who, let amount) where who == id:
+                lines += describe(amount, data: data).map { "\($0) from stock" }
+            default: break
+            }
+            if lines.count >= limit { break }
         }
+        return Array(lines.prefix(limit))
+    }
+
+    private static func describe(_ amount: ResourceBundle, data: GameData) -> [String] {
+        ResourceType.allCases.compactMap { type in
+            let n = amount.display(type)
+            return n > 0 ? "\(n) \(data.rule(for: type)?.displayName ?? type.rawValue.capitalized)" : nil
+        }
+    }
+}
+
+// MARK: - Resource rings (R11)
+
+/// One header ring: food = move, wood = exercise, stone = stand. Lap 1 fills to
+/// the ring goal; lap 2 fills from the goal to the pay cap (`earning.cap`). A
+/// full second lap is the daily max. Gold has no ring.
+public struct ResourceRingModel: Equatable, Sendable {
+    public let resource: ResourceType
+    /// 0 to 1: the first lap.
+    public let lap1: Double
+    /// 0 to 1: the second lap.
+    public let lap2: Double
+    public let dailyMax: Bool
+    /// The numbers are old (or there are none yet).
+    public let stale: Bool
+
+    /// Nil for gold. `rings` from another day count as empty: the rings reset at midnight.
+    public static func make(
+        _ type: ResourceType, rings: TodayRings?, today: DayKey, now: Date, data: GameData
+    ) -> ResourceRingModel? {
+        guard let source = data.rule(for: type)?.source else { return nil }
+        let fraction: Decimal
+        switch source {
+        case .move: fraction = rings?.move ?? 0
+        case .exercise: fraction = rings?.exercise ?? 0
+        case .stand: fraction = rings?.stand ?? 0
+        case .steps: return nil
+        }
+        let todays = rings?.day == today
+        let f = todays ? max(0, fraction) : 0
+        let cap = data.earning.cap
+        let lap1 = min(f, 1)
+        let lap2 = cap > 1 ? min(max((f - 1) / (cap - 1), 0), 1) : 0
+        return ResourceRingModel(
+            resource: type, lap1: NSDecimalNumber(decimal: lap1).doubleValue,
+            lap2: NSDecimalNumber(decimal: lap2).doubleValue, dailyMax: todays && f >= cap,
+            stale: !todays || SyncAge.isStale(last: rings?.asOf, now: now, staleMinutes: data.hud.staleSyncMinutes))
     }
 }
 

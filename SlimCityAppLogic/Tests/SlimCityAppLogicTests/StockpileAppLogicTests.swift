@@ -1,0 +1,402 @@
+import Testing
+import Foundation
+@testable import SlimCityAppLogic
+import SlimCityCore
+import SlimCityPersistence
+
+// Stockpile construction, app layer (slice e): the sync coordinator's new order
+// (earn -> replay -> log -> save), the overnight report, today's rings, and the
+// view model's status, causes, scaffold cap and instant mode.
+
+private let data: GameData = { try! GameData.load() }()
+private let t0 = Date(timeIntervalSince1970: 1_773_576_000)   // 2026-03-15 12:00 UTC
+private let today = DayKey(year: 2026, month: 3, day: 15)
+private let yesterday = DayKey(year: 2026, month: 3, day: 14)
+private var utc: Calendar {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "UTC")!
+    return c
+}
+
+/// Half of each ring today, earned half an hour before the hour mark: move 250/500,
+/// exercise 15/30, stand 6/12, steps 5000/10000. One event per resource, at `time + 30 min`.
+private func halfRingDay(_ day: DayKey = today, at time: Date = t0.addingTimeInterval(-3600)) -> HealthDay {
+    let hour = time.addingTimeInterval(1800)
+    return HealthDay(
+        day: day, moveKilocalories: 250, moveGoalKilocalories: 500, exerciseMinutes: 15, exerciseGoalMinutes: 30,
+        standHours: 6, standGoalHours: 12, steps: 5000,
+        samples: [
+            RawSample(source: .move, start: time, end: hour, value: 250),
+            RawSample(source: .exercise, start: time, end: hour, value: 15),
+            RawSample(source: .stand, start: time, end: hour, value: 6),
+            RawSample(source: .steps, start: time, end: hour, value: 5000, userEntered: true),
+        ])
+}
+
+/// A clock a test can move forward.
+private final class TickClock: Clock, @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: Date
+    init(_ start: Date) { current = start }
+    var now: Date { lock.withLock { current } }
+    func advance(hours: Double) { lock.withLock { current = current.addingTimeInterval(hours * 3600) } }
+}
+
+// MARK: - Coordinator
+
+@MainActor
+@Suite("LiveSyncCoordinator: stockpile order")
+struct StockpileSyncTests {
+    private struct Rig {
+        let store: PersistenceController
+        let fake: FakeHealthProvider
+        let coordinator: LiveSyncCoordinator
+        let scaffoldID: UUID
+    }
+
+    /// An open Hall, an open farm, and one house scaffold with `workers`, tracked since 2 hours ago.
+    private func rig(
+        cost: ResourceBundle = ResourceBundle(wood: 100), workers: Int = 1, wallet: ResourceBundle = ResourceBundle(food: 100),
+        lastSync: Date? = nil, lastOpenedDay: DayKey? = nil, now: Date = t0, trackedFor: TimeInterval = 7200
+    ) throws -> Rig {
+        let store = try PersistenceController(inMemory: true)
+        let fake = FakeHealthProvider(status: .authorized)
+        let hall = PlacedBuilding(definitionID: "hall", anchor: GridPosition(column: -4, row: -4), status: .open)
+        let farm = PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: 0, row: 0), status: .open, stationed: 1)
+        let house = PlacedBuilding(
+            definitionID: "house", anchor: GridPosition(column: 2, row: 2), status: .scaffold,
+            scaffold: Scaffold(target: .newBuilding, cost: cost, workers: workers))
+        let city = CityState(wallet: wallet, buildings: [hall, farm, house])
+        let start = now.addingTimeInterval(-trackedFor)
+        try store.saveCity(CitySnapshot(
+            schemaVersion: data.schemaVersion, state: city, trackingStartedAt: start, lastSyncAt: lastSync,
+            lastPullAt: lastSync, lastOpenedDay: lastOpenedDay))
+        for b in [hall, farm, house] { try store.appendLog(TimedChange(time: start, change: .placed(b))) }
+        let coordinator = LiveSyncCoordinator(
+            provider: fake, store: store, data: data, clock: FixedClock(now), calendar: utc)
+        return Rig(store: store, fake: fake, coordinator: coordinator, scaffoldID: house.id)
+    }
+
+    private func sync(_ r: Rig) async throws -> SyncReport {
+        guard case .synced(let report) = await r.coordinator.sync() else { throw SyncFailed() }
+        return report
+    }
+    private struct SyncFailed: Error {}
+
+    @Test("earned wood goes to the scaffold first; the rest goes to the stockpile")
+    func earnedFirst() async throws {
+        let r = try rig(cost: ResourceBundle(wood: 10))
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        #expect(report.readyIDs == [r.scaffoldID])
+        let gain = try #require(report.collected.scaffoldGains.first)
+        #expect(gain.earned == ResourceBundle(wood: 10))
+        #expect(gain.pulled == .zero)
+        #expect(report.collected.toStockpile[.wood] == 5)          // 15 earned, 10 needed
+        #expect(report.state.wallet[.wood] == 5)
+        #expect(report.state.building(r.scaffoldID)?.status == .ready)
+        #expect(report.collected.gained[.wood] == 15)
+    }
+
+    @Test("workers pull from the stockpile over the gap, before and after the earn")
+    func pulls() async throws {
+        let r = try rig(wallet: ResourceBundle(food: 100, wood: 60))
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        // 30 a day, one worker: 1.875 before the earn (1.5 h), 0.625 after (0.5 h), 15 earned.
+        let gain = try #require(report.collected.scaffoldGains.first)
+        #expect(gain.earned == ResourceBundle(wood: 15))
+        #expect(gain.pulled[.wood] == Decimal(string: "2.5")!)
+        #expect(report.state.building(r.scaffoldID)?.scaffold?.gathered[.wood] == Decimal(string: "17.5")!)
+        #expect(report.state.wallet[.wood] == Decimal(string: "57.5")!)
+    }
+
+    @Test("the earned and pulled amounts are logged, and a repeat sync adds nothing")
+    func logsAndRepeats() async throws {
+        let r = try rig(wallet: ResourceBundle(food: 100, wood: 60))
+        r.fake.set(halfRingDay())
+        _ = try await sync(r)
+        let entries = try r.store.logEntries()
+        #expect(entries.contains { if case .earned(let id, _) = $0.change { return id == r.scaffoldID } else { return false } })
+        #expect(entries.contains { if case .pulled(let id, _) = $0.change { return id == r.scaffoldID } else { return false } })
+        let saved = try #require(try r.store.loadCity())
+        #expect(saved.lastPullAt == t0)
+        let again = try await sync(r)
+        #expect(again.collected.isEmpty)
+        #expect(again.collected.scaffoldGains.isEmpty)
+        #expect(try r.store.loadCity()?.lastPullAt == t0)
+    }
+
+    @Test("the food walk is part of the replay: one interval per hour since tracking began")
+    func foodInReplay() async throws {
+        let r = try rig()
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        #expect(report.foodReport.intervals == 2)
+        #expect(report.collected.foodEaten == report.foodReport.eaten)
+        #expect(try r.store.loadCity()?.food == report.food)
+    }
+
+    @Test("instant mode sends every earned amount to the stockpile and pulls nothing")
+    func instantMode() async throws {
+        let r = try rig(wallet: ResourceBundle(food: 100, wood: 60))
+        r.coordinator.mode = .instant
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        #expect(report.collected.scaffoldGains.isEmpty)
+        #expect(report.state.wallet[.wood] == 75)
+    }
+
+    // MARK: today's rings
+
+    @Test("today's rings hold move, exercise and stand fractions as of this sync, and are saved")
+    func rings() async throws {
+        let r = try rig()
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        let rings = try #require(report.todayRings)
+        #expect(rings == TodayRings(day: today, move: Decimal(string: "0.5")!, exercise: Decimal(string: "0.5")!, stand: Decimal(string: "0.5")!, asOf: t0))
+        #expect(try r.store.loadCity()?.todayRings == rings)
+    }
+
+    @Test("a goal of 0 gives a ring of 0, not a trap")
+    func zeroGoalRing() {
+        let readings = [SourceReading(source: .move, day: today, total: 50, goal: 0)]
+        let rings = LiveSyncCoordinator.todayRings(readings, today: today, now: t0)
+        #expect(rings?.move == 0)
+        #expect(LiveSyncCoordinator.todayRings([], today: today, now: t0) == nil)
+        #expect(LiveSyncCoordinator.todayRings([SourceReading(source: .move, day: yesterday, total: 1, goal: 1)], today: today, now: t0) == nil)
+    }
+
+    // MARK: overnight (R10)
+
+    @Test("the first sync of a new day makes a report; a second the same day does not")
+    func overnightFirstOfDay() async throws {
+        let r = try rig(wallet: ResourceBundle(food: 100, wood: 60), lastSync: t0.addingTimeInterval(-7200), lastOpenedDay: yesterday)
+        r.fake.set(halfRingDay())
+        let first = try await sync(r)
+        #expect(first.rolledOver)
+        let report = try #require(first.overnight)
+        #expect(report.scaffolds.first?.id == r.scaffoldID)
+        #expect(report.scaffolds.first?.earned == ResourceBundle(wood: 15))
+        #expect(report.dayPayouts.map(\.day) == [today])
+        #expect(try r.store.loadCity()?.lastOpenedDay == today)
+        let second = try await sync(r)
+        #expect(!second.rolledOver)
+        #expect(second.overnight == nil)
+    }
+
+    @Test("the very first sync never rolls over")
+    func firstSyncNoRoll() async throws {
+        let r = try rig()
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        #expect(!report.rolledOver)
+        #expect(report.overnight == nil)
+    }
+
+    @Test("a roll-over where nothing was gained gives no report")
+    func overnightNothing() async throws {
+        let r = try rig(wallet: ResourceBundle(food: 100), lastSync: t0.addingTimeInterval(-7200), lastOpenedDay: yesterday)
+        var paid = PaidProgress()
+        for source in [Source.move, .exercise, .stand, .steps] { paid.paid[PaidKey(source: source, day: today)] = Decimal(string: "0.5")! }
+        try r.store.savePaid(paid)
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        #expect(report.rolledOver)
+        #expect(report.overnight == nil)
+    }
+
+    @Test("after a 30 hour gap the report lists the gains and when the build became ready")
+    func overnightLongGap() async throws {
+        let gap: TimeInterval = 30 * 3600
+        let r = try rig(
+            cost: ResourceBundle(wood: 20), wallet: ResourceBundle(food: 5000, wood: 500),
+            lastSync: t0.addingTimeInterval(-gap), lastOpenedDay: yesterday, trackedFor: gap + 3600)
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        let line = try #require(report.overnight?.scaffolds.first)
+        // 20 wood at 1.25 an hour fills in 16 hours, before the earn 30 minutes ago.
+        let readyAt = try #require(line.readyAt)
+        #expect(abs(readyAt.timeIntervalSince(t0.addingTimeInterval(-gap)) - 16 * 3600) < 1)
+        #expect(line.pulled[.wood] == 20)
+        #expect(report.readyIDs == [r.scaffoldID])
+    }
+
+    @Test("after a 3 day gap every scaffold's pull shows")
+    func overnightThreeDays() async throws {
+        let gap: TimeInterval = 72 * 3600
+        let r = try rig(
+            cost: ResourceBundle(wood: 1000), wallet: ResourceBundle(food: 99_999, wood: 5000),
+            lastSync: t0.addingTimeInterval(-gap), lastOpenedDay: DayKey(year: 2026, month: 3, day: 12), trackedFor: gap)
+        r.fake.set(halfRingDay())
+        let report = try await sync(r)
+        let line = try #require(report.overnight?.scaffolds.first)
+        #expect(line.pulled[.wood] == 90)         // 72 h x 1.25
+    }
+}
+
+// MARK: - View model
+
+@MainActor
+@Suite("CityViewModel: stockpile")
+struct StockpileViewModelTests {
+    private func makeVM(clock: Clock = FixedClock(t0)) throws -> CityViewModel {
+        let vm = CityViewModel(
+            data: data, store: nil, router: Router(), clock: clock,
+            defaults: UserDefaults(suiteName: UUID().uuidString)!, calendar: utc)
+        vm.beginPlacement(GameData.hallID)
+        vm.confirmPlacement()
+        vm.openBuilding(try #require(vm.state.buildings.first).id)
+        for type in ResourceType.allCases { vm.debugAdd(type, amount: 500) }
+        vm.turnTipsOff()
+        vm.router.dismiss()
+        return vm
+    }
+    private func place(_ vm: CityViewModel, _ id: String, _ column: Int, _ row: Int) {
+        vm.beginPlacement(id)
+        vm.tapCell(GridPosition(column: column, row: row))
+        vm.confirmPlacement()
+        vm.router.dismiss()
+    }
+
+    @Test("a fourth open scaffold is refused with tooManyScaffolds")
+    func cap() throws {
+        let vm = try makeVM()
+        place(vm, "house", -4, -4)
+        place(vm, "house", -2, -4)
+        place(vm, "house", 2, -4)
+        #expect(vm.state.buildings.filter { $0.scaffold != nil }.count == 3)
+        vm.beginPlacement("house")
+        vm.tapCell(GridPosition(column: -4, row: 2))
+        #expect(vm.preview?.error == .tooManyScaffolds)     // shown on the preview, so Confirm does nothing
+        vm.confirmPlacement()
+        #expect(vm.state.buildings.count == 4)       // hall plus three
+    }
+
+    @Test("no build menu entry is greyed out by cost: placing is free")
+    func noGreyOut() throws {
+        let vm = try makeVM()
+        vm.debugReset()
+        vm.beginPlacement(GameData.hallID)
+        vm.confirmPlacement()
+        vm.openBuilding(try #require(vm.state.buildings.first).id)
+        let wallet = vm.state.wallet                       // the Hall start: 30 wood, 100 gold
+        // Three houses cost 15 wood and 50+ gold each: more than the wallet, yet all three place.
+        place(vm, "house", -4, -4)
+        place(vm, "house", -2, -4)
+        place(vm, "house", 2, -4)
+        #expect(vm.state.buildings.filter { $0.scaffold != nil }.count == 3)
+        #expect(vm.state.wallet == wallet)
+    }
+
+    @Test("instant mode, from the debug setting, takes the cost and the building is ready at once")
+    func instant() throws {
+        let vm = try makeVM()
+        #expect(vm.constructionMode == .timed)
+        vm.setInstantBuild(true)
+        #expect(vm.constructionMode == .instant)
+        let before = vm.state.wallet
+        place(vm, "farm", -4, -4)
+        let farm = try #require(vm.state.buildings.last)
+        #expect(farm.status == .ready)
+        #expect(vm.state.wallet == before - ResourceBundle(wood: 24, gold: 30))
+        vm.setInstantBuild(false)
+        #expect(vm.constructionMode == .timed)
+    }
+
+    @Test("an intent settles the timeline first: a scaffold placed later is not paid for the past")
+    func settlesFirst() throws {
+        let clock = TickClock(t0)
+        let vm = try makeVM(clock: clock)
+        place(vm, "house", -4, -4)
+        let first = try #require(vm.state.buildings.last)
+        vm.addWorker(first.id)
+        clock.advance(hours: 2)
+        place(vm, "house", -2, -4)
+        let second = try #require(vm.state.buildings.last)
+        #expect(second.scaffold?.gathered == .zero)
+        // 30 wood a day, one worker, 2 hours.
+        #expect(vm.state.building(first.id)?.scaffold?.gathered[.wood] == Decimal(string: "2.5")!)
+        #expect(vm.lastPullAt == clock.now)
+        #expect(vm.recentCauses(for: first.id).first?.hasSuffix("from stock") == true)
+    }
+
+    // MARK: status and causes
+
+    @Test("the status line: needs a worker, waiting on, an hour count, or nothing")
+    func statusLine() throws {
+        let vm = try makeVM()
+        let none = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 15), workers: 0)
+        #expect(vm.scaffoldStatus(none).line == "Needs a worker")
+        let one = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 15, gold: 10), workers: 1)
+        // The stockpile holds 500 of everything: 15 wood at 30 a day takes 12 hours.
+        #expect(vm.scaffoldStatus(one).line == "About 12 h left at this pace")
+        let model = ScaffoldStatusModel.make(one, stock: .zero, data: data)
+        #expect(model.line == "Waiting on: Wood, Gold")
+        let short = ScaffoldStatusModel.make(one, stock: ResourceBundle(wood: 5, gold: 50), data: data)
+        #expect(short.line == nil)                     // enough to start, not enough to finish: no made-up number
+        let ready = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 15), gathered: ResourceBundle(wood: 15), workers: 0, ready: true)
+        #expect(ScaffoldStatusModel.make(ready, stock: .zero, data: data).line == nil)
+    }
+
+    @Test("the causes log shows the newest first and names the source")
+    func causes() {
+        let id = UUID()
+        let entries = [
+            TimedChange(time: t0, change: .earned(id: id, amount: ResourceBundle(wood: 25))),
+            TimedChange(time: t0.addingTimeInterval(60), change: .pulled(id: id, amount: ResourceBundle(wood: 20))),
+            TimedChange(time: t0.addingTimeInterval(90), change: .pulled(id: UUID(), amount: ResourceBundle(wood: 99))),
+            TimedChange(time: t0.addingTimeInterval(120), change: .pulled(id: id, amount: ResourceBundle(wood: Decimal(string: "0.4")!))),
+        ]
+        #expect(CauseText.lines(entries, for: id, data: data) == ["20 Wood from stock", "+25 Wood from workouts"])
+        #expect(CauseText.lines(entries, for: id, data: data, limit: 1) == ["20 Wood from stock"])
+    }
+
+    // MARK: collected view and rings
+
+    @Test("the collected view splits earned amounts into scaffolds and stockpile")
+    func collectedSplit() {
+        let payload = CollectedPayload(
+            gained: ResourceBundle(wood: 15), foodEaten: 0, capReached: [], sinceLast: nil,
+            scaffoldGains: [ScaffoldGain(id: UUID(), earned: ResourceBundle(wood: 10), pulled: ResourceBundle(wood: 3))],
+            toStockpile: ResourceBundle(wood: 5))
+        let view = CollectedView.make(payload)
+        #expect(view.toScaffolds.map(\.amount) == [10])
+        #expect(view.toStock.map(\.amount) == [5])
+        #expect(view.gained.map(\.amount) == [15])
+    }
+
+    private func ring(_ type: ResourceType, _ fraction: Decimal, day: DayKey = today, asOf: Date = t0) -> ResourceRingModel? {
+        let rings = TodayRings(day: day, move: fraction, exercise: fraction, stand: fraction, asOf: asOf)
+        return ResourceRingModel.make(type, rings: rings, today: today, now: t0, data: data)
+    }
+
+    @Test("rings: 40%, 100%, 130%, 150% and above")
+    func ringLaps() throws {
+        func laps(_ f: Decimal) throws -> (Double, Double, Bool) {
+            let m = try #require(ring(.wood, f))
+            return (m.lap1, m.lap2, m.dailyMax)
+        }
+        #expect(try laps(Decimal(string: "0.4")!) == (0.4, 0, false))
+        #expect(try laps(1) == (1, 0, false))
+        let (a, b, c) = try laps(Decimal(string: "1.3")!)
+        #expect(a == 1 && abs(b - 0.6) < 1e-9 && !c)
+        #expect(try laps(Decimal(string: "1.5")!) == (1, 1, true))
+        #expect(try laps(3) == (1, 1, true))
+    }
+
+    @Test("rings: each resource reads its own ring, gold has none, a new day resets, old numbers are stale")
+    func ringRules() throws {
+        let rings = TodayRings(day: today, move: Decimal(string: "0.2")!, exercise: Decimal(string: "0.5")!, stand: 1, asOf: t0)
+        func lap(_ t: ResourceType) -> Double? { ResourceRingModel.make(t, rings: rings, today: today, now: t0, data: data)?.lap1 }
+        #expect(lap(.food) == 0.2 && lap(.wood) == 0.5 && lap(.stone) == 1)
+        #expect(lap(.gold) == nil)
+        let stale = ResourceRingModel.make(.food, rings: rings, today: today, now: t0.addingTimeInterval(4 * 3600), data: data)
+        #expect(stale?.stale == true)
+        #expect(ring(.food, Decimal(string: "0.5")!)?.stale == false)
+        let newDay = ResourceRingModel.make(.food, rings: rings, today: DayKey(year: 2026, month: 3, day: 16), now: t0, data: data)
+        #expect(newDay?.lap1 == 0 && newDay?.dailyMax == false && newDay?.stale == true)
+        #expect(ResourceRingModel.make(.food, rings: nil, today: today, now: t0, data: data)?.lap1 == 0)
+    }
+}

@@ -10,7 +10,6 @@ public struct BuildMenuEntry: Equatable, Sendable, Identifiable {
     public let cost: ResourceBundle
     /// The Hall level that unlocks it, when it is still locked.
     public let lockedUntilLevel: Int?
-    public let affordable: Bool
     public var id: String { definition.id }
 }
 
@@ -55,6 +54,13 @@ public final class CityViewModel {
     public private(set) var food: FoodState?
     public private(set) var lastSyncAt: Date?
     public private(set) var trackingStartedAt: Date?
+    /// Where the last construction replay stopped (R7).
+    public private(set) var lastPullAt: Date?
+    public private(set) var lastOpenedDay: DayKey?
+    /// Today's ring fractions as of the last sync (R11).
+    public private(set) var todayRings: TodayRings?
+    /// The "While you were away" content from the latest roll-over sync, until it is dismissed (R10).
+    public private(set) var overnight: OvernightReport?
 
     // MARK: Screen state
     /// The building whose sheet is open.
@@ -100,6 +106,8 @@ public final class CityViewModel {
     private static let notificationAskedKey = "slimcity.notificationAsked"
     private static let introSeenKey = "slimcity.introSeen"
     private static let collectedTodayKey = "slimcity.collectedToday"
+    /// The debug "Instant build" switch lives here, not in the city (R9).
+    private static let instantBuildKey = "slimcity.instantBuild"
     /// Syncs landing within this many seconds merge into one floating "+N".
     private static let floatingMergeSeconds: TimeInterval = 30
 
@@ -138,6 +146,9 @@ public final class CityViewModel {
             lastSyncAt = city.lastSyncAt
             trackingStartedAt = city.trackingStartedAt
             food = city.food
+            lastPullAt = city.lastPullAt
+            lastOpenedDay = city.lastOpenedDay
+            todayRings = city.todayRings
         }
         paid = (try? store.loadPaid()) ?? PaidProgress()
         log = (try? StateLog(store: store)) ?? StateLog()
@@ -168,6 +179,36 @@ public final class CityViewModel {
     }
 
     private var todayKey: DayKey { DayKey(date: clock.now, calendar: calendar) }
+
+    /// `.timed` always in release builds. Debug builds can switch to `.instant` (R9).
+    public var constructionMode: ConstructionMode {
+        #if DEBUG
+        return defaults.bool(forKey: Self.instantBuildKey) ? .instant : .timed
+        #else
+        return .timed
+        #endif
+    }
+
+    #if DEBUG
+    public func setInstantBuild(_ on: Bool) { defaults.set(on, forKey: Self.instantBuildKey) }
+    #endif
+
+    /// The header ring for a resource, nil for gold (R11).
+    public func resourceRing(_ type: ResourceType) -> ResourceRingModel? {
+        ResourceRingModel.make(type, rings: todayRings, today: todayKey, now: clock.now, data: data)
+    }
+
+    /// The status line for a scaffold: needs a worker, waiting on, or an hour count (R12).
+    public func scaffoldStatus(_ scaffold: Scaffold) -> ScaffoldStatusModel {
+        ScaffoldStatusModel.make(scaffold, stock: state.wallet, data: data)
+    }
+
+    /// The latest causes on a scaffold, from the log: earned from workouts, pulled from stock (R12).
+    public func recentCauses(for id: UUID) -> [String] {
+        CauseText.lines(log.entries, for: id, data: data)
+    }
+
+    public func dismissOvernight() { overnight = nil }
 
     private func resourceProgress(_ type: ResourceType) -> Decimal {
         guard let rule = data.rule(for: type) else { return 0 }
@@ -234,8 +275,7 @@ public final class CityViewModel {
             let cost = Pricing.cost(of: def, in: state, data: data)
             let locked = def.id != GameData.hallID && def.unlockLevel > state.hallLevel
             return BuildMenuEntry(
-                definition: def, cost: cost, lockedUntilLevel: locked ? def.unlockLevel : nil,
-                affordable: state.wallet.canAfford(cost))
+                definition: def, cost: cost, lockedUntilLevel: locked ? def.unlockLevel : nil)
         }
         // The Hall is placed once, in the first run, never from the carousel.
         .filter { $0.definition.id != GameData.hallID }
@@ -277,7 +317,7 @@ public final class CityViewModel {
         var probe = state
         if state.buildings.isEmpty { probe.wallet = Pricing.cost(of: def, in: state, data: data) }  // the first Hall is free
         var error: PlacementError?
-        do { try Placement.check(def, anchor: anchor, rotation: rotation, in: probe, data: data) } catch let e { error = e }
+        do { try Placement.check(def, anchor: anchor, rotation: rotation, in: probe, data: data, mode: constructionMode) } catch let e { error = e }
         preview = PlacementPreview(definitionID: definitionID, anchor: anchor, rotation: rotation, error: error)
     }
 
@@ -315,8 +355,9 @@ public final class CityViewModel {
                 raise("hallPlaced")
                 onHallPlaced?()
             } else {
+                settle()
                 let result = try ConstructionEngine.place(
-                    p.definitionID, anchor: p.anchor, rotation: p.rotation, in: state, data: data)
+                    p.definitionID, anchor: p.anchor, rotation: p.rotation, in: state, data: data, mode: constructionMode)
                 commit(result)
                 afterPlacement()
             }
@@ -345,7 +386,7 @@ public final class CityViewModel {
     public func addStationed(_ id: UUID) { run { try ConstructionEngine.addStationed(id, in: self.state, data: self.data) } }
     public func removeStationed(_ id: UUID) { run { try ConstructionEngine.removeStationed(id, in: self.state) } }
     public func startUpgrade(_ id: UUID, node: String? = nil) {
-        run { try ConstructionEngine.startUpgrade(id, node: node, in: self.state, data: self.data) }
+        run { try ConstructionEngine.startUpgrade(id, node: node, in: self.state, data: self.data, mode: self.constructionMode) }
         afterPlacement()
     }
     /// Cancels a scaffold. The UI warns first (R12.9).
@@ -377,7 +418,7 @@ public final class CityViewModel {
         guard let b = state.building(id), let def = definition(of: b) else { return [] }
         return def.upgrades.filter { !b.upgradesOwned.contains($0.id) }.map { node in
             do {
-                try Placement.checkUpgrade(buildingID: id, nodeID: node.id, in: state, data: data)
+                try Placement.checkUpgrade(buildingID: id, nodeID: node.id, in: state, data: data, mode: constructionMode)
                 return upgradeChoice(node, of: def, blockedBy: nil)
             } catch {
                 return upgradeChoice(node, of: def, blockedBy: error as? PlacementError ?? .wrongStatus)
@@ -390,24 +431,6 @@ public final class CityViewModel {
             node: node, blockedBy: blockedBy,
             unlocks: UpgradeText.unlocks(node, of: def, state: state, data: data),
             needs: node.requiredBuildings.compactMap { id in data.buildings.first { $0.id == id }?.displayName })
-    }
-
-    /// Today's goal for a source: the one fixed for today, else the data value.
-    private func goal(for source: Source) -> Decimal? {
-        if let fixed = paid.goals[PaidKey(source: source, day: todayKey)], fixed > 0 { return fixed }
-        for type in ResourceType.allCases {
-            if let rule = data.rule(for: type), rule.source == source, case .fixed(let n) = rule.goal { return n }
-        }
-        return nil
-    }
-
-    /// Real-life work left for one cost bar (R12.10). Nil when the goal is not
-    /// known yet (no sync has seen today's goal).
-    public func workLeft(_ scaffold: Scaffold, _ resource: ResourceType) -> WorkLeft? {
-        guard let rule = data.rule(for: resource), let goal = goal(for: rule.source) else {
-            return scaffold.workers == 0 && scaffold.cost[resource] > scaffold.gathered[resource] ? .noWorkers : nil
-        }
-        return RealLifeWork.left(resource, scaffold: scaffold, goal: goal, data: data)
     }
 
     /// What the renderer draws for a building: the shared scaffold, a stage
@@ -527,6 +550,10 @@ public final class CityViewModel {
             paid = report.paid
             food = report.food
             lastSyncAt = report.at
+            lastPullAt = report.lastPullAt
+            lastOpenedDay = report.lastOpenedDay
+            if let rings = report.todayRings { todayRings = rings }
+            if report.rolledOver { overnight = report.overnight }
             log = report.log
             noteCollected(report)
             if !report.collected.isEmpty {
@@ -537,7 +564,7 @@ public final class CityViewModel {
                     if !router.isBlocked { router.present(.collected(report.collected)) }
                 }
             }
-            if !report.result.readyIDs.isEmpty { raise("firstReady") }
+            if !report.readyIDs.isEmpty { raise("firstReady") }
             if state.wallet[.food] <= 0 { raise("foodZero") }
             return NotificationPlanner.kinds(for: report)
         }
@@ -649,12 +676,34 @@ public final class CityViewModel {
 
     /// Runs an engine call, commits its result, and records why it failed.
     private func run(_ action: () throws -> ConstructionResult) {
+        settle()
         do {
             commit(try action())
             lastError = nil
         } catch {
             lastError = error as? PlacementError ?? .wrongStatus
         }
+    }
+
+    /// Brings the construction timeline up to now before the player changes anything.
+    /// Workers and scaffolds can change while the app is open, so a replay must not
+    /// run across such a change (R7): every intent settles first, then acts.
+    private func settle() {
+        guard !ephemeral, !needsFirstRun else { return }
+        let now = clock.now
+        let from = min(lastPullAt ?? lastSyncAt ?? trackingStartedAt ?? now, now)
+        guard from < now else { return }
+        let foodStart = food ?? FoodState(lastFoodAt: trackingStartedAt ?? now)
+        let replay = ConstructionReplay.run(
+            state, events: [], food: foodStart, from: from, to: now, data: data, mode: constructionMode)
+        state = replay.state
+        food = replay.food
+        lastPullAt = replay.lastPullAt
+        for change in replay.changes {
+            log.append(change)
+            try? store?.appendLog(change)
+        }
+        persistCity()
     }
 
     private func commit(_ result: ConstructionResult) {
@@ -672,7 +721,8 @@ public final class CityViewModel {
         guard !ephemeral else { return }
         try? store?.saveCity(CitySnapshot(
             schemaVersion: data.schemaVersion, state: state, trackingStartedAt: trackingStartedAt,
-            lastSyncAt: lastSyncAt, food: food))
+            lastSyncAt: lastSyncAt, food: food, lastPullAt: lastPullAt, lastOpenedDay: lastOpenedDay,
+            todayRings: todayRings))
     }
 
     public func clearError() { lastError = nil }
@@ -697,6 +747,10 @@ public final class CityViewModel {
         log = StateLog()
         paid = PaidProgress()
         food = nil
+        lastPullAt = nil
+        lastOpenedDay = nil
+        todayRings = nil
+        overnight = nil
         lastSyncAt = nil
         trackingStartedAt = nil
         preview = nil
