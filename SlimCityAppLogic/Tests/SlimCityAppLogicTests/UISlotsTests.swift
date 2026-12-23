@@ -53,7 +53,8 @@ private func place(_ vm: CityViewModel, _ id: String, _ cell: GridPosition) {
 @MainActor
 private func report(
     _ vm: CityViewModel, payout: ResourceBundle = .zero, paid: PaidProgress? = nil, foodEaten: Decimal = 0,
-    capReached: Set<ResourceType> = [], readyIDs: [UUID] = [], state: CityState? = nil, at: Date = t0
+    capReached: Set<ResourceType> = [], readyIDs: [UUID] = [], state: CityState? = nil, at: Date = t0,
+    newestSampleAt: Date? = nil
 ) -> SyncReport {
     let s = state ?? vm.state
     let p = paid ?? vm.paid
@@ -61,7 +62,8 @@ private func report(
     return SyncReport(
         state: s, paid: p, food: FoodState(lastFoodAt: at), foodReport: FoodReport(), result: result,
         readyIDs: readyIDs, log: vm.log, at: at,
-        collected: CollectedPayload(gained: payout, foodEaten: foodEaten, capReached: capReached, sinceLast: 600))
+        collected: CollectedPayload(gained: payout, foodEaten: foodEaten, capReached: capReached, sinceLast: 600),
+        newestSampleAt: newestSampleAt)
 }
 
 // MARK: - 5.3, 5.4: header and popovers
@@ -153,6 +155,34 @@ struct HeaderPopoverTests {
         #expect(SyncAge.opacity(last: t0, now: t0.addingTimeInterval(60), fadeMinutes: 60) == 1)
         #expect(SyncAge.opacity(last: t0, now: t0.addingTimeInterval(3601), fadeMinutes: 60) < 1)
         #expect(SyncAge.opacity(last: nil, now: t0, fadeMinutes: 60) < 1)
+    }
+
+    @Test("data staleness follows the newest Health sample, not the last read")
+    func dataStale() {
+        #expect(SyncAge.isDataStale(newestSample: nil, now: t0, staleMinutes: 180))
+        #expect(!SyncAge.isDataStale(newestSample: t0.addingTimeInterval(-179 * 60), now: t0, staleMinutes: 180))
+        #expect(SyncAge.isDataStale(newestSample: t0.addingTimeInterval(-181 * 60), now: t0, staleMinutes: 180))
+    }
+
+    @Test("the stale note shows when a fresh read returns only an old sample")
+    func staleNoteUsesSample() throws {
+        let vm = try vmWithHall()
+        vm.handle(.synced(report(vm, newestSampleAt: t0.addingTimeInterval(-4 * 3600))))
+        #expect(vm.syncNote == data.hud.staleNote)
+        vm.handle(.synced(report(vm, newestSampleAt: t0.addingTimeInterval(-600))))
+        #expect(vm.syncNote == nil)
+    }
+
+    @Test("refreshNow runs the forced sync once and shows syncing meanwhile")
+    func refreshNow() async throws {
+        let vm = try vmWithHall()
+        var calls = 0
+        var sawSyncing = false
+        vm.forceSync = { calls += 1; sawSyncing = vm.isRefreshing }
+        await vm.refreshNow()
+        #expect(calls == 1)
+        #expect(sawSyncing)
+        #expect(!vm.isRefreshing)
     }
 
     @Test("Settings opens from the router and nothing else is in it but the tips switch and show again")
@@ -777,7 +807,7 @@ struct Feedback1Tests {
     func stale() throws {
         let vm = try vmWithHall()
         #expect(vm.syncNote == data.hud.staleNote)                      // never synced
-        vm.handle(.synced(report(vm, at: t0)))
+        vm.handle(.synced(report(vm, at: t0, newestSampleAt: t0)))
         #expect(vm.syncNote == nil)
         #expect(SyncAge.isStale(last: t0, now: t0.addingTimeInterval(Double(data.hud.staleSyncMinutes) * 60 + 1),
                                 staleMinutes: data.hud.staleSyncMinutes))
