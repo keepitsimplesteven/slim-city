@@ -1,0 +1,22 @@
+== day 1
+   + place build hall (free)
+   ! build hall ready at 08:00
+   earned f132 w41 s12 g81 | to scaffolds f0 w5 s0 g16 | to stock f132 w35 s12 g65 | pulled f0 w10 s0 g34
+   stock f123 w56 s12 g131 (HUNGRY) | open 0
+== day 2
+   * opened build hall | people now 2
+   + place build farm (rescue) (free)
+   ! build farm (rescue) ready at 11:00
+   earned f73 w30 s9 g64 | to scaffolds f0 w10 s0 g4 | to stock f73 w20 s9 g60 | pulled f0 w14 s0 g26
+   stock f172 w62 s21 g165 | open 0
+== day 3
+   * opened build farm (rescue) | people now 2
+   + place build house (free)
+   ! build house ready at 08:00
+   earned f127 w31 s14 g77 | to scaffolds f0 w5 s0 g15 | to stock f127 w26 s14 g62 | pulled f0 w10 s0 g35
+   stock f275 w78 s35 g192 | open 0
+== day 4
+   * opened build house | people now 4
+   + place hall -> level 2 (free)
+   earned f147 w30 s7 g113 | to scaffolds f147 w30 s7 g113 | to stock f0 w0 s0 g0 | pulled f100 w30 s12 g100
+   stock f127 w48 s23 g92 | open 1

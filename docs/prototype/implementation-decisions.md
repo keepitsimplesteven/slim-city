@@ -528,3 +528,10 @@ Section 8 defaults (default, owner may change):
 5. **Debug toggle.** "Instant build" in the debug panel, a new "Construction (R9)" section. It writes the debug setting only; nothing goes in the city. Debug builds only.
 6. **Building scale (R13).** `BuildingEntityFactory.buildingScale` (from `art.buildingScale`) scales every building entity, the shared scaffold, and the placeholder box uniformly about the footprint center, with the pivot on the ground (the placeholder box is wrapped in a container). The placement ghost box is scaled the same. Marker height scales too. Footprints, grid math, placement rules and tap areas are untouched.
 7. **Hint copy (6.5)** changed in data: `rings` and `scaffoldNoWorkers` (listed in the slice f report for review).
+
+### Slice g decisions (scenarios, sim, verification)
+
+1. **Economy sim.** The sim is `docs/wayfinder/prototypes/11-economy/sim.py` with `data.json`. I did not edit it. `sim_stockpile.py` is a new file beside it with the new rules (free placement, cap 3, earned-first split, hourly pull, food reserve). It reads `pullPerDay`, `maxOpenScaffolds`, `scaffoldBaseWeight` and `reserveResources` from `game-data.json`, so it follows the data. It does not tune them.
+2. **Sim model choices.** Hour steps; daily ring income paid as 15 equal earn events from 06:00 to 20:00; scaffold workers assigned at day start as before; food rescue kept from the old sim; Hall bars equal the Hall cost. Hunger numbers are not comparable to the old sim (hourly eating, start food 0).
+3. **Findings are reported only** in `stockpile-g.md`: wood is the bottleneck in every plan; gold, stone and (in the economy plan) food pile up; no scaffold spam; light players stall because food rescue takes the workers off scaffolds.
+4. **Scenario tests** strip the gold part of the farm cost so the numbers stay simple (wood only). The real costs are covered by the earlier slices' tests.
