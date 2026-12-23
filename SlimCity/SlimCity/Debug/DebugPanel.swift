@@ -15,6 +15,7 @@ struct DebugPanel: View {
     @State private var progress = 25
     @State private var showResetConfirm = false
     @State private var status = ""
+    @State private var instantBuild = false
 
     var body: some View {
         NavigationStack {
@@ -37,6 +38,14 @@ struct DebugPanel: View {
                         .disabled(container == nil)
                     if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
                 }
+                Section("Construction (R9)") {
+                    Toggle("Instant build", isOn: Binding(
+                        get: { instantBuild },
+                        set: { instantBuild = $0; viewModel.setInstantBuild($0) }))
+                    Text("Placing takes the full cost from the stockpile and the building is ready at once. Off by default.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .onAppear { instantBuild = viewModel.constructionMode == .instant }
                 Section("Frame rate (task 6.6)") {
                     Button("Load 30-building scene and measure 10 s") { Task { await container?.runStressTest() } }
                         .disabled(container == nil)

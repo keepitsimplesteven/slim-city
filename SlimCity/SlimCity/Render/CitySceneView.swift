@@ -80,6 +80,7 @@ final class CitySceneController {
         self.bounds = bounds
         self.mapper = IsometricGridMapper(bounds: bounds)
         self.factory = factory ?? BuildingEntityFactory()
+        self.factory.buildingScale = Float(NSDecimalNumber(decimal: data.art.buildingScale).doubleValue)
         self.span = Double(bounds.side)
         self.rig = CameraRig(gridSpan: Double(bounds.side))
         buildingsRoot.name = "buildingsRoot"
@@ -204,7 +205,9 @@ final class CitySceneController {
         let color = valid
             ? PlatformColor(red: 0.2, green: 0.9, blue: 0.4, alpha: 0.55)
             : PlatformColor(red: 0.95, green: 0.2, blue: 0.2, alpha: 0.55)
-        let mesh = MeshResource.generateBox(width: Float(size.w), height: 0.08, depth: Float(size.h))
+        // The ghost is drawn at the same smaller size as the building it stands for (R13).
+        let scale = factory.buildingScale
+        let mesh = MeshResource.generateBox(width: Float(size.w) * scale, height: 0.08, depth: Float(size.h) * scale)
         let highlight = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: color)])
         let world = mapper.worldCenter(anchor: anchor, width: size.w, height: size.h)
         highlight.position = SIMD3(Float(world.x), 0.06, Float(world.y))
