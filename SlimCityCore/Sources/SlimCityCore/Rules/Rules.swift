@@ -17,9 +17,12 @@ public struct BadgeInstance: Equatable, Sendable, Identifiable {
 /// needs no code. A new predicate needs code (D8).
 public enum BadgeEvaluator {
     /// Badges for one building, highest priority first. Several can show.
-    public static func badges(for b: PlacedBuilding, hungry: Bool, data: GameData) -> [BadgeInstance] {
+    /// `stock` is the stockpile; without it the `starved` badge never shows.
+    public static func badges(
+        for b: PlacedBuilding, hungry: Bool, stock: ResourceBundle? = nil, data: GameData
+    ) -> [BadgeInstance] {
         data.badges
-            .filter { applies($0.id, b, hungry: hungry) }
+            .filter { applies($0.id, b, hungry: hungry, stock: stock) }
             .sorted { $0.priority > $1.priority }
             .map { BadgeInstance(id: $0.id, icon: $0.icon, priority: $0.priority, reason: $0.reason, opens: $0.opens) }
     }
@@ -28,19 +31,22 @@ public enum BadgeEvaluator {
     public static func all(in state: CityState, hungry: Bool, data: GameData) -> [UUID: [BadgeInstance]] {
         var result: [UUID: [BadgeInstance]] = [:]
         for b in state.buildings {
-            let list = badges(for: b, hungry: hungry, data: data)
+            let list = badges(for: b, hungry: hungry, stock: state.wallet, data: data)
             if !list.isEmpty { result[b.id] = list }
         }
         return result
     }
 
-    private static func applies(_ id: String, _ b: PlacedBuilding, hungry: Bool) -> Bool {
+    private static func applies(_ id: String, _ b: PlacedBuilding, hungry: Bool, stock: ResourceBundle?) -> Bool {
         switch id {
         case "ready":
             return b.status == .ready || b.scaffold?.ready == true
         case "needsWorkers":
             guard let s = b.scaffold else { return false }
             return !s.ready && b.status != .ready && s.workers == 0
+        case "starved":
+            guard let s = b.scaffold, let stock, b.status != .ready else { return false }
+            return !ScaffoldStatus.waitingOn(s, stock: stock).isEmpty
         case "needsFood":
             return hungry && b.status == .open && b.stationed > 0
         default:

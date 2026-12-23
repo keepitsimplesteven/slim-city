@@ -47,30 +47,50 @@ public enum FoodService {
         let walked = max(0, Int((now.timeIntervalSince(food.lastFoodAt) / interval).rounded(.down)))
         let maxIntervals = Int(Double(data.earning.catchUpDays) * 86_400 / interval)
         let skipped = max(0, walked - maxIntervals)
-        let needPerInterval = intervalNeed(state, data: data)
-        let penaltyOn = data.hooks["foodPenalty"]?.on == true
+        let origin = food.lastFoodAt
 
         for k in (skipped + 1)..<max(skipped + 1, walked + 1) {
-            let end = food.lastFoodAt.addingTimeInterval(Double(k) * interval)
-            let have = state.wallet[.food]
-            let eaten = min(have, needPerInterval)
-            state.wallet = state.wallet - ResourceBundle(food: eaten)
-            report.eaten += eaten
-            report.intervals += 1
-            if eaten < needPerInterval {
-                report.shortage = true
-                if food.graceStartedAt == nil {
-                    food.graceStartedAt = end
-                    report.graceStarted = true
-                } else if let start = food.graceStartedAt,
-                          end >= start.addingTimeInterval(Double(data.people.graceDays) * 86_400), penaltyOn {
-                    report.penaltyDue = true
-                }
-            } else {
-                food.graceStartedAt = nil
-            }
+            let end = origin.addingTimeInterval(Double(k) * interval)
+            let one = step(interval: end, state: state, food: food, data: data)
+            state = one.state
+            food = one.food
+            report.eaten += one.report.eaten
+            report.intervals += one.report.intervals
+            report.shortage = report.shortage || one.report.shortage
+            report.graceStarted = report.graceStarted || one.report.graceStarted
+            report.penaltyDue = report.penaltyDue || one.report.penaltyDue
         }
-        food.lastFoodAt = food.lastFoodAt.addingTimeInterval(Double(walked) * interval)
+        food.lastFoodAt = origin.addingTimeInterval(Double(walked) * interval)
+        return (state, food, report)
+    }
+
+    /// One interval that ends at `end`: people eat what the wallet has, up to
+    /// their need. Starts, keeps or ends the grace day. Sets `lastFoodAt` to `end`.
+    public static func step(
+        interval end: Date, state: CityState, food: FoodState, data: GameData
+    ) -> (state: CityState, food: FoodState, report: FoodReport) {
+        var state = state
+        var food = food
+        var report = FoodReport()
+        let need = intervalNeed(state, data: data)
+        let eaten = min(state.wallet[.food], need)
+        state.wallet = state.wallet - ResourceBundle(food: eaten)
+        report.eaten = eaten
+        report.intervals = 1
+        if eaten < need {
+            report.shortage = true
+            if food.graceStartedAt == nil {
+                food.graceStartedAt = end
+                report.graceStarted = true
+            } else if let start = food.graceStartedAt,
+                      end >= start.addingTimeInterval(Double(data.people.graceDays) * 86_400),
+                      data.hooks["foodPenalty"]?.on == true {
+                report.penaltyDue = true
+            }
+        } else {
+            food.graceStartedAt = nil
+        }
+        food.lastFoodAt = end
         return (state, food, report)
     }
 
