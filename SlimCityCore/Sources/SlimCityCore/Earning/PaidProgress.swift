@@ -32,8 +32,10 @@ public struct PaidProgress: Equatable, Codable, Sendable {
     @discardableResult
     public mutating func recordGoal(_ goal: Decimal, source: Source, day: DayKey) -> Decimal {
         let key = PaidKey(source: source, day: day)
-        if let existing = goals[key] { return existing }
-        goals[key] = goal
+        if let existing = goals[key], existing > 0 { return existing }
+        // A goal of 0 means Health had nothing yet (not asked, or the watch has not synced).
+        // Never fix it for the day: the day would pay nothing and show empty rings for good.
+        if goal > 0 { goals[key] = goal }
         return goal
     }
 }
