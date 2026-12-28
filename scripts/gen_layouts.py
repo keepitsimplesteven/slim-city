@@ -19,6 +19,8 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "art", "layouts")
 SIDE_TURN = {"east": 0, "south": -90, "west": 180, "north": 90}
+FENCE_EDGE = 1.45        # farm fence rail distance from the model center (tile edge is 1.5)
+FENCE_OFFSET = 0.4625    # rail center offset from the Kenney fence piece origin (slab at x 0.425..0.5)
 
 
 class Layout:
@@ -148,14 +150,16 @@ def farm():
     poles = L.poles("pole", 1, 1, 4, 4, 1)                  # 4
     walls = L.ring_walls("w", 1, 1, 4, 4, 0, farm_walls)    # 16
     roofs = L.roofs("roof", 1, 1, 4, 4, 1)                  # 4
+    # Kenney fence pieces are a 1-tile slab on the +x edge of the piece (x 0.425..0.5), like the walls, so
+    # the origin is NOT the rail. FENCE_OFFSET moves the origin so the rail itself sits FENCE_EDGE from center.
     fence = []
     for k in range(3):
-        x = -1 + k + 0.5
-        fence.append(L.add(f"fence_n{k}", "fence", x, 0, -1.5 + 0.05, 90, 1.0))
-        fence.append(L.add(f"fence_s{k}", "fence-gate" if k == 1 else "fence", x, 0, 1.5 - 0.05, 90, 1.0))
-        z = -1 + k + 0.5
-        fence.append(L.add(f"fence_w{k}", "fence", -1.5 + 0.05, 0, z, 0, 1.0))
-        fence.append(L.add(f"fence_e{k}", "fence", 1.5 - 0.05, 0, z, 0, 1.0))
+        t = -1 + k                                          # tile centers on each side: -1, 0, 1
+        fence.append(L.add(f"fence_n{k}", "fence", t, 0, -FENCE_EDGE + FENCE_OFFSET, SIDE_TURN["north"], 1.0))
+        fence.append(L.add(f"fence_s{k}", "fence-gate" if k == 1 else "fence", t, 0, FENCE_EDGE - FENCE_OFFSET,
+                           SIDE_TURN["south"], 1.0))
+        fence.append(L.add(f"fence_w{k}", "fence", -FENCE_EDGE + FENCE_OFFSET, 0, t, SIDE_TURN["west"], 1.0))
+        fence.append(L.add(f"fence_e{k}", "fence", FENCE_EDGE - FENCE_OFFSET, 0, t, SIDE_TURN["east"], 1.0))
     cart = [L.add("cart", "cart", 1.0, 0, 1.0, 20, 0.5)]
     L.save([base + poles, base + walls[:8] + poles + fence[:4], walls + roofs[:2] + fence, walls + roofs + fence + cart])
 
