@@ -38,7 +38,7 @@ struct BuildingSheetView: View {
                 Button("Cancel build", role: .destructive) { viewModel.cancelConstruction(id) }
                 Button("Keep building", role: .cancel) {}
             } message: {
-                Text("You get every resource back. Progress so far is lost.")
+                Text("What is on this build goes back to your stockpile.")
             }
         } else {
             Text("That building is gone.").padding()
@@ -62,15 +62,17 @@ struct BuildingSheetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         RingView(progress: ringProgress(s, type)).frame(width: 28, height: 28)
-                        Text("\(type.rawValue.capitalized): \(s.gathered.display(type)) of \(s.cost.display(type))")
+                        Text("\(viewModel.data.rule(for: type)?.displayName ?? type.rawValue.capitalized): \(s.gathered.display(type)) of \(s.cost.display(type))")
                     }
                 }
             }
-            // Plain status line and causes log; slice f lays them out properly.
-            let status = viewModel.scaffoldStatus(s)
-            if let line = status.line { Text(line).font(.footnote).foregroundStyle(.secondary) }
-            ForEach(viewModel.recentCauses(for: id), id: \.self) { cause in
-                Text(cause).font(.caption2).foregroundStyle(.secondary)
+            if let line = viewModel.scaffoldStatus(s).line { Text(line).font(.subheadline) }
+            let causes = viewModel.recentCauses(for: id)
+            if !causes.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Latest").font(.caption.bold())
+                    ForEach(causes, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                }
             }
             HStack {
                 Text("Workers: \(s.workers)")

@@ -23,6 +23,10 @@ public final class BuildingEntityFactory {
     /// Height of the primitive placeholder box, in world units.
     public let placeholderHeight: Float
 
+    /// Buildings are drawn at this fraction of their footprint, about its center
+    /// (R13, `art.buildingScale`). Footprints, grid math and hit areas do not change.
+    public var buildingScale: Float = 1
+
     private var templates: [String: Entity] = [:]
 
     public init(bundle: Bundle = .main, placeholderHeight: Float = 0.6) {
@@ -57,6 +61,7 @@ public final class BuildingEntityFactory {
             showOnly(stage: stage, in: model)
             container.addChild(model)
             container.name = "building:\(modelName)"
+            container.scale = SIMD3(repeating: buildingScale)
             return container
         }
         return primitiveEntity(for: modelName, footprint: footprint)
@@ -78,7 +83,9 @@ public final class BuildingEntityFactory {
 
     /// The shared scaffold, sized to the footprint and tinted by progress (R25.3).
     public func scaffoldEntity(for definition: BuildingDefinition, progress: Double) -> Entity {
-        SharedScaffold.make(footprint: definition.footprint, progress: progress)
+        let scaffold = SharedScaffold.make(footprint: definition.footprint, progress: progress)
+        scaffold.scale = SIMD3(repeating: buildingScale)
+        return scaffold
     }
 
     private func showOnly(stage: Int, in root: Entity) {
@@ -99,7 +106,12 @@ public final class BuildingEntityFactory {
         // Sit the box on the ground plane (its origin is its center).
         entity.position = SIMD3(0, placeholderHeight / 2, 0)
         entity.name = "building:\(modelName):primitive"
-        return entity
+        // Wrap it so the scale pivots at the ground, not at the box's middle.
+        let container = Entity()
+        container.addChild(entity)
+        container.name = "building:\(modelName):container"
+        container.scale = SIMD3(repeating: buildingScale)
+        return container
     }
 
     /// Stable hue from a model name, so "house"/"farm"/"market" differ.

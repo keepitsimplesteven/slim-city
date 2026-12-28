@@ -210,6 +210,17 @@ public final class CityViewModel {
 
     public func dismissOvernight() { overnight = nil }
 
+    /// The "While you were away" text for the daily summary sheet, or nil.
+    public var overnightView: OvernightView? {
+        overnight.map { OvernightView.make($0, data: data, calendar: calendar) }
+    }
+
+    /// True when no more scaffolds may open, so the build menu says why (R1).
+    /// Never in instant mode, which has no cap.
+    public var scaffoldCapReached: Bool {
+        constructionMode == .timed && Placement.openScaffolds(in: state) >= data.construction.maxOpenScaffolds
+    }
+
     private func resourceProgress(_ type: ResourceType) -> Decimal {
         guard let rule = data.rule(for: type) else { return 0 }
         return paid.paidAmount(rule.source, todayKey)
@@ -554,9 +565,14 @@ public final class CityViewModel {
             lastOpenedDay = report.lastOpenedDay
             if let rings = report.todayRings { todayRings = rings }
             if report.rolledOver { overnight = report.overnight }
+            let showOvernight = report.rolledOver && report.overnight != nil
             log = report.log
             noteCollected(report)
-            if !report.collected.isEmpty {
+            if showOvernight {
+                // The overnight card already lists everything earned, so it replaces the collected modal.
+                collected = nil
+                if !router.isBlocked { router.present(.dailySummary) }
+            } else if !report.collected.isEmpty {
                 if data.hud.payoutForm == "minimal" {
                     mergeFloating(report.collected.gained, at: report.at)
                 } else {

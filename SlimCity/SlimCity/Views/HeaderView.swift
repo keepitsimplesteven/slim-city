@@ -46,7 +46,13 @@ struct HeaderView: View {
         let plus = model.floatingGains.display(type)
         return Button { router.present(.resourcePopover(type)) } label: {
             HStack(spacing: 2) {
-                ResourceIcon(type: type, data: viewModel.data)
+                ZStack {
+                    if let ring = viewModel.resourceRing(type) {
+                        ResourceRingView(model: ring, color: ResourceRingView.defaultColor(type))
+                    }
+                    ResourceIcon(type: type, data: viewModel.data, size: 14)
+                }
+                .frame(width: 24, height: 24)
                 Text("\(model.wallet[type] ?? 0)")
                 if plus > 0 { Text("+\(plus)").font(.caption) }
             }
@@ -102,6 +108,43 @@ struct HeaderView: View {
         Binding(
             get: { router.current == route },
             set: { if !$0, router.current == route { router.dismiss() } })
+    }
+}
+
+/// A ring around a resource icon, mirroring today's watch ring (R11). Lap 1 is
+/// the outer ring, lap 2 an inner ring; a full second lap is the daily max. Old
+/// numbers draw faint. Slot only: colors default to the watch's red, green and
+/// blue; thickness and style are decided in prototype rounds.
+struct ResourceRingView: View {
+    let model: ResourceRingModel
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            lap(model.lap1, inset: 0)
+            if model.lap2 > 0 { lap(model.lap2, inset: 4) }
+        }
+        .opacity(model.stale ? 0.4 : 1)
+        .accessibilityLabel(model.dailyMax ? "Daily max" : "\(Int(model.lap1 * 100))% of ring")
+    }
+
+    private func lap(_ progress: Double, inset: CGFloat) -> some View {
+        ZStack {
+            Circle().inset(by: inset).stroke(color.opacity(0.2), lineWidth: 2.5)
+            Circle().inset(by: inset).trim(from: 0, to: progress)
+                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+
+    /// Food = move (red), wood = exercise (green), stone = stand (blue).
+    static func defaultColor(_ type: ResourceType) -> Color {
+        switch type {
+        case .food: return .red
+        case .wood: return .green
+        case .stone: return .blue
+        case .gold: return .yellow
+        }
     }
 }
 

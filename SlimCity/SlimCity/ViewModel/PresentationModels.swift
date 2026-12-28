@@ -346,6 +346,49 @@ public enum CauseText {
     }
 }
 
+// MARK: - While you were away (R10)
+
+/// The text of the overnight card. Plain lines, no styling.
+public struct OvernightView: Equatable, Sendable {
+    public static let title = "While you were away"
+    /// One line per scaffold: what came from workouts, what from stock, and when it finished.
+    public let scaffolds: [String]
+    /// What no scaffold could take, or nil.
+    public let stockLine: String?
+    /// What each day paid, oldest first.
+    public let days: [String]
+
+    public static func make(_ report: OvernightReport, data: GameData, calendar: Calendar) -> OvernightView {
+        let time = DateFormatter()
+        time.locale = Locale(identifier: "en_US_POSIX")
+        time.calendar = calendar
+        time.timeZone = calendar.timeZone
+        time.dateFormat = "HH:mm"
+        let lines = report.scaffolds.map { line -> String in
+            let name = data.catalog.definition(for: line.definitionID)?.displayName ?? line.definitionID
+            var parts: [String] = []
+            if let earned = list(line.earned, data: data) { parts.append("+\(earned) from workouts") }
+            if let pulled = list(line.pulled, data: data) { parts.append("\(pulled) from stock") }
+            if let at = line.readyAt { parts.append("ready at \(time.string(from: at))") }
+            return "\(name): " + parts.joined(separator: ", ")
+        }
+        let stock = list(report.toStockpile, data: data).map { "To the stockpile: \($0)" }
+        let days = report.dayPayouts.map { payout -> String in
+            "\(payout.day.month)/\(payout.day.day): " + (list(payout.amount, data: data) ?? "under 1 of each")
+        }
+        return OvernightView(scaffolds: lines, stockLine: stock, days: days)
+    }
+
+    /// "10 Wood, 3 Gold", whole numbers, or nil when every amount is under 1.
+    static func list(_ bundle: ResourceBundle, data: GameData) -> String? {
+        let parts = ResourceType.allCases.compactMap { type -> String? in
+            let n = bundle.display(type)
+            return n > 0 ? "\(n) \(data.rule(for: type)?.displayName ?? type.rawValue.capitalized)" : nil
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+}
+
 // MARK: - Resource rings (R11)
 
 /// One header ring: food = move, wood = exercise, stone = stand. Lap 1 fills to

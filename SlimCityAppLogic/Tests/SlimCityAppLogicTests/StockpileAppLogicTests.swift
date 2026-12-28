@@ -399,4 +399,71 @@ struct StockpileViewModelTests {
         #expect(newDay?.lap1 == 0 && newDay?.dailyMax == false && newDay?.stale == true)
         #expect(ResourceRingModel.make(.food, rings: nil, today: today, now: t0, data: data)?.lap1 == 0)
     }
+
+    // MARK: slice f: overnight card, cap message
+
+    /// A report with a real overnight section: a farm scaffold fed by stock and a workout.
+    private func overnightReport(_ vm: CityViewModel) -> SyncReport {
+        let farm = PlacedBuilding(
+            definitionID: "farm", anchor: GridPosition(column: -4, row: -4), status: .scaffold,
+            scaffold: Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 20), workers: 1))
+        let start = CityState(wallet: ResourceBundle(wood: 100), buildings: [farm])
+        let events = [EarnEvent(time: t0.addingTimeInterval(-3600), resource: .stone, amount: 5, day: today)]
+        let from = t0.addingTimeInterval(-30 * 3600)
+        let replay = ConstructionReplay.run(start, events: events, food: FoodState(lastFoodAt: from), from: from, to: t0, data: data)
+        let overnight = OvernightReport.make(events: events, replay: replay)
+        let result = SyncResult(events: events, paid: vm.paid, payout: ResourceBundle(stone: 5), capReached: [], at: t0)
+        return SyncReport(
+            state: vm.state, paid: vm.paid, food: replay.food, foodReport: replay.foodReport, result: result,
+            log: vm.log, at: t0,
+            collected: CollectedPayload(gained: ResourceBundle(stone: 5), foodEaten: 0, capReached: [], sinceLast: 60),
+            rolledOver: true, overnight: overnight, lastOpenedDay: today)
+    }
+
+    @Test("a roll-over sync opens the daily summary with the overnight card instead of the collected modal")
+    func overnightShows() throws {
+        let vm = try makeVM()
+        vm.handle(.synced(overnightReport(vm)))
+        #expect(vm.router.current == .dailySummary)
+        #expect(vm.collected == nil)
+        #expect(vm.overnightView?.scaffolds.count == 1)
+        vm.dismissOvernight()
+        #expect(vm.overnightView == nil)
+    }
+
+    @Test("the overnight text names the building, the sources, the ready time and the day")
+    func overnightText() throws {
+        let vm = try makeVM()
+        let report = try #require(overnightReport(vm).overnight)
+        let text = OvernightView.make(report, data: data, calendar: utc)
+        // 20 wood at 1.25 an hour is ready 16 hours after the start, which is 06:00 the day before.
+        #expect(text.scaffolds == ["Farm: 20 Wood from stock, ready at 22:00"])
+        #expect(text.stockLine == "To the stockpile: 5 Stone")
+        #expect(text.days == ["3/15: 5 Stone"])
+        #expect(OvernightView.title == "While you were away")
+    }
+
+    @Test("a sync with no roll-over still shows the collected modal")
+    func noRolloverModal() throws {
+        let vm = try makeVM()
+        let payload = CollectedPayload(gained: ResourceBundle(food: 10), foodEaten: 0, capReached: [], sinceLast: 60)
+        let result = SyncResult(events: [], paid: vm.paid, payout: payload.gained, capReached: [], at: t0)
+        vm.handle(.synced(SyncReport(
+            state: vm.state, paid: vm.paid, food: FoodState(lastFoodAt: t0), foodReport: FoodReport(), result: result,
+            log: vm.log, at: t0, collected: payload)))
+        #expect(vm.router.current == .collected(payload))
+    }
+
+    @Test("the build menu says why when the scaffold cap is reached, and not in instant mode")
+    func capFlag() throws {
+        let vm = try makeVM()
+        #expect(!vm.scaffoldCapReached)
+        place(vm, "house", -4, -4)
+        place(vm, "house", -2, -4)
+        place(vm, "house", 2, -4)
+        #expect(vm.scaffoldCapReached)
+        vm.setInstantBuild(true)
+        #expect(!vm.scaffoldCapReached)
+        vm.setInstantBuild(false)
+    }
 }
