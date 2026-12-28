@@ -162,4 +162,23 @@ public enum EarningEngine {
         if sum <= 0 { return samples.map { ($0.start, new / Decimal(samples.count)) } }
         return samples.map { ($0.start, new * $0.value / sum) }
     }
+
+    #if DEBUG
+    /// Debug income (R29): `fraction` of every ring, priced like real progress at
+    /// `time`, but with no cap, no paid progress and no goal. The events go to
+    /// `ConstructionReplay` like real ones; they never touch `PaidProgress`.
+    public static func debugEvents(
+        fraction: Decimal, at time: Date, day: DayKey, log: StateLog, data: GameData
+    ) -> [EarnEvent] {
+        guard fraction > 0 else { return [] }
+        let at = log.state(at: time)
+        return ResourceType.allCases.compactMap { type in
+            guard let rule = data.rule(for: type) else { return nil }
+            let adds = EffectsEngine.adds(target: type.rawValue, in: at, catalog: data.catalog)
+            let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: at, catalog: data.catalog)
+            let amount = (rule.base + adds) * fraction * multiplier
+            return amount > 0 ? EarnEvent(time: time, resource: type, amount: amount, day: day) : nil
+        }
+    }
+    #endif
 }

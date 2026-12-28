@@ -32,7 +32,7 @@ final class AppContainer {
     /// The fake Health feed for DEBUG builds (R17.4).
     let fakeFeed = FakeHealthProvider()
     private(set) var useFakeFeed = false
-    var debugActions: DebugActions? { DebugActions(feed: fakeFeed) }
+    var debugActions: DebugActions? { DebugActions(feed: fakeFeed, viewModel: cityViewModel) }
     /// The last stress-scene measurement, for the debug panel.
     private(set) var stressResult = ""
     #endif
