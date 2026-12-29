@@ -2,7 +2,7 @@
 type: grilling
 status: open
 blocked-by: [03]
-claimed: 
+claimed: kiss-agent
 ---
 
 # Distance and connection bonus
