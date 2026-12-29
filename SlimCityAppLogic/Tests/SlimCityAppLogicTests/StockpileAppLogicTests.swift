@@ -186,6 +186,16 @@ struct StockpileSyncTests {
         #expect(second.overnight == nil)
     }
 
+    @Test("a sync that gained nothing is empty, even with food eaten or a daily max mark")
+    func emptyCollected() {
+        let quiet = CollectedPayload(gained: .zero, foodEaten: 3, capReached: [.food], sinceLast: 60)
+        #expect(quiet.isEmpty)
+        let dust = CollectedPayload(gained: ResourceBundle(wood: Decimal(string: "0.4")!), foodEaten: 0, capReached: [], sinceLast: 60)
+        #expect(dust.isEmpty)
+        let real = CollectedPayload(gained: ResourceBundle(wood: 2), foodEaten: 0, capReached: [], sinceLast: 60)
+        #expect(!real.isEmpty)
+    }
+
     @Test("the very first sync never rolls over")
     func firstSyncNoRoll() async throws {
         let r = try rig()

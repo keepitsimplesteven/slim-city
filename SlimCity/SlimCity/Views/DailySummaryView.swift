@@ -24,7 +24,9 @@ struct DailySummaryView: View {
                     ResourceIcon(type: row.resource, data: viewModel.data)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(row.ring) feeds \(row.resourceName)").bold()
-                        Text("\(row.ringPercent)% of \(row.maxPercent)% daily max")
+                        Text(row.maxPercent > 0
+                             ? "\(row.ringPercent)% of \(row.maxPercent)% daily max"
+                             : "\(row.ringPercent)% of the goal, no daily max")
                         Text(row.maxReached
                              ? "Daily max reached. \(row.collectedToday) collected today."
                              : "\(row.collectedToday) collected today")

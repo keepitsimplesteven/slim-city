@@ -32,6 +32,20 @@ public enum EffectsEngine {
         return product
     }
 
+    /// The multipliers for a target, split in two: those that repeat per stationed
+    /// person (the workers' bonus) and the rest. Their product is `multiplier`.
+    public static func multiplierParts(
+        target: String, in state: CityState, catalog: BuildingCatalog
+    ) -> (perPerson: Decimal, other: Decimal) {
+        var perPerson: Decimal = 1, other: Decimal = 1
+        for (effect, persons) in applied(target: target, in: state, catalog: catalog) where effect.kind == .multiply {
+            for _ in 0..<persons {
+                if effect.perPerson { perPerson *= effect.amount } else { other *= effect.amount }
+            }
+        }
+        return (perPerson, other)
+    }
+
     /// How many people a building can hold: its definition plus `capacity` adds.
     public static func capacity(of building: PlacedBuilding, in state: CityState, catalog: BuildingCatalog) -> Int {
         guard let def = catalog.definition(for: building.definitionID) else { return 0 }

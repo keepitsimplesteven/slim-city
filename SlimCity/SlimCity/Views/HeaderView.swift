@@ -64,7 +64,11 @@ struct HeaderView: View {
         .popover(isPresented: binding(.resourcePopover(type))) {
             HStack(alignment: .top, spacing: 8) {
                 ResourceIcon(type: type, data: viewModel.data)
+                // The header limits text to one line; the popover needs all its lines.
                 Text(viewModel.resourcePopover(type).text)
+                    .lineLimit(nil)
+                    .minimumScaleFactor(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding()
                 .presentationCompactAdaptation(.popover)
@@ -87,31 +91,26 @@ struct HeaderView: View {
 
     // MARK: Sync age
 
-    /// Tap = read Health again now (not just show the age). The icon spins while it runs; the age
-    /// popover opens after. It cannot make the watch push new data to the phone.
+    /// Tap = show how long ago the last sync was. It does not sync: the app reads Health on its
+    /// own, and it cannot make the watch push newer data. Old data adds a line to open Health.
     private var syncButton: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            Button {
-                Task {
-                    await viewModel.refreshNow()
-                    router.present(.syncPopover)
-                }
-            } label: {
-                Group {
-                    if viewModel.isRefreshing {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .opacity(viewModel.syncAgeOpacity(now: context.date))
-                    }
-                }
+            Button { router.present(.syncPopover) } label: {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .opacity(viewModel.syncAgeOpacity(now: context.date))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(viewModel.isRefreshing ? "Syncing" : "Refresh from Health")
+            .accessibilityLabel("Last synced")
             .popover(isPresented: binding(.syncPopover)) {
-                Text(viewModel.syncAgeText(now: context.date))
-                    .padding()
-                    .presentationCompactAdaptation(.popover)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(viewModel.syncAgeText(now: context.date))
+                    if let note = viewModel.syncNote { Text(note).font(.footnote) }
+                }
+                .lineLimit(nil)
+                .minimumScaleFactor(1)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding()
+                .presentationCompactAdaptation(.popover)
             }
         }
     }

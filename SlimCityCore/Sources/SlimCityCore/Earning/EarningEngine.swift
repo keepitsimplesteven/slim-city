@@ -95,6 +95,43 @@ public enum EarningEngine {
         return curve[min(workers, curve.count - 1)]
     }
 
+    /// Ring fractions that pay for a raw day total / goal. A resource with an
+    /// `overflowRate` pays 100% in full, then that share of the rest, with no max.
+    /// The others stop at `earning.cap`, with the optional overflow hook past it.
+    public static func progress(raw: Decimal, rule: ResourceRule, data: GameData, overflowOn: Bool = false) -> Decimal {
+        if let rate = rule.overflowRate { return min(raw, 1) + max(raw - 1, 0) * rate }
+        let cap = data.earning.cap
+        var progress = min(raw, cap)
+        if overflowOn, raw > cap {
+            let over = min(raw, data.earning.overflow.maxRaw) - cap
+            progress = cap + over * data.earning.overflow.rate
+        }
+        return progress
+    }
+
+    /// What a full ring (100%) pays with the buildings in `state`, and where it comes from:
+    /// (base + building bonus) x worker bonus x other bonus.
+    public struct Breakdown: Equatable, Sendable {
+        public let base: Decimal
+        public let buildingBonus: Decimal
+        public let workerMultiplier: Decimal
+        /// Multipliers that do not depend on people. 1 when there are none.
+        public let otherMultiplier: Decimal
+        public var total: Decimal { (base + buildingBonus) * workerMultiplier * otherMultiplier }
+    }
+
+    public static func breakdown(_ type: ResourceType, in state: CityState, data: GameData) -> Breakdown {
+        let parts = EffectsEngine.multiplierParts(target: type.rawValue, in: state, catalog: data.catalog)
+        return Breakdown(
+            base: data.rule(for: type)?.base ?? 0,
+            buildingBonus: EffectsEngine.adds(target: type.rawValue, in: state, catalog: data.catalog),
+            workerMultiplier: parts.perPerson, otherMultiplier: parts.other)
+    }
+
+    public static func dailyTotal(_ type: ResourceType, in state: CityState, data: GameData) -> Decimal {
+        breakdown(type, in: state, data: data).total
+    }
+
     /// Pays `ring total - already paid` per source and day, priced with the
     /// city as it was at each part's time. Returns events; it does not touch
     /// the wallet or any scaffold.
@@ -117,13 +154,8 @@ public enum EarningEngine {
             for type in ResourceType.allCases {
                 guard let rule = data.rule(for: type), rule.source == reading.source else { continue }
                 let raw = reading.total / reading.goal
-                let cap = data.earning.cap
-                var progress = min(raw, cap)
-                if overflowOn, raw > cap {
-                    let over = min(raw, data.earning.overflow.maxRaw) - cap
-                    progress = cap + over * data.earning.overflow.rate
-                }
-                if raw >= cap, reading.day == today { capReached.insert(type) }
+                let progress = self.progress(raw: raw, rule: rule, data: data, overflowOn: overflowOn)
+                if let cap = data.dailyCap(for: type), raw >= cap, reading.day == today { capReached.insert(type) }
 
                 let key = PaidKey(source: reading.source, day: reading.day)
                 let new = progress - (paid.paid[key] ?? 0)
