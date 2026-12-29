@@ -38,3 +38,12 @@ What is the terrain? Decide: the tile types (starting with plains, woods, mounta
 **Code.** `SlimCityCore` gets a `Terrain` type and a new `PlacementError.terrain` case. This is the one allowed change to the frozen API for this map. Everything else stays frozen.
 
 **Existing saves.** Not wiped. Buildings already on woods or mountains stay put and get no bonus. Any move follows the new rules.
+
+## Amendment from ticket 02 (2026-12-28)
+
+- **Four tile types, not three:** plains (`P`), woods (`W`), mountains (`M`), fields (`F`). The owner added fields so farms are placed on purpose.
+- **Fields take only farms.** A Farm may also stand on plains, where it adds nothing.
+- **Correction:** the text above said plains give no bonus to anything. The right rule is that each producer's bonus comes from its own terrain: farm from fields, Lumber mill from woods, Quarry from mountains. Plains give no bonus.
+- **Zero overlap is legal** (ticket 02). Placement is limited only by which terrain each building may stand on.
+- **Start area:** the center 8x8 needs fields with room for a 3x3 Farm, as well as woods, mountains and plains.
+- **Restrictions may go:** the owner may remove the terrain restrictions after play tests.

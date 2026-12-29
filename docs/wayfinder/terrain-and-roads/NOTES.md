@@ -34,3 +34,25 @@ q8: yes, for now
 ## Ticket 01 grilling, round 2 answers (2026-12-28)
 
 Yes to all, use your recommendations
+
+## Ticket 02 grilling answers (2026-12-28)
+
+Round 1:
+q1: yes, might rethink this later but this is a good start
+q2: Let's actually make this the additive bonus. Instead of being the flat 10 or whatever, it should be like +10 per tile on relevant terrain. Use This makes farms lobsided since they'll always be fully on plains, but that can be tweaked later. One thought is to add a "fields" terrain so that farms also need to be placed intentionally
+q3: yes
+q4: max of what? This is different now with q2, just have it be a flat additive bonus per overlapping tile
+q5: yes, similar to how workers are assigned it collects based on how many overlapping tiles there are when the sync happens
+q6: Yes, I think. This can potentially take over the current flat bonus when you place a building. Though this number will likely be modifiable when upgrades come along
+
+Round 2:
+q1: Make it 0 when you place it, farms +2 per tile, lumber +1 per tile, quarry .5 per tile
+q2: No, that's not how it works, the base value is what you earn when there's nothing placed. A building with no matching terrain will just not increase that base number. The worker multiplier is applied to the sum of that base number plus all buildings' terrain bonuses
+q3: yes
+q4: No, add fields as terrain
+q5: yes
+
+Round 3:
+Q1: yes
+q2: yes
+q3: For now yes, depending how playtesting goes I may remove the restrictions
