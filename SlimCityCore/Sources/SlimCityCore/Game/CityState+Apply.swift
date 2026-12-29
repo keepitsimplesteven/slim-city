@@ -16,8 +16,10 @@ extension CityState {
                 if case .upgrade = b.scaffold?.target {
                     b.scaffold?.ready = true
                 } else {
-                    b.status = .ready
+                    // A finished new building opens on its own (R11): no ready state, no tap.
                     b.costPaid = b.scaffold?.cost ?? b.costPaid
+                    b.status = .open
+                    b.scaffold = nil
                 }
             }
         case .opened(let id):

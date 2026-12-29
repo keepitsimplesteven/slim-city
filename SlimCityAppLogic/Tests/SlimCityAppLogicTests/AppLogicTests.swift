@@ -318,7 +318,7 @@ struct LiveSyncCoordinatorTests {
         r.fake.set(halfRingDay())
         guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
         #expect(report.readyIDs == [house.id])
-        #expect(report.state.building(house.id)?.status == .ready)
+        #expect(report.state.building(house.id)?.status == .open)
         #expect(try r.store.logEntries().contains { $0.change == .ready(id: house.id) })
         #expect(NotificationPlanner.kinds(for: report).contains(.buildReady))
     }
@@ -474,10 +474,10 @@ struct CityViewModelTests {
         vm.confirmPlacement()
         #expect(!vm.needsFirstRun)
         let hall = vm.state.buildings[0]
-        #expect(hall.status == .ready)
+        #expect(hall.status == .open)
         #expect(vm.state.wallet == ResourceBundle(wood: 30, gold: 100))
         #expect(vm.preview == nil)
-        #expect(vm.badges[hall.id]?.map(\.id) == ["ready"])
+        #expect((vm.badges[hall.id] ?? []).isEmpty)
     }
 
     @Test("the first Hall starts a hint: go exercise")
