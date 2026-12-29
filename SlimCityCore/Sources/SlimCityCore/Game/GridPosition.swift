@@ -13,3 +13,11 @@ public struct GridPosition: Equatable, Codable, Sendable, Hashable {
         self.row = row
     }
 }
+
+extension GridPosition {
+    /// The four cells that share an edge with this one.
+    public var edgeNeighbors: [GridPosition] {
+        [GridPosition(column: column + 1, row: row), GridPosition(column: column - 1, row: row),
+         GridPosition(column: column, row: row + 1), GridPosition(column: column, row: row - 1)]
+    }
+}

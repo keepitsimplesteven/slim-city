@@ -516,7 +516,7 @@ struct CityViewModelTests {
         vm.tapCell(GridPosition(column: 2, row: 2))
         #expect(vm.preview?.anchor == GridPosition(column: 2, row: 2))
         #expect(vm.preview?.isValid == true)
-        vm.tapCell(GridPosition(column: 3, row: 3))
+        vm.tapCell(GridPosition(column: 4, row: 4))
         #expect(vm.preview?.error == .outOfBounds)
         vm.confirmPlacement()                       // blocked: nothing happens
         #expect(vm.state.buildings.count == 1)

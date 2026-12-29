@@ -17,11 +17,11 @@ import Testing
 struct HooksTests {
     private let data = T.data
 
-    @Test("the five hooks of R30.2 are all listed, all false, each with a one-line note")
+    @Test("the hooks of R30.2 and the boosters stub are all listed, all false, each with a one-line note")
     func listed() {
         #expect(Set(data.hooks.keys) == [
             "foodPenalty", "neighborBonuses", "typedInFilter", "ringOverflow",
-            "minimalPayoutForm",
+            "minimalPayoutForm", "boosters",
         ])
         for (name, hook) in data.hooks {
             #expect(!hook.on, "\(name) must be off")

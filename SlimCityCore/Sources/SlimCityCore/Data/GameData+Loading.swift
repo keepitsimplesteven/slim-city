@@ -10,7 +10,7 @@ extension GameData {
     /// Hooks the file must list, all present (R30.2).
     public static let requiredHooks: Set<String> = [
         "foodPenalty", "neighborBonuses", "typedInFilter", "ringOverflow",
-        "minimalPayoutForm",
+        "minimalPayoutForm", "boosters",
     ]
     /// The Village Hall's catalog id. Its upgrade nodes are `hall.2` ... `hall.N`.
     public static let hallID = "hall"
@@ -67,7 +67,10 @@ extension GameData {
             if !(1...maxLevel).contains(b.unlockLevel) {
                 throw GameDataError.unlockLevelOutOfRange(building: b.id, level: b.unlockLevel)
             }
-            try validateEffects(b.effects + b.upgrades.flatMap(\.effects), in: b)
+            try validateEffects(b.effects + b.upgrades.flatMap(\.effects) + b.connectedEffects, in: b)
+            if let bonus = b.terrainBonus, ResourceType(rawValue: bonus.target) == nil || bonus.perTile < 0 {
+                throw GameDataError.invalidTerrainBonus(building: b.id)
+            }
             let upgradeIDs = Set(b.upgrades.map(\.id))
             for node in b.upgrades {
                 for id in node.needs + node.blocks where !upgradeIDs.contains(id) {
@@ -89,6 +92,8 @@ extension GameData {
             }
         }
 
+        try validateTerrain(maxLevel: maxLevel)
+
         for badge in badges where !Self.knownBadgeIDs.contains(badge.id) {
             throw GameDataError.unknownBadge(badge.id)
         }
@@ -103,6 +108,31 @@ extension GameData {
         for name in Self.requiredHooks.sorted() where hooks[name] == nil {
             throw GameDataError.missingHook(name)
         }
+    }
+
+    /// R1 and R9: the map is as large as the grid at the top Hall level, uses only
+    /// legend letters, keeps water in one body on the edge, and leaves room for the Hall.
+    private func validateTerrain(maxLevel: Int) throws {
+        let map = try TerrainMap(terrain)
+        let expected = Grid.side(grid, hallLevel: maxLevel)
+        if map.side != expected { throw GameDataError.terrainWrongSize(rows: map.side, expected: expected) }
+        try map.validateWater()
+        if !buildings.contains(where: { $0.id == connection.root }) {
+            throw GameDataError.unknownConnectionRoot(connection.root)
+        }
+        guard let hall = buildings.first(where: { $0.id == Self.hallID }) else { return }
+        let start = Grid.bounds(grid, hallLevel: 1)
+        let fits = (start.minRow...start.maxRow).contains { row in
+            (start.minColumn...start.maxColumn).contains { column in
+                let cells = Grid.cells(hall.footprint, anchor: GridPosition(column: column, row: row), rotation: 0)
+                return Grid.isInside(cells, start)
+                    && cells.allSatisfy { cell in
+                        guard let terrain = map.terrain(at: cell) else { return false }
+                        return hall.allowedTerrain.contains(terrain)
+                    }
+            }
+        }
+        if !fits { throw GameDataError.hallHasNoPlainsSpot }
     }
 
     private func validateConstruction() throws {

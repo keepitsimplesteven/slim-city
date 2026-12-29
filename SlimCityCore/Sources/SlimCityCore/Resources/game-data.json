@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "resources": {
     "food": {
       "displayName": "Food",
@@ -68,7 +68,7 @@
   },
   "logRetentionDays": 7,
   "grid": {
-    "start": 8,
+    "start": 10,
     "growthPerLevel": 1
   },
   "costGrowth": 1.2,
@@ -368,7 +368,11 @@
             "chimney"
           ]
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": []
     },
     {
       "id": "house",
@@ -589,7 +593,11 @@
             "chimney"
           ]
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": []
     },
     {
       "id": "farm",
@@ -793,7 +801,25 @@
             "cart"
           ]
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains",
+        "fields"
+      ],
+      "terrainBonus": {
+        "terrain": "fields",
+        "target": "food",
+        "perTile": 2
+      },
+      "connectedEffects": [
+        {
+          "kind": "multiply",
+          "target": "food",
+          "amount": 1.5,
+          "scope": "self",
+          "id": "farm.connected"
+        }
+      ]
     },
     {
       "id": "mill",
@@ -964,7 +990,25 @@
             "logs2"
           ]
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains",
+        "woods"
+      ],
+      "terrainBonus": {
+        "terrain": "woods",
+        "target": "wood",
+        "perTile": 1
+      },
+      "connectedEffects": [
+        {
+          "kind": "multiply",
+          "target": "wood",
+          "amount": 1.5,
+          "scope": "self",
+          "id": "mill.connected"
+        }
+      ]
     },
     {
       "id": "quarry",
@@ -1103,7 +1147,25 @@
             "lantern"
           ]
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains",
+        "mountains"
+      ],
+      "terrainBonus": {
+        "terrain": "mountains",
+        "target": "stone",
+        "perTile": 0.5
+      },
+      "connectedEffects": [
+        {
+          "kind": "multiply",
+          "target": "stone",
+          "amount": 1.5,
+          "scope": "self",
+          "id": "quarry.connected"
+        }
+      ]
     },
     {
       "id": "carpenter",
@@ -1140,7 +1202,11 @@
           [],
           []
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": []
     },
     {
       "id": "board",
@@ -1168,7 +1234,11 @@
           [],
           []
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": []
     },
     {
       "id": "market",
@@ -1197,7 +1267,11 @@
           [],
           []
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": []
     },
     {
       "id": "bank",
@@ -1265,7 +1339,19 @@
           [],
           []
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": [
+        {
+          "kind": "multiply",
+          "target": "gold",
+          "amount": 1.5,
+          "scope": "self",
+          "id": "bank.connected"
+        }
+      ]
     },
     {
       "id": "records",
@@ -1295,7 +1381,44 @@
           [],
           []
         ]
-      }
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": []
+    },
+    {
+      "id": "road",
+      "displayName": "Road",
+      "modelName": "road",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "baseCost": {
+        "wood": 3
+      },
+      "costGrowth": 1.1,
+      "unlockLevel": 2,
+      "workerCapacity": 0,
+      "effects": [],
+      "upgrades": [],
+      "featureId": null,
+      "art": {
+        "piecesPerTileSide": 2,
+        "parts": [],
+        "stages": [
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "allowedTerrain": [
+        "plains"
+      ],
+      "connectedEffects": [],
+      "instantBuild": true
     }
   ],
   "badges": [
@@ -1442,6 +1565,42 @@
     "minimalPayoutForm": {
       "on": false,
       "note": "Set true to show a small +N payout instead of the collected modal."
+    },
+    "boosters": {
+      "on": false,
+      "note": "Reserved for buildings that boost nearby buildings. No screens."
     }
+  },
+  "terrain": {
+    "legend": {
+      "P": "plains",
+      "W": "woods",
+      "M": "mountains",
+      "F": "fields",
+      "~": "water"
+    },
+    "rows": [
+      "PPPPPPPPPPPPPPPPPP",
+      "PPPPPPPPPPPPPMMMPP",
+      "PPPPWWWPPPPMMMMMPP",
+      "PPWWWWWWPPMMMMMMPP",
+      "PPWWWWWWPPMMMMMMPP",
+      "PPWWWWWWPPMMMMMMPP",
+      "PPWWWWWPPPPPMMMPPP",
+      "PPPWWWWPPPPPPPPPP~",
+      "PMPPPPPPPPPPPPPP~~",
+      "MMPPFFFFFPPPPPP~~~",
+      "MMPFFFFFFPPPPPPP~~",
+      "MMPFFFFFFPPPPPPPP~",
+      "PMPFFFFFFPPPPPPPPP",
+      "PPPFFFFFFPPPPPPPPP",
+      "PPPPFFFFPPPPPPPPPP",
+      "PPPPFFFPPPPWWWWPPP",
+      "PPPPPPPPPPWWWWWPPP",
+      "PPPPPPPPPPWWWWPPPP"
+    ]
+  },
+  "connection": {
+    "root": "hall"
   }
 }

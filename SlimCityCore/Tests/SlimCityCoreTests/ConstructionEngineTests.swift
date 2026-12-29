@@ -235,7 +235,7 @@ struct ConstructionEngineTests {
         #expect(turned.state.building(mill)?.anchor == GridPosition(column: 0, row: 1))
         #expect(turned.state.wallet == wallet)
         // Push it to the right edge so the turned 3-wide footprint no longer fits.
-        let edge = try ConstructionEngine.move(mill, to: GridPosition(column: 3, row: 0), in: s, data: data).state
+        let edge = try ConstructionEngine.move(mill, to: GridPosition(column: 4, row: 0), in: s, data: data).state
         #expect(throws: PlacementError.outOfBounds) { try ConstructionEngine.rotate(mill, in: edge, data: data) }
     }
 

@@ -135,12 +135,22 @@ public struct BuildingDefinition: Equatable, Codable, Sendable, Hashable, Identi
     /// Set for a building that opens a feature screen later. Empty in the MVP.
     public let featureId: String?
     public let art: BuildingArt
+    /// Terrain the footprint may stand on. Every cell must match one (R2).
+    public let allowedTerrain: [Terrain]
+    /// What it earns from its terrain, if anything (R3). Replaces a flat add.
+    public let terrainBonus: TerrainBonus?
+    /// Effects that apply only while the building is connected to the root (R6).
+    public let connectedEffects: [Effect]
+    /// Built at once: the stockpile pays and the building is open (R4.2).
+    public let instantBuild: Bool
 
     public init(
         id: String, displayName: String, modelName: String? = nil,
         footprint: Footprint, baseCost: ResourceBundle, costGrowth: Decimal? = nil,
         unlockLevel: Int = 1, workerCapacity: Int = 0, effects: [Effect] = [],
-        upgrades: [UpgradeNode] = [], featureId: String? = nil, art: BuildingArt = BuildingArt()
+        upgrades: [UpgradeNode] = [], featureId: String? = nil, art: BuildingArt = BuildingArt(),
+        allowedTerrain: [Terrain] = [.plains], terrainBonus: TerrainBonus? = nil,
+        connectedEffects: [Effect] = [], instantBuild: Bool = false
     ) {
         self.id = id
         self.displayName = displayName
@@ -154,6 +164,32 @@ public struct BuildingDefinition: Equatable, Codable, Sendable, Hashable, Identi
         self.upgrades = upgrades
         self.featureId = featureId
         self.art = art
+        self.allowedTerrain = allowedTerrain
+        self.terrainBonus = terrainBonus
+        self.connectedEffects = connectedEffects
+        self.instantBuild = instantBuild
+    }
+
+    /// New fields are optional in the data file and default as in `init`.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(String.self, forKey: .id),
+            displayName: try c.decode(String.self, forKey: .displayName),
+            modelName: try c.decodeIfPresent(String.self, forKey: .modelName),
+            footprint: try c.decode(Footprint.self, forKey: .footprint),
+            baseCost: try c.decode(ResourceBundle.self, forKey: .baseCost),
+            costGrowth: try c.decodeIfPresent(Decimal.self, forKey: .costGrowth),
+            unlockLevel: try c.decode(Int.self, forKey: .unlockLevel),
+            workerCapacity: try c.decode(Int.self, forKey: .workerCapacity),
+            effects: try c.decode([Effect].self, forKey: .effects),
+            upgrades: try c.decode([UpgradeNode].self, forKey: .upgrades),
+            featureId: try c.decodeIfPresent(String.self, forKey: .featureId),
+            art: try c.decode(BuildingArt.self, forKey: .art),
+            allowedTerrain: try c.decodeIfPresent([Terrain].self, forKey: .allowedTerrain) ?? [.plains],
+            terrainBonus: try c.decodeIfPresent(TerrainBonus.self, forKey: .terrainBonus),
+            connectedEffects: try c.decodeIfPresent([Effect].self, forKey: .connectedEffects) ?? [],
+            instantBuild: try c.decodeIfPresent(Bool.self, forKey: .instantBuild) ?? false)
     }
 
     public func upgrade(_ id: String) -> UpgradeNode? {
