@@ -598,3 +598,13 @@ Slice e (`terrain/e-app-logic`).
 27. **The first-ready hint is for upgrades only.** `CityViewModel` raises `firstReady` only when a finished build has a ready upgrade scaffold. Its text is back to the upgrade wording: "This upgrade is finished. Tap the ! to apply it." The finished-build notification (`buildReady`) still lists new buildings that finished and opened. Its wording is unchanged.
 28. **Placement stays on after a road.** The preview is rebuilt at the same anchor after the road is placed. It shows `overlap` until the player taps another cell. `cancelPlacement()` ends it. A road with too little wood shows `notEnoughResources` on the preview. Other buildings end placement as before.
 29. **Preview fields.** `PlacementPreview.illegalTerrainCells` lists footprint cells on terrain the building may not use (on the map only). `matchingTiles` is the bonus tile count for a producer, nil otherwise. `SheetModel.isConnected` is nil when the building has no connected effects. `SheetModel.terrainLine` reads "4 of 9 tiles on fields".
+
+Slice f (`terrain/f-app-views`).
+
+30. **The popover needed no view change.** `HeaderView` shows `ResourcePopoverModel.text` whole, so the new lines from slice e show as they are.
+31. **Terrain and edge marker are slots with placeholder looks.** `TerrainLayer` draws one flat tile per cell of the whole 18x18 map. Colors: plains the old ground green, woods dark green, mountains gray, fields yellow, water blue. These are placeholders so the map can be read. `EdgeMarker` draws four low brown walls around the Hall grid. The look of both is the owner's. The floor box now covers the whole map.
+32. **Preview.** Cells on terrain the building may not use get the same red tint as an invalid preview, in addition to the whole-footprint tint. The matching-tile count shows as plain text in `PlacementControls` ("6 tiles on woods").
+33. **Building card.** Two plain text lines: the terrain count and the connection state ("Connected to the Village Hall", "Not connected to the Village Hall"). The new-building "Open it" button is gone. A finished upgrade keeps it.
+34. **New message.** `PlacementError.terrain` reads "That cannot be built on this ground." Wording is the owner's to settle.
+35. **Badge icon.** The `link` badge icon maps to the system symbol `link`.
+36. **App build.** `xcodebuild` for the iOS Simulator (generic destination, no signing) succeeds on this slice, which also covers slices a to e in the app target. It compiles. Nothing was run.
