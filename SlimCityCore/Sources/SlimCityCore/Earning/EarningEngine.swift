@@ -111,6 +111,17 @@ public enum EarningEngine {
         // The daily max is about today, the newest day in the input. Older
         // catch-up days that hit the cap must not mark today's resources.
         let today = input.readings.map(\.day).max()
+        // Many samples share one city state. Build each state, and its rates, once.
+        var rates: [Int: [ResourceType: (adds: Decimal, multiplier: Decimal)]] = [:]
+        func rate(_ type: ResourceType, at time: Date) -> (adds: Decimal, multiplier: Decimal) {
+            let count = log.entryCount(upTo: time)
+            if let hit = rates[count]?[type] { return hit }
+            let at = log.state(afterEntries: count)
+            let adds = EffectsEngine.adds(target: type.rawValue, in: at, catalog: catalog)
+            let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: at, catalog: catalog)
+            rates[count, default: [:]][type] = (adds, multiplier)
+            return (adds, multiplier)
+        }
 
         for reading in input.readings {
             guard reading.goal > 0 else { continue }
@@ -130,9 +141,7 @@ public enum EarningEngine {
                 guard new > 0 else { continue }
 
                 for (time, part) in split(new, reading, input, typedInFilter) {
-                    let at = log.state(at: time)
-                    let adds = EffectsEngine.adds(target: type.rawValue, in: at, catalog: catalog)
-                    let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: at, catalog: catalog)
+                    let (adds, multiplier) = rate(type, at: time)
                     let amount = (rule.base + adds) * part * multiplier
                     guard amount > 0 else { continue }
                     events.append(EarnEvent(time: time, resource: type, amount: amount, day: reading.day))
