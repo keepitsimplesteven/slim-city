@@ -64,7 +64,11 @@ struct HeaderView: View {
         .popover(isPresented: binding(.resourcePopover(type))) {
             HStack(alignment: .top, spacing: 8) {
                 ResourceIcon(type: type, data: viewModel.data)
+                // The header limits text to one line; the popover needs all its lines.
                 Text(viewModel.resourcePopover(type).text)
+                    .lineLimit(nil)
+                    .minimumScaleFactor(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding()
                 .presentationCompactAdaptation(.popover)
@@ -102,6 +106,9 @@ struct HeaderView: View {
                     Text(viewModel.syncAgeText(now: context.date))
                     if let note = viewModel.syncNote { Text(note).font(.footnote) }
                 }
+                .lineLimit(nil)
+                .minimumScaleFactor(1)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding()
                 .presentationCompactAdaptation(.popover)
             }
