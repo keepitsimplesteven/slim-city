@@ -17,6 +17,7 @@ public enum Placement {
         }
         let cells = Grid.cells(definition.footprint, anchor: anchor, rotation: rotation)
         guard Grid.isInside(cells, Grid.bounds(data.grid, hallLevel: state.hallLevel)) else { throw .outOfBounds }
+        try checkTerrain(definition, cells: cells, data: data)
         for other in state.buildings where other.id != ignoring {
             guard let otherDef = data.catalog.definition(for: other.definitionID) else { continue }
             let otherCells = Grid.cells(otherDef.footprint, anchor: other.anchor, rotation: other.rotation)
@@ -24,6 +25,19 @@ public enum Placement {
         }
         if ignoring == nil {
             try checkFunding(cost: Pricing.cost(of: definition, in: state, data: data), in: state, data: data, mode: mode)
+        }
+    }
+
+    /// Every footprint cell must be on terrain the building allows (R2.3). A
+    /// building with no minimum overlap may stand wholly off its bonus terrain (R2.4).
+    private static func checkTerrain(
+        _ definition: BuildingDefinition, cells: [GridPosition], data: GameData
+    ) throws(PlacementError) {
+        let map = data.terrainMap
+        for cell in cells {
+            guard let terrain = map.terrain(at: cell), definition.allowedTerrain.contains(terrain) else {
+                throw .terrain
+            }
         }
     }
 

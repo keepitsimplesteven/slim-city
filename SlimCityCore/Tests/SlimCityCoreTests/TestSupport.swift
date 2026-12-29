@@ -3,7 +3,14 @@ import Foundation
 
 /// Shared helpers for tests.
 enum T {
-    static let data: GameData = { try! GameData.load() }()
+    /// The real data file, with the real terrain layout.
+    static let realData: GameData = { try! GameData.load() }()
+    /// The real data with an all-plains map, so tests of other rules can stand anywhere.
+    static let data: GameData = {
+        let side = Grid.side(realData.grid, hallLevel: realData.hallMaxLevel)
+        let rows = Array(repeating: String(repeating: "P", count: side), count: side)
+        return GameData(replacingTerrain: TerrainRules(legend: realData.terrain.legend, rows: rows), of: realData)
+    }()
     static let catalog: BuildingCatalog = data.catalog
 
     static func building(

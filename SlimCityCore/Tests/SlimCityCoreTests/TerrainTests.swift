@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Terrain map (R1, R1a, R9)")
 struct TerrainTests {
-    private let data = T.data
+    private let data = T.realData
     private let legend: [String: Terrain] = [
         "P": .plains, "W": .woods, "M": .mountains, "F": .fields, "~": .water,
     ]
