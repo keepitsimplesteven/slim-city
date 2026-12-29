@@ -109,13 +109,27 @@ public enum EarningEngine {
         return progress
     }
 
-    /// What a full ring (100%) pays today, with the buildings in `state`:
-    /// (base rate + building adds) x multipliers.
+    /// What a full ring (100%) pays with the buildings in `state`, and where it comes from:
+    /// (base + building bonus) x worker bonus x other bonus.
+    public struct Breakdown: Equatable, Sendable {
+        public let base: Decimal
+        public let buildingBonus: Decimal
+        public let workerMultiplier: Decimal
+        /// Multipliers that do not depend on people. 1 when there are none.
+        public let otherMultiplier: Decimal
+        public var total: Decimal { (base + buildingBonus) * workerMultiplier * otherMultiplier }
+    }
+
+    public static func breakdown(_ type: ResourceType, in state: CityState, data: GameData) -> Breakdown {
+        let parts = EffectsEngine.multiplierParts(target: type.rawValue, in: state, catalog: data.catalog)
+        return Breakdown(
+            base: data.rule(for: type)?.base ?? 0,
+            buildingBonus: EffectsEngine.adds(target: type.rawValue, in: state, catalog: data.catalog),
+            workerMultiplier: parts.perPerson, otherMultiplier: parts.other)
+    }
+
     public static func dailyTotal(_ type: ResourceType, in state: CityState, data: GameData) -> Decimal {
-        guard let rule = data.rule(for: type) else { return 0 }
-        let adds = EffectsEngine.adds(target: type.rawValue, in: state, catalog: data.catalog)
-        let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: state, catalog: data.catalog)
-        return (rule.base + adds) * multiplier
+        breakdown(type, in: state, data: data).total
     }
 
     /// Pays `ring total - already paid` per source and day, priced with the

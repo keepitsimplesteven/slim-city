@@ -8,8 +8,8 @@ import SlimCityPersistence
 
 // MARK: - Header and popovers (R18)
 
-/// The resource popover: "x collected today", "y% remaining", or "Daily max
-/// reached". It shows no base-rate line (R18.2).
+/// The resource popover: what was collected today, the ring progress, and how the
+/// city sets what closing the ring pays (base, building bonus, worker bonus).
 public struct ResourcePopoverModel: Equatable, Sendable {
     public let resource: ResourceType
     /// "Wood": the name the player reads, from the data file.
@@ -23,19 +23,28 @@ public struct ResourcePopoverModel: Equatable, Sendable {
     public let maxPercent: Int
     /// What today's syncs paid for this resource, cut off to whole numbers.
     public let collectedToday: Int
-    /// What a full ring pays today: (base rate + building rates) x multipliers.
-    public let dailyTotal: Int
-    /// `collectedToday` as a share of `dailyTotal`. Can pass 100.
-    public let collectedPercent: Int
+    /// What closing the ring pays with today's city, and where it comes from.
+    public let breakdown: EarningEngine.Breakdown
     /// Share of today's daily max still open, 0 to 100, cut off.
     public let percentRemaining: Int
     public let maxReached: Bool
 
     public var text: String {
-        var lines = ["\(name): \(collectedToday) of \(dailyTotal) collected (\(collectedPercent)%)"]
+        // The percent is ring progress only, so it does not move when the city changes.
+        var lines = ["\(name): \(collectedToday) collected (\(ringPercent)%)"]
         if maxReached { lines.append("Daily max reached") }
-        lines.append("Fed by your \(ring)")
+        let goal = ring.hasSuffix(" ring") ? "Closing your \(ring.lowercased())" : "Reaching your \(ring.lowercased()) goal"
+        lines.append("")
+        lines.append("\(goal) gives \(Self.format(breakdown.total)) \(name).")
+        lines.append("\(Self.format(breakdown.base)) base + \(Self.format(breakdown.buildingBonus)) building bonus")
+        lines.append("x \(Self.format(breakdown.workerMultiplier)) worker bonus")
+        if breakdown.otherMultiplier != 1 { lines.append("x \(Self.format(breakdown.otherMultiplier)) other bonus") }
         return lines.joined(separator: "\n")
+    }
+
+    /// Whole numbers stay whole; others show up to 2 decimals (1.21, 33.5).
+    static func format(_ value: Decimal) -> String {
+        NSDecimalNumber(decimal: value).doubleValue.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
     }
 }
 

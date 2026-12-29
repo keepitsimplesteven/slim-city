@@ -245,18 +245,19 @@ public final class CityViewModel {
         let progress = cap.map { min(resourceProgress(type), $0) } ?? resourceProgress(type)
         let remaining = cap.map { $0 > 0 ? ($0 - progress) / $0 * 100 : 0 } ?? 0
         let rule = data.rule(for: type)
-        let total = EarningEngine.dailyTotal(type, in: state, data: data)
-        let collected = collectedToday.amounts(on: todayKey)[type]
+        // Ring progress as the ring itself shows it. An overflow resource (gold) pays less past 100%,
+        // so its paid progress is turned back into the raw ring fraction.
+        var ringFraction = progress
+        if let rate = rule?.overflowRate, rate > 0, progress > 1 { ringFraction = 1 + (progress - 1) / rate }
         return ResourcePopoverModel(
             resource: type,
             name: rule?.displayName ?? type.rawValue.capitalized,
             icon: rule?.icon ?? "",
             ring: rule.map { RingText.label($0.source) } ?? "",
-            ringPercent: (progress * 100).truncatedInt,
+            ringPercent: (ringFraction * 100).truncatedInt,
             maxPercent: ((cap ?? 0) * 100).truncatedInt,
             collectedToday: collectedToday.amounts(on: todayKey).display(type),
-            dailyTotal: total.truncatedInt,
-            collectedPercent: total > 0 ? (collected / total * 100).truncatedInt : 0,
+            breakdown: EarningEngine.breakdown(type, in: state, data: data),
             percentRemaining: remaining.truncatedInt,
             maxReached: cap.map { progress >= $0 } ?? false)
     }

@@ -93,8 +93,10 @@ struct HeaderPopoverTests {
         #expect(model.percentRemaining == 66)             // (1.5 - 0.5) / 1.5
         #expect(!model.maxReached)
         #expect(model.percentRemaining == 66)
-        #expect(model.dailyTotal == 100)                  // food base 100, no food buildings yet
-        #expect(model.text.hasPrefix("Food: 60 of 100 collected (60%)"))
+        #expect(model.text.hasPrefix("Food: 60 collected (50%)"))   // the ring percent, not collected / total
+        #expect(model.breakdown.total == 100)                       // food base 100, no food buildings yet
+        #expect(model.text.contains("Closing your move ring gives 100 Food."))
+        #expect(model.text.contains("100 base + 0 building bonus\nx 1 worker bonus"))
         #expect(!vm.header.capReached.contains(.food))
     }
 
@@ -105,7 +107,7 @@ struct HeaderPopoverTests {
         paid.paid[PaidKey(source: .move, day: today)] = Decimal(string: "1.5")!
         vm.handle(.synced(report(vm, payout: ResourceBundle(food: 150), paid: paid, capReached: [.food])))
         let text = vm.resourcePopover(.food).text
-        #expect(text.hasPrefix("Food: 150 of 100 collected (150%)"))   // past 100% is shown as is
+        #expect(text.hasPrefix("Food: 150 collected (150%)"))   // past 100% is shown as is
         #expect(text.contains("Daily max reached"))
         #expect(vm.header.capReached == [.food])
         #expect(vm.capColorName == data.hud.capColor)
@@ -765,7 +767,7 @@ struct Feedback1Tests {
         #expect(m.ringPercent == 50)
         #expect(m.maxPercent == 150)
         #expect(m.text.contains("Wood"))
-        #expect(m.text.contains("Exercise ring"))
+        #expect(m.text.contains("exercise ring"))
         #expect(vm.resourcePopover(.wood).icon == "res_wood")
     }
 

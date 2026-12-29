@@ -254,5 +254,8 @@ struct EarningEngineTests {
         let city = CityState(buildings: [T.building("farm", stationed: 1)])
         #expect(EarningEngine.dailyTotal(.food, in: city, data: data) == Decimal(string: "121")!)   // (100 + 10) x 1.1
         #expect(EarningEngine.dailyTotal(.food, in: CityState(), data: data) == 100)
+        let parts = EarningEngine.breakdown(.food, in: city, data: data)
+        #expect(parts.base == 100 && parts.buildingBonus == 10)
+        #expect(parts.workerMultiplier == Decimal(string: "1.1")! && parts.otherMultiplier == 1)
     }
 }
