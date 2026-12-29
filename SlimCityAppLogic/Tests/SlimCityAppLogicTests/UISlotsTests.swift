@@ -526,19 +526,36 @@ struct BadgeRingTests {
         #expect(s.workers == 1)
     }
 
-    @Test("the ready ! shows after a sync fills a build, and the first-ready hint is raised")
+    @Test("the ready ! shows after a sync fills an upgrade, and the first-ready hint is raised")
     func readyBang() throws {
         let vm = try vmWithHall()
         place(vm, "farm", GridPosition(column: -4, row: -4))
         let farm = vm.state.buildings[1]
         var s = vm.state
-        s.buildings[1].status = .ready
+        s.buildings[1].status = .open
+        s.buildings[1].scaffold = Scaffold(target: .upgrade("farm.1"), cost: ResourceBundle(wood: 1), ready: true)
         vm.turnTipsOff()                 // drop the hints the placement queued
         vm.setTips(true)
         vm.router.dismiss()
         vm.handle(.synced(report(vm, readyIDs: [farm.id], state: s)))
-        #expect(vm.badges[farm.id]?.map(\.id) == ["ready"])
+        #expect(vm.badges[farm.id]?.map(\.id).contains("ready") == true)
         #expect(vm.router.current == .dialog(data.hints.first { $0.id == "bang" }!))
+    }
+
+    @Test("a new building that fills opens on its own: no ! badge and no ! hint (R11)")
+    func newBuildingNoBang() throws {
+        let vm = try vmWithHall()
+        place(vm, "farm", GridPosition(column: -4, row: -4))
+        let farm = vm.state.buildings[1]
+        var s = vm.state
+        s.buildings[1].status = .open
+        s.buildings[1].scaffold = nil
+        vm.turnTipsOff()
+        vm.setTips(true)
+        vm.router.dismiss()
+        vm.handle(.synced(report(vm, readyIDs: [farm.id], state: s)))
+        #expect(vm.badges[farm.id]?.map(\.id).contains("ready") != true)
+        #expect(vm.router.current != .dialog(data.hints.first { $0.id == "bang" }!))
     }
 }
 
