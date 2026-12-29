@@ -1,0 +1,58 @@
+# Map: Terrain and roads
+
+Label: `wayfinder:map`. Tracker: local markdown. Tickets are files in `tickets/`.
+
+## Destination
+
+A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that makes building placement matter through two systems: a fixed terrain map with terrain bonuses, and roads with a Village Hall connection bonus. Reached when no open ticket remains and the fog is cleared or ruled out.
+
+## Notes
+
+- Raw brainstorm, verbatim: [NOTES.md](NOTES.md). Never edit it. Quote it from tickets.
+- Builds on the closed MVP map: [../MAP.md](../MAP.md). Its tickets 02 (effects), 03 (earning formula), 06 (grid, reserved "neighbors" scope), 08 (Hall levels, grid growth) and 09 (stub contract) are the ground truth for this map.
+- Rule for every ticket: tunable numbers (multipliers, costs, terrain layout, reveal rings) are **data, not code**, in `game-data.json`.
+- Slots and behavior only. The owner decides look and feel by hand.
+- The stockpile change (earned resources always go to the stockpile; workers pull from it) is being built by the owner outside this map. Treat it as given.
+- The Village Hall is the stockpile for now. It may become its own building later.
+- Earning is an idle-game formula: a base number multiplied by production buildings. A placement bonus plugs into those multipliers.
+- Skills for HITL tickets: `grilling`, `domain-modeling`. Prototype tickets: `prototype`.
+- Ticket format: front matter with `type`, `status` (open/closed), `blocked-by`, `claimed`. Frontier = open, unclaimed, every `blocked-by` closed.
+- Find the frontier: `grep -L 'status: closed' docs/wayfinder/terrain-and-roads/tickets/*.md`
+
+## Decisions so far
+
+- Settled while charting (grilling round 1, see [NOTES.md](NOTES.md)):
+  - Destination is terrain and roads only. Upgrades come in a later map.
+  - Terrain is one fixed map, fully known, revealed in rings as the Hall levels up.
+  - Roads cost resources and build instantly. A building connected by road to the Hall gets a separate 1.5x multiplier (starting number, data).
+  - Every tile with a completed building counts as a road. Touching buildings are connected.
+  - Placement bonuses improve what a building offers: closer to the Hall and/or road-connected gives a bigger bonus.
+  - A boosters stub stays in the design. Ox carts are not in this map.
+
+## Open tickets (index only; detail lives in each file)
+
+| Ticket | Type | Blocked by |
+|---|---|---|
+| [01 Terrain model and reveal](tickets/01-terrain-model.md) | grilling | none |
+| [02 Terrain bonuses](tickets/02-terrain-bonuses.md) | grilling | 01 |
+| [03 Roads and connection rule](tickets/03-roads-and-connection.md) | grilling | none |
+| [04 Distance and connection bonus](tickets/04-distance-and-connection-bonus.md) | grilling | 03 |
+
+## Not yet specified
+
+- Placement feedback: how the player sees which tiles are boosted and which buildings are connected. Slots only. Likely a prototype ticket once 02 and 04 close.
+- Boosters stub: the empty slot for "building boosts nearby buildings". Shape depends on 04.
+- Hall-level reveal numbers: how many rings each level exposes. Hangs on 01.
+- Moving, deleting and upgrading a building and what happens to connections and terrain bonuses. Hangs on 03.
+- Interaction with scaffolds: whether an unfinished building blocks or carries a connection. Hangs on 03.
+- Migration: old saves and the existing grid size. Hangs on 01.
+- Play-test tuning of all multipliers.
+
+## Out of scope
+
+- Stockpile change (stockpile-first, workers pull). Owner is building it.
+- Upgrade system. Next map, after this one.
+- Ox carts and other boosters. Filed as a possible quarry upgrade.
+- Random or shuffled terrain, terrain archetypes, multiple cities and biomes.
+- Other proximity ideas (houses near workplaces, same-type neighbor bonus, crowding penalty).
+- Road build time. Roads are instant.
