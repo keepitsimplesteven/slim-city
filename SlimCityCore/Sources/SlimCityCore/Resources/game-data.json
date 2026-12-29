@@ -616,13 +616,6 @@
       "workerCapacity": 3,
       "effects": [
         {
-          "kind": "add",
-          "target": "food",
-          "amount": 10,
-          "scope": "self",
-          "id": "farm.add"
-        },
-        {
           "kind": "multiply",
           "target": "food",
           "amount": 1.1,
@@ -838,13 +831,6 @@
       "workerCapacity": 3,
       "effects": [
         {
-          "kind": "add",
-          "target": "wood",
-          "amount": 3,
-          "scope": "self",
-          "id": "mill.add"
-        },
-        {
           "kind": "multiply",
           "target": "wood",
           "amount": 1.1,
@@ -1026,13 +1012,6 @@
       "unlockLevel": 2,
       "workerCapacity": 3,
       "effects": [
-        {
-          "kind": "add",
-          "target": "stone",
-          "amount": 1.5,
-          "scope": "self",
-          "id": "quarry.add"
-        },
         {
           "kind": "multiply",
           "target": "stone",
