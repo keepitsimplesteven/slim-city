@@ -29,23 +29,24 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that makes building pla
   - Placement bonuses improve what a building offers: closer to the Hall and/or road-connected gives a bigger bonus.
   - A boosters stub stays in the design. Ox carts are not in this map.
 
+- [Terrain model and reveal](tickets/01-terrain-model.md): fixed 16x16 map of plains, woods and mountains in `game-data.json`, whole map visible, buildable range grows one ring per Hall level from the center. Woods take only Lumber mills, mountains only Quarries, plains anything. Hall and roads on plains. Bonus scales with overlap. New `Terrain` type and `PlacementError.terrain`. Saves are kept.
+
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [01 Terrain model and reveal](tickets/01-terrain-model.md) | grilling | none |
-| [02 Terrain bonuses](tickets/02-terrain-bonuses.md) | grilling | 01 |
+| [02 Terrain bonuses](tickets/02-terrain-bonuses.md) | grilling | none |
 | [03 Roads and connection rule](tickets/03-roads-and-connection.md) | grilling | none |
 | [04 Distance and connection bonus](tickets/04-distance-and-connection-bonus.md) | grilling | 03 |
 
 ## Not yet specified
 
 - Placement feedback: how the player sees which tiles are boosted and which buildings are connected. Slots only. Likely a prototype ticket once 02 and 04 close.
+- Terrain art: buildings that blend into woods and mountains, and the fence at the edge of the buildable range. Slots only. The owner decides the look.
+- Placement preview for terrain rules: how an illegal terrain tile shows. Slot only.
 - Boosters stub: the empty slot for "building boosts nearby buildings". Shape depends on 04.
-- Hall-level reveal numbers: how many rings each level exposes. Hangs on 01.
 - Moving, deleting and upgrading a building and what happens to connections and terrain bonuses. Hangs on 03.
 - Interaction with scaffolds: whether an unfinished building blocks or carries a connection. Hangs on 03.
-- Migration: old saves and the existing grid size. Hangs on 01.
 - Play-test tuning of all multipliers.
 
 ## Out of scope

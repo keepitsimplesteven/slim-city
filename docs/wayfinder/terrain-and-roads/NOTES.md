@@ -19,3 +19,18 @@ q6: Resources yes, build time no. It's fine if these are instant. For starters l
 q7: Fixed map right now, it should be set up such that the entire map is "known" but the boundaries expose more terrain as you upgrade. Shuffle, archetypes as fog. Could be potential for multiple cities down the road with "forest" "mountains" biomes that randomize with emphasis on those terrain tiles.
 q8: Let's file ox carts away as a potential upgrade to quarries down the road. Just get roads dialed in for now. As long as there's still a boosters stub that's fine for now.
 q9: None of these (yet) but they're good thoughts
+
+## Ticket 01 grilling, round 1 answers (2026-12-28)
+
+Q1: yes
+q2: yes
+q3: yes
+q4: No, only lumber mills can be placed in woods, only quarries on mountains. Might take extra artwork but I want the buildings to "blend" into the terrain. Can build anything on plains. When I say "built on", I mean their buildable area can overlap with the terrain pieces. More overlap gives a bigger bonus
+q5: yes, there should be a "fence" or other signifier that it's out of your buildable range
+q6: Yes, this would make it easy to randomize/customize later
+q7: yes
+q8: yes, for now
+
+## Ticket 01 grilling, round 2 answers (2026-12-28)
+
+Yes to all, use your recommendations
