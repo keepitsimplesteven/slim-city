@@ -108,7 +108,8 @@ public enum PeoplePopover {
         let people = People.summary(state, data: data)
         let working = max(0, min(people.total, people.stationed + people.working))
         let free = max(0, people.total - working)
-        let drain = EffectsEngine.multiplier(target: "foodDrain", in: state, catalog: data.catalog)
+        let drain = EffectsEngine.multiplier(
+            target: "foodDrain", in: state, catalog: data.catalog, layout: CityLayout.make(state, data: data))
         // Multiply before dividing so the fractions stay exact.
         let minutes = Decimal(data.people.foodIntervalMinutes)
         return PeoplePopoverModel(

@@ -5,13 +5,35 @@ import Foundation
 enum T {
     /// The real data file, with the real terrain layout.
     static let realData: GameData = { try! GameData.load() }()
-    /// The real data with an all-plains map, so tests of other rules can stand anywhere.
+    /// The real data with an all-plains map and the old flat adds put back on the
+    /// Farm (+10 food), Lumber mill (+3 wood) and Quarry (+1.5 stone). Tests of
+    /// effects, earning and construction use it, so they stay about adds and
+    /// multipliers. Terrain and connection tests use `realData`.
     static let data: GameData = {
         let side = Grid.side(realData.grid, hallLevel: realData.hallMaxLevel)
         let rows = Array(repeating: String(repeating: "P", count: side), count: side)
-        return GameData(replacingTerrain: TerrainRules(legend: realData.terrain.legend, rows: rows), of: realData)
+        let flat: [String: Effect] = [
+            "farm": Effect(id: "farm.add", kind: .add, target: "food", amount: 10),
+            "mill": Effect(id: "mill.add", kind: .add, target: "wood", amount: 3),
+            "quarry": Effect(id: "quarry.add", kind: .add, target: "stone", amount: Decimal(string: "1.5")!),
+        ]
+        let buildings = realData.buildings.map { def -> BuildingDefinition in
+            guard let add = flat[def.id] else { return def }
+            return BuildingDefinition(
+                id: def.id, displayName: def.displayName, modelName: def.modelName, footprint: def.footprint,
+                baseCost: def.baseCost, costGrowth: def.costGrowth, unlockLevel: def.unlockLevel,
+                workerCapacity: def.workerCapacity, effects: [add] + def.effects, upgrades: def.upgrades,
+                featureId: def.featureId, art: def.art, allowedTerrain: def.allowedTerrain,
+                terrainBonus: def.terrainBonus, connectedEffects: def.connectedEffects,
+                instantBuild: def.instantBuild)
+        }
+        let plain = GameData(replacingTerrain: TerrainRules(legend: realData.terrain.legend, rows: rows), of: realData)
+        return GameData(replacingBuildings: buildings, of: plain)
     }()
     static let catalog: BuildingCatalog = data.catalog
+
+    /// The layout of a state in the test data.
+    static func layout(_ state: CityState) -> CityLayout { CityLayout.make(state, data: data) }
 
     static func building(
         _ def: String, at anchor: GridPosition = GridPosition(column: 0, row: 0), rotation: Int = 0,

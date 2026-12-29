@@ -25,8 +25,8 @@ struct StateLogTests {
         let open = T.building("farm", stationed: 0)
         var log = StateLog(baseline: CityState(buildings: [open]))
         log.append(.stationedChanged(id: open.id, count: 2), at: t(100))
-        let before = EffectsEngine.total(.food, in: log.state(at: t(99)), catalog: T.catalog)
-        let after = EffectsEngine.total(.food, in: log.state(at: t(100)), catalog: T.catalog)
+        let before = EffectsEngine.total(.food, in: log.state(at: t(99)), catalog: T.catalog, layout: .empty)
+        let after = EffectsEngine.total(.food, in: log.state(at: t(100)), catalog: T.catalog, layout: .empty)
         #expect(before == 10)
         #expect(after == Decimal(string: "12.1")!)
     }

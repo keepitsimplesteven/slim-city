@@ -146,7 +146,8 @@ public enum ConstructionEngine {
     public static func addStationed(_ id: UUID, in state: CityState, data: GameData) throws(PlacementError) -> ConstructionResult {
         guard let b = state.building(id) else { throw .notFound }
         guard b.status == .open else { throw .wrongStatus }
-        guard b.stationed < EffectsEngine.capacity(of: b, in: state, catalog: data.catalog) else { throw .workerLimit }
+        guard b.stationed < EffectsEngine.capacity(
+            of: b, in: state, catalog: data.catalog, layout: CityLayout.make(state, data: data)) else { throw .workerLimit }
         guard People.summary(state, data: data).free > 0 else { throw .noWorkersFree }
         return apply(.stationedChanged(id: id, count: b.stationed + 1), to: state)
     }
