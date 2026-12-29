@@ -18,15 +18,6 @@ struct ConstructionReplayTests {
             reserveResources: c.reserveResources, precision: c.precision)
         return GameData(replacingConstruction: rules, of: T.data)
     }
-    private func data(baseWeight: Decimal) -> GameData {
-        let c = T.data.construction
-        let rules = ConstructionRules(
-            workerCurve: c.workerCurve, maxWorkersPerScaffold: c.maxWorkersPerScaffold,
-            maxOpenScaffolds: c.maxOpenScaffolds, scaffoldBaseWeight: baseWeight,
-            pullPerDay: ["food": 240, "wood": 240, "stone": 240, "gold": 240],
-            reserveResources: c.reserveResources, precision: c.precision)
-        return GameData(replacingConstruction: rules, of: T.data)
-    }
 
     private func scaffold(_ cost: ResourceBundle, workers: Int, upgrade: Bool = false) -> PlacedBuilding {
         T.building("farm", status: upgrade ? .open : .scaffold,
@@ -50,24 +41,24 @@ struct ConstructionReplayTests {
 
     // MARK: example A, B
 
-    @Test("example A: pull, then an earn goes to the scaffold, then pull again")
+    @Test("example A: an earn lands in the stockpile and workers keep pulling at their pace")
     func exampleA() {
         let s = scaffold(wood100, workers: 1)
         let r = run(city(wallet: ResourceBundle(wood: 30), s), [earn(.wood, 25, at: h(0.5))], to: h(2))
-        #expect(gathered(r, s) == 45)
-        #expect(r.state.wallet[.wood] == 10)
+        #expect(gathered(r, s) == 20)          // 2 hours at 10 an hour, not 45
+        #expect(r.state.wallet[.wood] == 35)
         #expect(r.lastPullAt == h(2))
     }
 
-    @Test("example B: the stock runs dry, then an earn lands on the scaffold")
+    @Test("example B: the stock runs dry, then an earn refills it for the worker")
     func exampleB() {
         let s = scaffold(wood100, workers: 1)
         let dry = run(city(wallet: ResourceBundle(wood: 10), s), to: h(2))
         #expect(gathered(dry, s) == 10)
         #expect(dry.state.wallet[.wood] == 0)
         let later = run(city(wallet: ResourceBundle(wood: 10), s), [earn(.wood, 25, at: h(1.5))], to: h(2))
-        #expect(gathered(later, s) == 35)
-        #expect(later.state.wallet[.wood] == 0)
+        #expect(gathered(later, s) == 15)      // 10 before it ran dry, 5 after the earn
+        #expect(later.state.wallet[.wood] == 20)
     }
 
     @Test("zero workers pull nothing")
@@ -81,39 +72,13 @@ struct ConstructionReplayTests {
 
     // MARK: example C
 
-    @Test("example C: 60 wood over scaffolds with 2, 1 and 0 workers splits 40, 20, 0")
-    func exampleC() {
+    @Test("earned resources never feed a scaffold, whatever its workers")
+    func earnDoesNotFeedScaffolds() {
         let a = scaffold(wood100, workers: 2), b = scaffold(wood100, workers: 1), c = scaffold(wood100, workers: 0)
         let r = run(city(a, b, c), [earn(.wood, 60, at: t0)], to: t0)
-        #expect([gathered(r, a), gathered(r, b), gathered(r, c)] == [40, 20, 0])
-        #expect(r.state.wallet.isEmpty)
-    }
-
-    @Test("example C: a capped scaffold hands its surplus to the next, and the rest goes to stock")
-    func exampleCCap() {
-        let a = scaffold(ResourceBundle(wood: 30), workers: 2), b = scaffold(wood100, workers: 1)
-        let r = run(city(a, b), [earn(.wood, 60, at: t0)], to: t0)
-        #expect(gathered(r, a) == 30)           // ready
-        #expect(gathered(r, b) == 30)           // 20 + 10 passed on
-        let both = run(city(scaffold(ResourceBundle(wood: 30), workers: 2), scaffold(ResourceBundle(wood: 10), workers: 1)),
-                       [earn(.wood, 60, at: t0)], to: t0)
-        #expect(both.state.wallet[.wood] == 20)
-        #expect(both.earnedToStock[.wood] == 20)
-    }
-
-    @Test("base weight 1 turns 2, 1, 0 workers into 3:2:1")
-    func baseWeight() {
-        let a = scaffold(wood100, workers: 2), b = scaffold(wood100, workers: 1), c = scaffold(wood100, workers: 0)
-        let r = run(city(a, b, c), [earn(.wood, 60, at: t0)], to: t0, data: data(baseWeight: 1))
-        #expect([gathered(r, a), gathered(r, b), gathered(r, c)] == [30, 20, 10])
-    }
-
-    @Test("every weight 0: everything goes to the stockpile")
-    func allZeroWeight() {
-        let a = scaffold(wood100, workers: 0)
-        let r = run(city(a), [earn(.wood, 60, at: t0)], to: t0)
-        #expect(gathered(r, a) == 0)
+        #expect([gathered(r, a), gathered(r, b), gathered(r, c)] == [0, 0, 0])
         #expect(r.state.wallet[.wood] == 60)
+        #expect(r.earnedToStock[.wood] == 60)
     }
 
     // MARK: ready times
@@ -130,22 +95,11 @@ struct ConstructionReplayTests {
         #expect(r.state.wallet[.wood] == 60)       // 100 - 10 - 30
     }
 
-    @Test("a scaffold that fills mid-gap frees its share for the next earn")
-    func fillFreesShare() {
-        let a = scaffold(ResourceBundle(wood: 20), workers: 2), b = scaffold(wood100, workers: 1)
-        let r = run(city(a, b), [earn(.wood, 60, at: h(0.1)), earn(.wood, 10, at: h(0.2))], to: h(0.3))
-        #expect(gathered(r, a) == 20)
-        #expect(gathered(r, b) == 50)          // 40 from the first (20 + 20 passed on), 10 from the second
-        let ready = r.changes.first { if case .ready(let id) = $0.change { return id == a.id } else { return false } }
-        #expect(ready?.time == h(0.1))
-    }
-
-    @Test("aggregated changes: one earned and one pulled per scaffold, stamped at the end")
+    @Test("aggregated changes: one pulled per scaffold, stamped at the end")
     func aggregated() {
         let a = scaffold(wood100, workers: 1)
         let r = run(city(wallet: ResourceBundle(wood: 30), a), [earn(.wood, 25, at: h(0.5)), earn(.wood, 5, at: h(1))], to: h(2))
         #expect(r.changes == [
-            TimedChange(time: h(2), change: .earned(id: a.id, amount: ResourceBundle(wood: 30))),
             TimedChange(time: h(2), change: .pulled(id: a.id, amount: ResourceBundle(wood: 20))),
         ])
         // The baseline plus the changes gives the same scaffold bars (the wallet is not in the log).
@@ -195,10 +149,9 @@ struct ConstructionReplayTests {
     func lateEvent() {
         let a = scaffold(ResourceBundle(wood: 20), workers: 1)
         let r = run(city(a), [earn(.wood, 25, at: h(-5))], from: h(1), to: h(2))
-        #expect(gathered(r, a) == 20)
-        #expect(r.state.wallet[.wood] == 5)
-        #expect(r.changes.first?.time == h(1))        // ready at `from`
-        if case .ready = r.changes.first?.change {} else { Issue.record("expected .ready first") }
+        #expect(gathered(r, a) == 10)          // the worker pulls the earned wood from `from` on
+        #expect(r.state.wallet[.wood] == 15)
+        #expect(r.changes == [TimedChange(time: h(2), change: .pulled(id: a.id, amount: ResourceBundle(wood: 10)))])
     }
 
     // MARK: food
@@ -225,14 +178,15 @@ struct ConstructionReplayTests {
         #expect(r.state.wallet[.food] + gathered(r, a, .food) == 5)
     }
 
-    @Test("earned food tops up the reserve before scaffolds get any")
+    @Test("earned food goes to the stockpile, topping up the reserve first")
     func foodReserveEarn() {
         let a = scaffold(ResourceBundle(food: 100), workers: 1)
         let start = city(hall(), a)
         let need = FoodService.intervalNeed(start, data: data)
         let r = run(start, [earn(.food, 10, at: t0)], to: t0)
-        #expect(r.state.wallet[.food] == need)
-        #expect(gathered(r, a, .food) == 10 - need)
+        #expect(r.state.wallet[.food] == 10)
+        #expect(gathered(r, a, .food) == 0)
+        #expect(need > 0)
     }
 
     // MARK: modes and zero-length runs
@@ -249,8 +203,8 @@ struct ConstructionReplayTests {
     func zeroLength() {
         let a = scaffold(wood100, workers: 1)
         let r = run(city(wallet: ResourceBundle(wood: 30), a), [earn(.wood, 5, at: t0)], to: t0)
-        #expect(gathered(r, a) == 5)
-        #expect(r.state.wallet[.wood] == 30)
+        #expect(gathered(r, a) == 0)
+        #expect(r.state.wallet[.wood] == 35)
     }
 
     // MARK: property

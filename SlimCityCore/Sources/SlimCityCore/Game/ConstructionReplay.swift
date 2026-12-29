@@ -15,8 +15,8 @@ public struct ReplayResult: Equatable, Sendable {
     public let earnedToStock: ResourceBundle
 }
 
-/// Walks the timeline from `from` to `to` (R7). Earned resources go to open
-/// scaffolds first (R3), workers pull from the stockpile (R6), and people eat
+/// Walks the timeline from `from` to `to` (R7). Earned resources go to the
+/// stockpile; only workers move them onto scaffolds (R6), and people eat
 /// on the same clock. Pure and deterministic: one call from t0 to t8 gives the
 /// same city as eight calls of one hour, given the same events.
 public enum ConstructionReplay {
@@ -157,22 +157,6 @@ public enum ConstructionReplay {
                 let top = min(amount, max(0, FoodService.intervalNeed(cur, data: data) - cur.wallet[.food]))
                 cur.wallet = cur.wallet + ResourceBundle(food: top)
                 amount -= top
-            }
-            if mode == .timed, amount > 0 {
-                let candidates = openIndices().filter { need($0, r) > 0 }
-                let items = candidates.map { i in
-                    Allocator.Item(
-                        id: cur.buildings[i].id,
-                        weight: Decimal(cur.buildings[i].scaffold?.workers ?? 0) + data.construction.scaffoldBaseWeight,
-                        cap: need(i, r))
-                }
-                let split = Allocator.split(amount, among: items, precision: data.construction.precision)
-                for (k, i) in candidates.enumerated() where split.shares[k] > 0 {
-                    let bundle = ResourceBundle([r: split.shares[k]])
-                    add(bundle, to: i)
-                    earnedTotals[cur.buildings[i].id, default: .zero] = earnedTotals[cur.buildings[i].id, default: .zero] + bundle
-                }
-                amount = split.leftover
             }
             if amount > 0 {
                 let bundle = ResourceBundle([r: amount])

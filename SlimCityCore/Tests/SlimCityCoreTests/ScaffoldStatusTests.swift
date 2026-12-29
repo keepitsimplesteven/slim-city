@@ -25,14 +25,14 @@ struct ScaffoldStatusTests {
 
     @Test("ETA: hours at the pull pace when the stock covers it, else nil")
     func eta() {
-        // wood pull 30 a day, gold 100 a day (data), one worker (curve 1).
+        // wood pull 720 a day, gold 2400 a day (data), one worker (curve 1).
         let s = scaffold(workers: 1, cost: ResourceBundle(wood: 15, gold: 10))
         let stock = ResourceBundle(wood: 20, gold: 20)
-        #expect(ScaffoldStatus.etaHours(s, stock: stock, data: data) == 12)      // wood 15 / (30/24) = 12; gold 2.4
+        #expect(ScaffoldStatus.etaHours(s, stock: stock, data: data) == Decimal(string: "0.5")!)      // wood 15 / (720/24) = 0.5; gold 0.1
         #expect(ScaffoldStatus.etaHours(s, stock: ResourceBundle(wood: 14, gold: 20), data: data) == nil)
         #expect(ScaffoldStatus.etaHours(scaffold(workers: 0), stock: stock, data: data) == nil)
-        let two = scaffold(workers: 2, cost: ResourceBundle(wood: 15))
-        #expect(ScaffoldStatus.etaHours(two, stock: stock, data: data) == Decimal(string: "8")!)   // 15 / (30 x 1.5 / 24)
+        let two = scaffold(workers: 2, cost: ResourceBundle(wood: 18))
+        #expect(ScaffoldStatus.etaHours(two, stock: stock, data: data) == Decimal(string: "0.4")!)   // 18 / (720 x 1.5 / 24)
     }
 
     // MARK: starved badge

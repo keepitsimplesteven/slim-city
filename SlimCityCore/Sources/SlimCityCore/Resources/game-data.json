@@ -49,10 +49,10 @@
     "maxOpenScaffolds": 3,
     "scaffoldBaseWeight": 0,
     "pullPerDay": {
-      "food": 100,
-      "wood": 30,
-      "stone": 12,
-      "gold": 100
+      "food": 2400,
+      "wood": 720,
+      "stone": 288,
+      "gold": 2400
     },
     "reserveResources": [
       "food"

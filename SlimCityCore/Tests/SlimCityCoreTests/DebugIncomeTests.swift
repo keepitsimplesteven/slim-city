@@ -20,7 +20,7 @@ struct DebugIncomeTests {
         }
     }
 
-    @Test("debug events flow through the replay and fill a scaffold")
+    @Test("debug events flow through the replay into the stockpile")
     func advancesScaffold() throws {
         let events = EarningEngine.debugEvents(fraction: 1, at: t0, day: day, log: StateLog(), data: T.data)
         let wood = try #require(events.first { $0.resource == .wood })
@@ -30,7 +30,8 @@ struct DebugIncomeTests {
         let state = CityState(wallet: .zero, buildings: [scaffold])
         let r = ConstructionReplay.run(
             state, events: events, food: FoodState(lastFoodAt: t0), from: t0, to: t0, data: T.data)
-        #expect(r.state.buildings[0].scaffold?.gathered[.wood] == wood.amount)
+        #expect(r.state.wallet[.wood] == wood.amount)
+        #expect(r.state.buildings[0].scaffold?.gathered[.wood] == 0)
     }
 
     @Test("a non-positive fraction pays nothing")
