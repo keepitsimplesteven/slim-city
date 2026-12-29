@@ -29,13 +29,13 @@ All in `SlimCityCore`, Foundation only (project rule). Every change below is an 
 
 ```swift
 public enum Terrain: String, Codable, Sendable, CaseIterable {
-    case plains, woods, mountains, fields
+    case plains, woods, mountains, fields, water
 }
 
 public struct TerrainRules: Equatable, Codable, Sendable {
-    /// 16 rows of 16 letters, top row first, as in the data file.
+    /// Square rows of letters, as many as the grid side at the top Hall level (18), as in the data file.
     public let rows: [String]
-    /// "P" -> plains, "W" -> woods, "M" -> mountains, "F" -> fields.
+    /// "P" -> plains, "W" -> woods, "M" -> mountains, "F" -> fields, "~" -> water.
     public let legend: [String: Terrain]
 }
 
@@ -46,7 +46,7 @@ public struct TerrainMap: Equatable, Sendable {
 ```
 
 - `GameData` gains `terrain: TerrainRules` and a computed `terrainMap`.
-- Cell `(column, row)` maps to `rows[row + 8][column + 8]`. Cells run `-8...7`, matching `Grid.bounds` at Hall level 5 (`side = start + 2 x growth x (L - 1) = 8 + 8 = 16`). The first data row is the lowest row number, so the file reads like the grid on screen (row increasing downward). Check this against `GridPosition` and the renderer in task 1.1 and write the answer in the decisions log. Do not guess.
+- Cell `(column, row)` maps to `rows[row + 9][column + 9]`. Cells run `-9...8`, matching `Grid.bounds` at Hall level 5 (`side = start + 2 x growth x (L - 1) = 10 + 8 = 18`). `grid.start` in the data file changes from 8 to 10. Any existing test that assumes an 8x8 start grid is updated to read the value from data. The first data row is the lowest row number, so the file reads like the grid on screen (row increasing downward). Check this against `GridPosition` and the renderer in task 1.1 and write the answer in the decisions log. Do not guess.
 - `BuildingDefinition` gains `allowedTerrain: [Terrain]` (decode default `[.plains]`), `terrainBonus: TerrainBonus?`, `connectedEffects: [Effect]` (default empty) and `instantBuild: Bool` (default false).
 
 ```swift
@@ -77,13 +77,13 @@ public struct CityLayout: Equatable, Sendable {
 
 `make`:
 
-1. Cells of every `ready` or `open` building form the **road tiles** set. Use `Grid.cells(footprint, anchor, rotation)`.
-2. Find the root: the building whose `definitionID == data.connection.root` and status is `ready` or `open`. If none, `connected` is empty.
+1. Cells of every `open` building form the **road tiles** set. Use `Grid.cells(footprint, anchor, rotation)`.
+2. Find the root: the building whose `definitionID == data.connection.root` and status is `open`. If none, `connected` is empty.
 3. Flood fill over road tiles from the root's cells, moving to the four edge neighbors. Collect the visited cells.
 4. A building is connected when any of its cells is in the visited set. All its cells are joined to each other, so one cell is enough. A `scaffold` building is never connected, since its cells are not road tiles.
 5. `matchingTiles[id]` is, for every building with a `terrainBonus`, the number of its cells where `terrainMap.terrain(at:) == bonus.terrain`.
 
-Cost: one pass over buildings and cells, a flood fill over at most 256 cells. `EarningEngine.apply` already caches by log entry count (`rates[count]`), so `CityLayout` is built once per distinct state, in the same place.
+Cost: one pass over buildings and cells, a flood fill over at most 324 cells. `EarningEngine.apply` already caches by log entry count (`rates[count]`), so `CityLayout` is built once per distinct state, in the same place.
 
 ### 2.4 Effects (R3, R6, R7)
 
@@ -114,12 +114,21 @@ A road is a building in data with `instantBuild: true`, `footprint 1x1`, `baseCo
 - Delete, move and rotate use the existing paths. Refund is `costPaid`. Pricing is unchanged, so the next road costs one step less after a delete.
 - "Stay in placement mode" (R4.5) is app behavior (section 4).
 
-### 2.7 Data (R9, R10)
+### 2.7 Finished buildings open on their own (R11)
+
+- In `Game/ConstructionEngine.swift`, a new building whose bars fill goes straight to `open`. `markReady` and `open(_:in:)` are replaced for new buildings by one step that applies `.ready` and `.opened` at the same moment, so the timed log stays complete. Keep `BuildingStatus.ready` in the enum only for the upgrade path, which this spec does not change.
+- `place(..., ready: true)` (the free Hall start) creates the Hall with status `.open`.
+- In `.instant` mode the building is placed `.open`.
+- `game-data.json`: remove the `ready` badge and the `firstReady` hint, or point them at nothing, and set `onboarding.hallStatus` to `"open"`. The hint text "Tap the ! to cut the ribbon" is gone. The first-run script (MVP T16) must still read well. Check it and log any wording that needs the owner.
+- This touches the same construction code as `feat/workers-only-build`, so cut it after that branch merges (section 7).
+
+### 2.8 Data (R9, R10)
 
 New and changed parts of `game-data.json`:
 
 ```json
-"terrain": { "legend": {"P":"plains","W":"woods","M":"mountains","F":"fields"}, "rows": ["...16 rows..."] },
+"grid": { "start": 10, "growthPerLevel": 1 },
+"terrain": { "legend": {"P":"plains","W":"woods","M":"mountains","F":"fields","~":"water"}, "rows": ["...18 rows of 18 letters..."] },
 "connection": { "root": "hall" },
 "hooks": { "boosters": { "on": false, "note": "Reserved for buildings that boost nearby buildings. No screens." } }
 ```
@@ -132,6 +141,7 @@ Per building (only where it differs from the default):
 | mill | `allowedTerrain ["plains","woods"]`, `terrainBonus {woods, wood, 1}`, `connectedEffects [multiply wood 1.5]`, remove the flat `add wood 3` |
 | quarry | `allowedTerrain ["plains","mountains"]`, `terrainBonus {mountains, stone, 0.5}`, `connectedEffects [multiply stone 1.5]`, remove the flat `add stone 1.5` |
 | bank | `connectedEffects [multiply gold 1.5]` (its flat add stays) |
+| Terrain letters | add `~` water. The first layout has water outside the start grid, in one body that touches the map edge. No building lists water. |
 | road (new) | footprint 1x1, plains, `baseCost {wood: 3}`, `costGrowth 1.1`, `unlockLevel 2`, `instantBuild true`, no effects, no art stages beyond one placeholder part |
 
 - `schemaVersion` goes up by one.
@@ -166,19 +176,19 @@ None. Terrain, layout and connection are not stored. Only `schemaVersion` change
 ### 4.2 Views (Xcode only, not verifiable headlessly)
 
 - `Views/HeaderView.swift` popovers: render the new lines from 4.1. The earlier fix (`b4e8f4c`, "header popovers show every line") means every line already shows, so no layout change is expected.
-- The 3D scene (`CitySceneView`): draw terrain tiles under the grid, the whole 16x16, and an edge marker where the Hall grid ends. These need art the owner has not chosen. Build **slots**: a `TerrainLayer` that takes a tile-to-material mapping with flat placeholder colors, and an `EdgeMarker` slot. Say in the report that the look is a placeholder. Do not style it.
+- The 3D scene (`CitySceneView`): draw terrain tiles under the grid, the whole 18x18, and an edge marker where the Hall grid ends. These need art the owner has not chosen. Build **slots**: a `TerrainLayer` that takes a tile-to-material mapping with flat placeholder colors, and an `EdgeMarker` slot. Say in the report that the look is a placeholder. Do not style it.
 - The RealityKit look-at camera stays as it is.
 
 ## 5. Tests
 
-- **Terrain map**: lookup at the corners (-8,-8), (7,7) and the center; nil outside; rows that are not 16x16 fail `validate()`.
+- **Terrain map**: lookup at the corners (-9,-9), (8,8) and the center; nil outside; rows that do not match the top-level grid side fail `validate()`. **Water:** two separate pools fail; one pool touching the edge passes; one pool not touching the edge fails; a map with no water passes. **Clusters:** the first layout has no lone woods, mountains or fields tile.
 - **Placement**: House on one woods tile throws `.terrain`; Lumber mill on mixed plains and woods passes; Lumber mill touching a mountain throws; Farm on plains passes; a move onto bad terrain throws; Hall and road on non-plains throw.
-- **Terrain add**: Farm fully on fields gives +18; on 4 of 9 fields tiles gives +8; on plains gives 0 and is legal; a `scaffold` or `ready` Farm adds 0.
-- **Connection**: a Farm touching the Hall is connected; two buildings with a one-tile gap are not; a road in the gap connects them; a diagonal touch does not; a `scaffold` building in the chain breaks it; a `ready` building in the chain keeps it; no Hall (or a scaffold Hall) means nothing is connected; deleting the bridging road disconnects.
+- **Terrain add**: Farm fully on fields gives +18; on 4 of 9 fields tiles gives +8; on plains gives 0 and is legal; a `scaffold` Farm adds 0.
+- **Connection**: a Farm touching the Hall is connected; two buildings with a one-tile gap are not; a road in the gap connects them; a diagonal touch does not; a `scaffold` building in the chain breaks it; a finished building in the chain keeps it; no Hall (or a scaffold Hall) means nothing is connected; a building that finishes joins the chain with no tap; deleting the bridging road disconnects.
 - **Connected effects**: two connected Farms give `x 1.5 x 1.5`; the owner's formula `(30 + 3 + 4) x 1.1^w x 1.5 x 1.5` as a test (use a worker count that makes the 1.1 factor exact); an unconnected Farm gives 1.0; Bank gold doubles-up the same way.
 - **Timed log**: a Farm moved onto fields after a workout began does not change that workout's pay (replay with `FixedClock`); a road placed later does not connect an earlier part.
 - **Roads**: placing pays the stockpile at once and the road is `open`; not enough wood throws `.notEnoughResources`; it works with `.timed` mode and does not count as an open scaffold; price follows 3 x 1.1^copies; delete refunds `costPaid` and lowers the next price.
-- **Data**: the real `game-data.json` decodes and validates; old-style building JSON without the new fields still decodes; the start 8x8 holds the shapes in R1.5 (test it by placing one of each building there).
+- **Data**: the real `game-data.json` decodes and validates; old-style building JSON without the new fields still decodes; the start 10x10 holds the shapes in R1.5 (test it by placing one of each building there).
 - **Breakdown and text**: `Breakdown.total` equals `dailyTotal`; the popover lines for 0, 1 and all connected; the "Not connected" line names the first unconnected producer.
 
 ## 6. Decisions to log, not ask
