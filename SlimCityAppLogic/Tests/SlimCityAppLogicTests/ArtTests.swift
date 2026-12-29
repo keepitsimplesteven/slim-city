@@ -4,7 +4,7 @@ import Foundation
 import SlimCityCore
 import SlimCityPersistence
 
-private let data: GameData = { try! GameData.load() }()
+private let data: GameData = { try! GameData.loadAllPlains() }()
 
 @MainActor
 private func makeVM(store: PersistenceController? = nil) -> CityViewModel {

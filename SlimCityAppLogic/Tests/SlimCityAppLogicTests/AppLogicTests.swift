@@ -7,7 +7,7 @@ import SlimCityPersistence
 
 // MARK: - Shared helpers
 
-private let data: GameData = { try! GameData.load() }()
+private let data: GameData = { try! GameData.loadAllPlains() }()
 private let t0 = Date(timeIntervalSince1970: 1_773_576_000)   // 2026-03-15 12:00 UTC
 private var utc: Calendar {
     var c = Calendar(identifier: .gregorian)
