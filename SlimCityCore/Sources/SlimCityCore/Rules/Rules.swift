@@ -19,10 +19,10 @@ public enum BadgeEvaluator {
     /// Badges for one building, highest priority first. Several can show.
     /// `stock` is the stockpile; without it the `starved` badge never shows.
     public static func badges(
-        for b: PlacedBuilding, hungry: Bool, stock: ResourceBundle? = nil, data: GameData
+        for b: PlacedBuilding, hungry: Bool, stock: ResourceBundle? = nil, layout: CityLayout? = nil, data: GameData
     ) -> [BadgeInstance] {
         data.badges
-            .filter { applies($0.id, b, hungry: hungry, stock: stock) }
+            .filter { applies($0.id, b, hungry: hungry, stock: stock, layout: layout, data: data) }
             .sorted { $0.priority > $1.priority }
             .map { BadgeInstance(id: $0.id, icon: $0.icon, priority: $0.priority, reason: $0.reason, opens: $0.opens) }
     }
@@ -30,14 +30,17 @@ public enum BadgeEvaluator {
     /// Badges for every building that has any.
     public static func all(in state: CityState, hungry: Bool, data: GameData) -> [UUID: [BadgeInstance]] {
         var result: [UUID: [BadgeInstance]] = [:]
+        let layout = CityLayout.make(state, data: data)
         for b in state.buildings {
-            let list = badges(for: b, hungry: hungry, stock: state.wallet, data: data)
+            let list = badges(for: b, hungry: hungry, stock: state.wallet, layout: layout, data: data)
             if !list.isEmpty { result[b.id] = list }
         }
         return result
     }
 
-    private static func applies(_ id: String, _ b: PlacedBuilding, hungry: Bool, stock: ResourceBundle?) -> Bool {
+    private static func applies(
+        _ id: String, _ b: PlacedBuilding, hungry: Bool, stock: ResourceBundle?, layout: CityLayout?, data: GameData
+    ) -> Bool {
         switch id {
         case "ready":
             return b.status == .ready || b.scaffold?.ready == true
@@ -49,6 +52,10 @@ public enum BadgeEvaluator {
             return !ScaffoldStatus.waitingOn(s, stock: stock).isEmpty
         case "needsFood":
             return hungry && b.status == .open && b.stationed > 0
+        case "connected":
+            // Only buildings that gain something from connection show it (R8.5).
+            guard let layout, let def = data.catalog.definition(for: b.definitionID), !def.connectedEffects.isEmpty else { return false }
+            return layout.connected.contains(b.id)
         default:
             return false
         }
