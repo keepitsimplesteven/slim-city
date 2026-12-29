@@ -47,3 +47,7 @@ What is the terrain? Decide: the tile types (starting with plains, woods, mounta
 - **Zero overlap is legal** (ticket 02). Placement is limited only by which terrain each building may stand on.
 - **Start area:** the center 8x8 needs fields with room for a 3x3 Farm, as well as woods, mountains and plains.
 - **Restrictions may go:** the owner may remove the terrain restrictions after play tests.
+
+## Amendment from ticket 04 (2026-12-29)
+
+The owner says the playtest data can be reset. So no migration work is needed for this map. The "Existing saves" rule above is dropped.

@@ -32,12 +32,12 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that makes building pla
 - [Terrain model and reveal](tickets/01-terrain-model.md): fixed 16x16 map of plains, woods, mountains and fields (fields added in ticket 02) in `game-data.json`, whole map visible, buildable range grows one ring per Hall level from the center. Woods take only Lumber mills, mountains only Quarries, plains anything. Hall and roads on plains. Bonus scales with overlap. New `Terrain` type and `PlacementError.terrain`. Saves are kept.
 - [Terrain bonuses](tickets/02-terrain-bonuses.md): an add per matching tile, flat add is 0 on placement. Farm +2 on fields, Lumber mill +1 on woods, Quarry +0.5 on mountains. `total = (base + all terrain adds) x multipliers`. Zero overlap is legal. Counted live on the timed log. `terrainBonus` field in data, `EffectsEngine` takes a tile count.
 - [Roads and connection rule](tickets/03-roads-and-connection.md): road is a 1x1 instant building on plains, unlocks at Hall level 2, base 3 wood at 1.1x per copy. Every `ready` or `open` building tile counts as road. Four-direction touching. Connected means a chain to the Hall. Live, on the timed log. Placement stays on after a road.
+- [Distance and connection bonus](tickets/04-distance-and-connection-bonus.md): connection is a per-building list of `connectedEffects` in data. Farm, Lumber mill, Quarry and Bank get a 1.5x on their resource, one factor per connected building, compounding. Root is the Hall. Distance does not count for now. Boosters are a switched-off hook. A connected badge slot. Saves may reset, so no migration.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [04 Distance and connection bonus](tickets/04-distance-and-connection-bonus.md) | grilling | none |
 
 ## Not yet specified
 
@@ -46,7 +46,9 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that makes building pla
 - Placement preview for terrain rules: how an illegal terrain tile shows. Slot only.
 - Upgrades that raise the per-tile numbers. Next map.
 - Removing the terrain placement restrictions, if play tests say so.
-- Boosters stub: the empty slot for "building boosts nearby buildings". Shape depends on 04.
+- Connected effects for the other buildings (House, Carpenter, Hall and the rest). Next building pass.
+- Distance to the Hall as a bonus. Hangs on play tests.
+- Badge clutter: too many badges on buildings. The owner will revisit.
 - Upgrading a building and what happens to its terrain add and connection. Upgrade map.
 - Play-test tuning of all multipliers.
 

@@ -72,3 +72,21 @@ Round 2:
 1 yes
 2 yes
 3 level 2
+
+## Ticket 04 grilling answers (2026-12-29)
+
+Round 1:
+1: for now let's have it be another 1.5x multipler (like workers) to the associated building per resource. It should be a big boost to encourage you to keep buildings connected
+2 all buildings should have room to benefit in some form. TBD on specifically what.
+3 yes
+4 "connection" should be somewhat modular. It should be a flexible data strucutre so that different buildings can have different "connected" effects. It just so happens that each basic production building does the same thing
+5 Yes for now, that will likely come with the next building pass
+6 We're still early enough that broader API changes are fine, the playtest data is fine to reset. But yes, add a "connected". Reminder that it should be custom per building as to what that does
+7 yes, though these badges are getting cluttered fast. Will revisit later
+
+Round 2:
+1 yes. Simple example formula:
+
+(30 base + 3 farm1 + 4farm2) * 1.1^(workers) * 1.5 * 1.5 (connected bonuses for both farms)
+
+2 yes
