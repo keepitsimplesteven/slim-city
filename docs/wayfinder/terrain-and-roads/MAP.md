@@ -31,13 +31,13 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that makes building pla
 
 - [Terrain model and reveal](tickets/01-terrain-model.md): fixed 16x16 map of plains, woods, mountains and fields (fields added in ticket 02) in `game-data.json`, whole map visible, buildable range grows one ring per Hall level from the center. Woods take only Lumber mills, mountains only Quarries, plains anything. Hall and roads on plains. Bonus scales with overlap. New `Terrain` type and `PlacementError.terrain`. Saves are kept.
 - [Terrain bonuses](tickets/02-terrain-bonuses.md): an add per matching tile, flat add is 0 on placement. Farm +2 on fields, Lumber mill +1 on woods, Quarry +0.5 on mountains. `total = (base + all terrain adds) x multipliers`. Zero overlap is legal. Counted live on the timed log. `terrainBonus` field in data, `EffectsEngine` takes a tile count.
+- [Roads and connection rule](tickets/03-roads-and-connection.md): road is a 1x1 instant building on plains, unlocks at Hall level 2, base 3 wood at 1.1x per copy. Every `ready` or `open` building tile counts as road. Four-direction touching. Connected means a chain to the Hall. Live, on the timed log. Placement stays on after a road.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [03 Roads and connection rule](tickets/03-roads-and-connection.md) | grilling | none |
-| [04 Distance and connection bonus](tickets/04-distance-and-connection-bonus.md) | grilling | 03 |
+| [04 Distance and connection bonus](tickets/04-distance-and-connection-bonus.md) | grilling | none |
 
 ## Not yet specified
 
@@ -47,8 +47,7 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that makes building pla
 - Upgrades that raise the per-tile numbers. Next map.
 - Removing the terrain placement restrictions, if play tests say so.
 - Boosters stub: the empty slot for "building boosts nearby buildings". Shape depends on 04.
-- Moving, deleting and upgrading a building and what happens to connections and terrain bonuses. Hangs on 03.
-- Interaction with scaffolds: whether an unfinished building blocks or carries a connection. Hangs on 03.
+- Upgrading a building and what happens to its terrain add and connection. Upgrade map.
 - Play-test tuning of all multipliers.
 
 ## Out of scope

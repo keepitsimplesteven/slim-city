@@ -56,3 +56,19 @@ Round 3:
 Q1: yes
 q2: yes
 q3: For now yes, depending how playtesting goes I may remove the restrictions
+
+## Ticket 03 grilling answers (2026-12-29)
+
+Round 1:
+1 yes
+2 no, let's have it scale. That's part of the optimization process is to try to do it with as few roads as possible
+3 yes
+4 yes
+5 yes
+6 yes
+7 yes
+
+Round 2:
+1 yes
+2 yes
+3 level 2
