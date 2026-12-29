@@ -20,7 +20,8 @@ struct BuildingSheetView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(def.displayName).font(.title2.bold())
                         if model.kind == .stub { Text("Coming soon").foregroundStyle(.secondary) }
-                        if model.upgradeReady || model.kind == .ready { readyPart(b).id(SheetPart.open.rawValue) }
+                        // New buildings open on their own (R11). Only a finished upgrade waits for the tap.
+                        if model.upgradeReady { readyPart(b).id(SheetPart.open.rawValue) }
                         if model.kind == .scaffold { scaffoldPart(b, title: "Building") }
                         if model.kind == .open || model.kind == .stub { openCard(b, def, model) }
                         if model.upgradeInProgress, let s = b.scaffold { scaffoldPart(b, scaffold: s, title: "Upgrade").id(SheetPart.upgrade.rawValue) }
@@ -99,6 +100,11 @@ struct BuildingSheetView: View {
             of: b, in: viewModel.state, catalog: viewModel.data.catalog,
             layout: CityLayout.make(viewModel.state, data: viewModel.data))
         return VStack(alignment: .leading, spacing: 10) {
+            // Terrain and connection (R8.4). Plain text slots.
+            if let line = model.terrainLine { Text(line) }
+            if let connected = model.isConnected {
+                Text(connected ? "Connected to the Village Hall" : "Not connected to the Village Hall")
+            }
             let effects = (def.effects + b.upgradesOwned.compactMap { def.upgrade($0) }.flatMap(\.effects))
             if !effects.isEmpty {
                 Text("Effects").font(.headline)
