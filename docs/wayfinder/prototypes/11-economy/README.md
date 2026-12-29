@@ -78,7 +78,7 @@ A city of N of each producer, one worker on each.
 | 3 | terrain, all connected | 691.8 | 215.6 | 107.8 | 584.0 |
 
 ### Reading
-- **Terrain alone is small.** Full cover and no roads adds 7 to 10% at one of each, and 18% at three (food 173 to 205). Stone gains most (+19% at one, +45% at three), because the Quarry's footprint is large.
+- **Terrain alone is small.** Full cover and no roads adds 7 to 9% on food and wood at one of each, and 18% on food at three (173 to 205). Stone gains most (+18% at one, +45% at three), because the Quarry's footprint is large.
 - **Connection is the big lever.** It compounds per building. Three connected Farms give x3.375 on food: 205 becomes 692, 3.4 times as much as unconnected. At two each, food goes 165 to 370.
 - **In the 28-day sim (normal, builder plan).** Hall 3 on day 17.6 (flat), 17.1 (terrain, none connected), 14.3 (all connected). Hall 4 is reached in 16 of 30 runs (flat), 27 (none connected) and 30 (all connected), on day 25.1. A light player (50%) reaches Hall 3 in 10 of 30 runs with everything connected, and never otherwise.
 - **Food and gold pile up when everything is connected.** A normal builder ends with 8,510 food (flat: 1,984) and about 9 gold. Food has no sink once people are fed, so the connected multiplier on food has nothing to spend on. This is where to look first when tuning: the Farm's connected 1.5, or a food sink.
