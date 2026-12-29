@@ -24,7 +24,9 @@ public enum Placement {
             if Grid.overlap(cells, otherCells) { throw .overlap }
         }
         if ignoring == nil {
-            try checkFunding(cost: Pricing.cost(of: definition, in: state, data: data), in: state, data: data, mode: mode)
+            try checkFunding(
+                cost: Pricing.cost(of: definition, in: state, data: data), in: state, data: data,
+                mode: definition.instantBuild ? .instant : mode)
         }
     }
 
