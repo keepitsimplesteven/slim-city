@@ -17,6 +17,7 @@ does not tune them: it reports what they do.
 """
 import json, os, random, sys
 from collections import Counter
+from sim import building_bonus
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, "../../../../SlimCityCore/Sources/SlimCityCore/Resources/game-data.json")
@@ -173,11 +174,7 @@ def run(cfg, persona, steps, seed, log=None):
             raws[r] = raw
             p = min(raw, cfg["cap"])
             base = cfg["sources"][r]["base"]
-            add = 0.0; mult = 1.0
-            for b in blds:
-                d = cfg["buildings"][b["type"]]
-                if d.get("produces") == r:
-                    add += d["add"]; mult *= b["pw"] ** b["w"]
+            add, mult = building_bonus(cfg, blds, r)       # terrain adds and connection, see sim.py
             inc[r] = (base + add) * p * mult
         went_hungry = False
         to_scaffold = Counter(); to_stock = Counter(); pulled = Counter()
@@ -252,6 +249,9 @@ def avg(xs):
 
 def main():
     cfg = load()
+    if "--placement" in sys.argv:
+        a = sys.argv[sys.argv.index("--placement") + 1:]
+        cfg["placement"] = {"mode": a[0], "cover": float(a[1]), "connected": float(a[2])}
     if "--log" in sys.argv:
         a = sys.argv[sys.argv.index("--log") + 1:]
         lines = []
