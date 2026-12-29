@@ -121,7 +121,7 @@ struct GameDataTests {
         #expect(d.construction.scaffoldBaseWeight == 0)
         #expect(d.construction.reserveResources == ["food"])
         #expect(d.construction.precision == 3)
-        #expect(d.construction.pullPerDay == ["food": 100, "wood": 30, "stone": 12, "gold": 100])
+        #expect(d.construction.pullPerDay == ["food": 2400, "wood": 720, "stone": 288, "gold": 2400])
         #expect(d.art.buildingScale == Decimal(string: "0.9")!)
         #expect(d.people.foodIntervalMinutes == 60)
         #expect(d.people.foodPerPersonDay == 12)

@@ -823,7 +823,7 @@ struct DebugActionsTests {
         #expect(try await feed.days(from: today, to: today).isEmpty)
     }
 
-    @Test("debug add fills an open scaffold first, then the stockpile; same for fake progress")
+    @Test("debug add goes to the stockpile, and a worker pulls it later; same for fake progress")
     func advancesScaffold() throws {
         let vm = makeVM()
         vm.debugAdd(.wood, amount: 500)
@@ -837,7 +837,7 @@ struct DebugActionsTests {
         let woodBefore = vm.state.wallet[.wood]
         vm.debugAdd(.wood, amount: 7)
         let gathered = vm.state.building(house.id)?.scaffold?.gathered[.wood] ?? 0
-        #expect(gathered > 0)
+        #expect(gathered == 0)
         #expect(vm.state.wallet[.wood] + gathered == woodBefore + 7)   // nothing lost
         #expect(vm.paid == PaidProgress())
     }

@@ -83,32 +83,32 @@ struct StockpileSyncTests {
     }
     private struct SyncFailed: Error {}
 
-    @Test("earned wood goes to the scaffold first; the rest goes to the stockpile")
+    @Test("earned wood goes to the stockpile; the worker pulls what the scaffold needs")
     func earnedFirst() async throws {
         let r = try rig(cost: ResourceBundle(wood: 10))
         r.fake.set(halfRingDay())
         let report = try await sync(r)
         #expect(report.readyIDs == [r.scaffoldID])
         let gain = try #require(report.collected.scaffoldGains.first)
-        #expect(gain.earned == ResourceBundle(wood: 10))
-        #expect(gain.pulled == .zero)
-        #expect(report.collected.toStockpile[.wood] == 5)          // 15 earned, 10 needed
+        #expect(gain.earned == .zero)
+        #expect(gain.pulled == ResourceBundle(wood: 10))
+        #expect(report.collected.toStockpile[.wood] == 15)         // all 15 earned; the worker pulled 10 of it
         #expect(report.state.wallet[.wood] == 5)
         #expect(report.state.building(r.scaffoldID)?.status == .ready)
         #expect(report.collected.gained[.wood] == 15)
     }
 
-    @Test("workers pull from the stockpile over the gap, before and after the earn")
+    @Test("workers pull from the stockpile over the gap at their own pace")
     func pulls() async throws {
         let r = try rig(wallet: ResourceBundle(food: 100, wood: 60))
         r.fake.set(halfRingDay())
         let report = try await sync(r)
-        // 30 a day, one worker: 1.875 before the earn (1.5 h), 0.625 after (0.5 h), 15 earned.
+        // 720 a day is 30 an hour for one worker: 45 before the earn (1.5 h), 15 after (0.5 h). The 15 earned go to stock.
         let gain = try #require(report.collected.scaffoldGains.first)
-        #expect(gain.earned == ResourceBundle(wood: 15))
-        #expect(gain.pulled[.wood] == Decimal(string: "2.5")!)
-        #expect(report.state.building(r.scaffoldID)?.scaffold?.gathered[.wood] == Decimal(string: "17.5")!)
-        #expect(report.state.wallet[.wood] == Decimal(string: "57.5")!)
+        #expect(gain.earned == .zero)
+        #expect(gain.pulled[.wood] == 60)
+        #expect(report.state.building(r.scaffoldID)?.scaffold?.gathered[.wood] == 60)
+        #expect(report.state.wallet[.wood] == 15)
     }
 
     @Test("the earned and pulled amounts are logged, and a repeat sync adds nothing")
@@ -117,7 +117,7 @@ struct StockpileSyncTests {
         r.fake.set(halfRingDay())
         _ = try await sync(r)
         let entries = try r.store.logEntries()
-        #expect(entries.contains { if case .earned(let id, _) = $0.change { return id == r.scaffoldID } else { return false } })
+        #expect(!entries.contains { if case .earned(let id, _) = $0.change { return id == r.scaffoldID } else { return false } })
         #expect(entries.contains { if case .pulled(let id, _) = $0.change { return id == r.scaffoldID } else { return false } })
         let saved = try #require(try r.store.loadCity())
         #expect(saved.lastPullAt == t0)
@@ -178,7 +178,7 @@ struct StockpileSyncTests {
         #expect(first.rolledOver)
         let report = try #require(first.overnight)
         #expect(report.scaffolds.first?.id == r.scaffoldID)
-        #expect(report.scaffolds.first?.earned == ResourceBundle(wood: 15))
+        #expect(report.scaffolds.first?.earned.isEmpty == true)
         #expect(report.dayPayouts.map(\.day) == [today])
         #expect(try r.store.loadCity()?.lastOpenedDay == today)
         let second = try await sync(r)
@@ -216,9 +216,9 @@ struct StockpileSyncTests {
         r.fake.set(halfRingDay())
         let report = try await sync(r)
         let line = try #require(report.overnight?.scaffolds.first)
-        // 20 wood at 1.25 an hour fills in 16 hours, before the earn 30 minutes ago.
+        // 20 wood at 30 an hour fills in 40 minutes, long before the earn 30 minutes ago.
         let readyAt = try #require(line.readyAt)
-        #expect(abs(readyAt.timeIntervalSince(t0.addingTimeInterval(-gap)) - 16 * 3600) < 1)
+        #expect(abs(readyAt.timeIntervalSince(t0.addingTimeInterval(-gap)) - 40 * 60) < 1)
         #expect(line.pulled[.wood] == 20)
         #expect(report.readyIDs == [r.scaffoldID])
     }
@@ -227,12 +227,12 @@ struct StockpileSyncTests {
     func overnightThreeDays() async throws {
         let gap: TimeInterval = 72 * 3600
         let r = try rig(
-            cost: ResourceBundle(wood: 1000), wallet: ResourceBundle(food: 99_999, wood: 5000),
+            cost: ResourceBundle(wood: 3000), wallet: ResourceBundle(food: 99_999, wood: 5000),
             lastSync: t0.addingTimeInterval(-gap), lastOpenedDay: DayKey(year: 2026, month: 3, day: 12), trackedFor: gap)
         r.fake.set(halfRingDay())
         let report = try await sync(r)
         let line = try #require(report.overnight?.scaffolds.first)
-        #expect(line.pulled[.wood] == 90)         // 72 h x 1.25
+        #expect(line.pulled[.wood] == 2160)       // 72 h x 30
     }
 }
 
@@ -316,8 +316,9 @@ struct StockpileViewModelTests {
         place(vm, "house", -2, -4)
         let second = try #require(vm.state.buildings.last)
         #expect(second.scaffold?.gathered == .zero)
-        // 30 wood a day, one worker, 2 hours.
-        #expect(vm.state.building(first.id)?.scaffold?.gathered[.wood] == Decimal(string: "2.5")!)
+        // 720 wood a day (30 an hour), one worker, 2 hours: up to 60, or the whole cost if smaller.
+        let cost = try #require(first.scaffold).cost[.wood]
+        #expect(vm.state.building(first.id)?.scaffold?.gathered[.wood] == min(60, cost))
         #expect(vm.lastPullAt == clock.now)
         #expect(vm.recentCauses(for: first.id).first?.hasSuffix("from stock") == true)
     }
@@ -330,8 +331,8 @@ struct StockpileViewModelTests {
         let none = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 15), workers: 0)
         #expect(vm.scaffoldStatus(none).line == "Needs a worker")
         let one = Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 15, gold: 10), workers: 1)
-        // The stockpile holds 500 of everything: 15 wood at 30 a day takes 12 hours.
-        #expect(vm.scaffoldStatus(one).line == "About 12 h left at this pace")
+        // The stockpile holds 500 of everything: 15 wood at 720 a day takes half an hour.
+        #expect(vm.scaffoldStatus(one).line == "Under 1 h left at this pace")
         let model = ScaffoldStatusModel.make(one, stock: .zero, data: data)
         #expect(model.line == "Waiting on: Wood, Gold")
         let short = ScaffoldStatusModel.make(one, stock: ResourceBundle(wood: 5, gold: 50), data: data)
@@ -436,8 +437,8 @@ struct StockpileViewModelTests {
         let vm = try makeVM()
         let report = try #require(overnightReport(vm).overnight)
         let text = OvernightView.make(report, data: data, calendar: utc)
-        // 20 wood at 1.25 an hour is ready 16 hours after the start, which is 06:00 the day before.
-        #expect(text.scaffolds == ["Farm: 20 Wood from stock, ready at 22:00"])
+        // 20 wood at 30 an hour is ready 40 minutes after the start, which is 06:00 the day before.
+        #expect(text.scaffolds == ["Farm: 20 Wood from stock, ready at 06:40"])
         #expect(text.stockLine == "To the stockpile: 5 Stone")
         #expect(text.days == ["3/15: 5 Stone"])
         #expect(OvernightView.title == "While you were away")

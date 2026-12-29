@@ -64,28 +64,28 @@ struct StockpileScenarioTests {
         }
         #expect(ready.count == 2)
         #expect(ready.first { $0.0 == a }?.1 == h(1.6))
-        // B: pulled 10 an hour for 2 h (20), then the workout covers the last 8.8. A is ready, C has no weight.
-        #expect(ready.first { $0.0 == b }?.1 == h(2))
+        // B: 1 worker pulls 10 an hour and fills at 28.8 / 10 = 2.88 h. The workout does not speed it up. C has no worker.
+        #expect(ready.first { $0.0 == b }?.1 == h(2.88))
         let after = replay.state
         #expect(after.building(a)?.status == .ready)
         #expect(after.building(b)?.status == .ready)
-        #expect(after.building(c)?.scaffold?.gathered == .zero)         // no worker, no share, no pull
+        #expect(after.building(c)?.scaffold?.gathered == .zero)         // no worker, no pull
         #expect(after.building(c)?.status == .scaffold)
         #expect(after.building(a)?.scaffold?.gathered[.wood] == costA)
         #expect(after.building(b)?.scaffold?.gathered[.wood] == costB)
-        // Stock: 100 - 24 (A pulled) - 20 (B pulled) + 21.2 (the workout's rest).
+        // Stock: 100 - 24 (A pulled) - 28.8 (B pulled) + 30 (the whole workout).
         #expect(after.wallet[.wood] == Decimal(string: "77.2")!)
-        #expect(replay.earnedToStock[.wood] == Decimal(string: "21.2")!)
+        #expect(replay.earnedToStock[.wood] == 30)
 
         // The overnight report lists both gains, their ready times and the stockpile.
         let report = try #require(OvernightReport.make(events: events, replay: replay))
         #expect(report.scaffolds.count == 2)
         let lineB = try #require(report.scaffolds.first { $0.id == b })
-        #expect(lineB.earned[.wood] == Decimal(string: "8.8")!)
-        #expect(lineB.pulled[.wood] == 20)
-        #expect(lineB.readyAt == h(2))
+        #expect(lineB.earned.isEmpty)
+        #expect(lineB.pulled[.wood] == Decimal(string: "28.8")!)
+        #expect(lineB.readyAt == h(2.88))
         #expect(report.scaffolds.first { $0.id == a }?.earned.isEmpty == true)
-        #expect(report.toStockpile[.wood] == Decimal(string: "21.2")!)
+        #expect(report.toStockpile[.wood] == 30)
         #expect(report.dayPayouts == [OvernightReport.DayPayout(day: day, amount: ResourceBundle(wood: 30))])
     }
 
@@ -158,12 +158,12 @@ struct StockpileScenarioTests {
         #expect(earning.events.map(\.time) == [beforeMidnight, midnight])   // day 2 is stamped at its start
         #expect(abs(earning.events[0].amount - 20) < near && abs(earning.events[1].amount - 10) < near)
 
-        // A scaffold with one worker takes both, in order. It is not ready, so everything lands on it.
+        // Both go to the stockpile. A scaffold with one worker pulls from it at its own pace.
         let scaffold = T.building("farm", status: .scaffold, scaffold: Scaffold(target: .newBuilding, cost: ResourceBundle(wood: 500), workers: 1))
         let city = CityState(buildings: [scaffold])
         let replay = ConstructionReplay.run(city, events: earning.events, food: FoodState(lastFoodAt: start), from: start, to: now, data: data)
         let gathered = try #require(replay.state.building(scaffold.id)?.scaffold?.gathered[.wood])
-        #expect(abs(gathered - 30) < near)                                  // 20 + 10: each day's ring total, no more
+        #expect(abs(gathered + replay.state.wallet[.wood] - 30) < near)     // 20 + 10: each day's ring total, no more
         // A repeat sync pays nothing new.
         let again = EarningEngine.apply(
             SyncInput(readings: readings, now: now, lastSyncAt: now, calendar: cal), paid: earning.paid, log: StateLog(), data: data)
