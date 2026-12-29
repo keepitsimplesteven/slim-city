@@ -31,7 +31,10 @@ public enum Days {
         for reading in readings.sorted(by: { $0.day < $1.day }) where window.contains(reading.day) {
             let goal = paid.recordGoal(reading.goal, source: reading.source, day: reading.day)
             if let start = retroStart, let first = start, reading.day < first, goal > 0 {
-                paid.paid[PaidKey(source: reading.source, day: reading.day)] = min(reading.total / goal, data.earning.cap)
+                let rule = ResourceType.allCases.compactMap { data.rule(for: $0) }.first { $0.source == reading.source }
+                let raw = reading.total / goal
+                paid.paid[PaidKey(source: reading.source, day: reading.day)] =
+                    rule.map { EarningEngine.progress(raw: raw, rule: $0, data: data) } ?? min(raw, data.earning.cap)
                 continue
             }
             prepared.append(SourceReading(

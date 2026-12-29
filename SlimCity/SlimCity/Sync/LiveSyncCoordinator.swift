@@ -43,8 +43,9 @@ public struct CollectedPayload: Equatable, Sendable {
         self.toStockpile = toStockpile
     }
 
-    /// A sync with nothing new shows nothing (R19.4).
-    public var isEmpty: Bool { gained.isEmpty && foodEaten == 0 }
+    /// A sync that collected nothing the player can see shows nothing (R19.4). Food eaten
+    /// and daily-max marks only ride along with a real gain; amounts under 1 read as 0.
+    public var isEmpty: Bool { ResourceType.allCases.allSatisfy { gained.display($0) == 0 } }
 }
 
 /// Everything one finished sync produced.

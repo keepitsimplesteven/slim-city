@@ -92,7 +92,9 @@ struct HeaderPopoverTests {
         #expect(model.collectedToday == 60)
         #expect(model.percentRemaining == 66)             // (1.5 - 0.5) / 1.5
         #expect(!model.maxReached)
-        #expect(model.text.hasPrefix("Food: 60 collected today, 66% remaining"))
+        #expect(model.percentRemaining == 66)
+        #expect(model.dailyTotal == 100)                  // food base 100, no food buildings yet
+        #expect(model.text.hasPrefix("Food: 60 of 100 collected (60%)"))
         #expect(!vm.header.capReached.contains(.food))
     }
 
@@ -102,7 +104,9 @@ struct HeaderPopoverTests {
         var paid = PaidProgress()
         paid.paid[PaidKey(source: .move, day: today)] = Decimal(string: "1.5")!
         vm.handle(.synced(report(vm, payout: ResourceBundle(food: 150), paid: paid, capReached: [.food])))
-        #expect(vm.resourcePopover(.food).text.hasPrefix("Food: Daily max reached"))
+        let text = vm.resourcePopover(.food).text
+        #expect(text.hasPrefix("Food: 150 of 100 collected (150%)"))   // past 100% is shown as is
+        #expect(text.contains("Daily max reached"))
         #expect(vm.header.capReached == [.food])
         #expect(vm.capColorName == data.hud.capColor)
     }
@@ -771,7 +775,7 @@ struct Feedback1Tests {
         var paid = PaidProgress()
         paid.paid[PaidKey(source: .move, day: today)] = Decimal(string: "1.5")!
         vm.handle(.synced(report(vm, paid: paid, capReached: [.food])))
-        #expect(vm.resourcePopover(.food).text.hasPrefix("Food: Daily max reached"))
+        #expect(vm.resourcePopover(.food).text.contains("Daily max reached"))
     }
 
     @Test("the daily summary lists every resource with its ring, progress and max")

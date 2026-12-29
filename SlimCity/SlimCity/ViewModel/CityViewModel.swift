@@ -235,25 +235,30 @@ public final class CityViewModel {
     }
 
     private func resourceMaxReached(_ type: ResourceType) -> Bool {
-        resourceProgress(type) >= data.earning.cap
+        guard let cap = data.dailyCap(for: type) else { return false }
+        return resourceProgress(type) >= cap
     }
 
     /// The popover under a resource number (R18.2).
     public func resourcePopover(_ type: ResourceType) -> ResourcePopoverModel {
-        let cap = data.earning.cap
-        let progress = min(resourceProgress(type), cap)
-        let remaining = cap > 0 ? (cap - progress) / cap * 100 : 0
+        let cap = data.dailyCap(for: type)
+        let progress = cap.map { min(resourceProgress(type), $0) } ?? resourceProgress(type)
+        let remaining = cap.map { $0 > 0 ? ($0 - progress) / $0 * 100 : 0 } ?? 0
         let rule = data.rule(for: type)
+        let total = EarningEngine.dailyTotal(type, in: state, data: data)
+        let collected = collectedToday.amounts(on: todayKey)[type]
         return ResourcePopoverModel(
             resource: type,
             name: rule?.displayName ?? type.rawValue.capitalized,
             icon: rule?.icon ?? "",
             ring: rule.map { RingText.label($0.source) } ?? "",
             ringPercent: (progress * 100).truncatedInt,
-            maxPercent: (cap * 100).truncatedInt,
+            maxPercent: ((cap ?? 0) * 100).truncatedInt,
             collectedToday: collectedToday.amounts(on: todayKey).display(type),
+            dailyTotal: total.truncatedInt,
+            collectedPercent: total > 0 ? (collected / total * 100).truncatedInt : 0,
             percentRemaining: remaining.truncatedInt,
-            maxReached: progress >= cap)
+            maxReached: cap.map { progress >= $0 } ?? false)
     }
 
     /// The daily summary: each resource with the ring that feeds it (feedback 1).

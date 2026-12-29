@@ -27,7 +27,8 @@
       "icon": "res_gold",
       "source": "steps",
       "goal": 10000,
-      "base": 100
+      "base": 100,
+      "overflowRate": 0.5
     }
   },
   "earning": {

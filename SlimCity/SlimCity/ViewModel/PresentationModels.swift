@@ -23,15 +23,19 @@ public struct ResourcePopoverModel: Equatable, Sendable {
     public let maxPercent: Int
     /// What today's syncs paid for this resource, cut off to whole numbers.
     public let collectedToday: Int
+    /// What a full ring pays today: (base rate + building rates) x multipliers.
+    public let dailyTotal: Int
+    /// `collectedToday` as a share of `dailyTotal`. Can pass 100.
+    public let collectedPercent: Int
     /// Share of today's daily max still open, 0 to 100, cut off.
     public let percentRemaining: Int
     public let maxReached: Bool
 
     public var text: String {
-        let first = maxReached
-            ? "\(name): Daily max reached"
-            : "\(name): \(collectedToday) collected today, \(percentRemaining)% remaining"
-        return first + "\nFed by your \(ring): \(ringPercent)% of \(maxPercent)% daily max"
+        var lines = ["\(name): \(collectedToday) of \(dailyTotal) collected (\(collectedPercent)%)"]
+        if maxReached { lines.append("Daily max reached") }
+        lines.append("Fed by your \(ring)")
+        return lines.joined(separator: "\n")
     }
 }
 

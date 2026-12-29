@@ -40,6 +40,9 @@ public struct ResourceRule: Equatable, Codable, Sendable {
     public let goal: GoalRule
     /// Resources paid for one full ring (100%).
     public let base: Decimal
+    /// When set, the resource has no daily max: progress past 100% still pays,
+    /// at this share of the normal rate (gold: steps past the goal pay half).
+    public let overflowRate: Decimal?
 }
 
 public struct EarningRules: Equatable, Codable, Sendable {
@@ -174,4 +177,10 @@ public struct GameData: Equatable, Codable, Sendable {
 
     /// The rule for one resource.
     public func rule(for type: ResourceType) -> ResourceRule? { resources[type.rawValue] }
+
+    /// The daily max in ring fractions (1.5 = 150%), or nil when the resource has none.
+    public func dailyCap(for type: ResourceType) -> Decimal? {
+        guard let rule = rule(for: type) else { return earning.cap }
+        return rule.overflowRate == nil ? earning.cap : nil
+    }
 }

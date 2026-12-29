@@ -95,6 +95,29 @@ public enum EarningEngine {
         return curve[min(workers, curve.count - 1)]
     }
 
+    /// Ring fractions that pay for a raw day total / goal. A resource with an
+    /// `overflowRate` pays 100% in full, then that share of the rest, with no max.
+    /// The others stop at `earning.cap`, with the optional overflow hook past it.
+    public static func progress(raw: Decimal, rule: ResourceRule, data: GameData, overflowOn: Bool = false) -> Decimal {
+        if let rate = rule.overflowRate { return min(raw, 1) + max(raw - 1, 0) * rate }
+        let cap = data.earning.cap
+        var progress = min(raw, cap)
+        if overflowOn, raw > cap {
+            let over = min(raw, data.earning.overflow.maxRaw) - cap
+            progress = cap + over * data.earning.overflow.rate
+        }
+        return progress
+    }
+
+    /// What a full ring (100%) pays today, with the buildings in `state`:
+    /// (base rate + building adds) x multipliers.
+    public static func dailyTotal(_ type: ResourceType, in state: CityState, data: GameData) -> Decimal {
+        guard let rule = data.rule(for: type) else { return 0 }
+        let adds = EffectsEngine.adds(target: type.rawValue, in: state, catalog: data.catalog)
+        let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: state, catalog: data.catalog)
+        return (rule.base + adds) * multiplier
+    }
+
     /// Pays `ring total - already paid` per source and day, priced with the
     /// city as it was at each part's time. Returns events; it does not touch
     /// the wallet or any scaffold.
@@ -117,13 +140,8 @@ public enum EarningEngine {
             for type in ResourceType.allCases {
                 guard let rule = data.rule(for: type), rule.source == reading.source else { continue }
                 let raw = reading.total / reading.goal
-                let cap = data.earning.cap
-                var progress = min(raw, cap)
-                if overflowOn, raw > cap {
-                    let over = min(raw, data.earning.overflow.maxRaw) - cap
-                    progress = cap + over * data.earning.overflow.rate
-                }
-                if raw >= cap, reading.day == today { capReached.insert(type) }
+                let progress = self.progress(raw: raw, rule: rule, data: data, overflowOn: overflowOn)
+                if let cap = data.dailyCap(for: type), raw >= cap, reading.day == today { capReached.insert(type) }
 
                 let key = PaidKey(source: reading.source, day: reading.day)
                 let new = progress - (paid.paid[key] ?? 0)

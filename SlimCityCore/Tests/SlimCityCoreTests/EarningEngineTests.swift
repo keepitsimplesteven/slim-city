@@ -234,4 +234,25 @@ struct EarningEngineTests {
         #expect(r.paid.paidAmount(.move, day) == Decimal(string: "1.75")!)   // 1.5 + (2.0 - 1.5) x 0.5
         #expect(r.payout[.food] == 175)
     }
+
+    @Test("gold has no daily max: steps past the goal pay half, with no cap")
+    func goldOverflow() throws {
+        let real = try GameData.load()
+        let base = try #require(real.rule(for: .gold)).base
+        let r = sync([reading(.steps, total: 30_000, goal: 10_000)], data: real)
+        #expect(r.payout[.gold] == base * 2)               // 100% in full, then 200% at half: 1 + 1
+        #expect(r.capReached.isEmpty)
+        #expect(real.dailyCap(for: .gold) == nil)
+        #expect(real.dailyCap(for: .food) == real.earning.cap)
+        // A second sync with more steps pays only the new part, still at half.
+        let more = sync([reading(.steps, total: 40_000, goal: 10_000)], paid: r.paid, data: real)
+        #expect(more.payout[.gold] == base / 2 * 1)
+    }
+
+    @Test("the daily total is (base + building adds) x multipliers")
+    func dailyTotal() {
+        let city = CityState(buildings: [T.building("farm", stationed: 1)])
+        #expect(EarningEngine.dailyTotal(.food, in: city, data: data) == Decimal(string: "121")!)   // (100 + 10) x 1.1
+        #expect(EarningEngine.dailyTotal(.food, in: CityState(), data: data) == 100)
+    }
 }
