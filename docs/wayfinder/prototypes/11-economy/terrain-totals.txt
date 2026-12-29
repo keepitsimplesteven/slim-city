@@ -1,0 +1,21 @@
+One day at 100% of every ring. N of each producer (Farm, Lumber mill, Quarry, Bank), one worker on each.
+
+case                           food     wood    stone     gold
+1 each: flat adds             121.0     36.3     14.9    121.0
+1 each: terrain, none connected    129.8     39.6     17.6    121.0
+1 each: terrain, half connected    129.8     39.6     17.6    121.0
+1 each: terrain, all connected    194.7     59.4     26.4    181.5
+1 each: terrain 50% cover, all conn    179.9     54.5     23.1    181.5
+
+2 each: flat adds             145.2     43.6     18.2    145.2
+2 each: terrain, none connected    164.6     50.8     24.2    145.2
+2 each: terrain, half connected    246.8     76.2     36.3    217.8
+2 each: terrain, all connected    370.3    114.3     54.5    326.7
+2 each: terrain 50% cover, all conn    321.3     98.0     43.6    326.7
+
+3 each: flat adds             173.0     51.9     22.0    173.0
+3 each: terrain, none connected    205.0     63.9     31.9    173.0
+3 each: terrain, half connected    461.2    143.7     71.9    389.3
+3 each: terrain, all connected    691.8    215.6    107.8    584.0
+3 each: terrain 50% cover, all conn    570.5    175.2     80.9    584.0
+
