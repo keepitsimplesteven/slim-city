@@ -1,0 +1,52 @@
+# Map: Town buildings (marketplace, mission board, dock)
+
+Label: `wayfinder:map`. Tracker: local markdown. Tickets are files in `tickets/`.
+
+## Destination
+
+A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming soon" stubs (Marketplace, Mission board) into real features and adds a new Dock building with offline, simulated trade partners. Reached when no open ticket remains and the fog is cleared or ruled out.
+
+## Notes
+
+- Raw brainstorm, verbatim: [NOTES.md](NOTES.md). Never edit it. Quote it from tickets.
+- Builds on the closed MVP map: [../MAP.md](../MAP.md). Its tickets 03 (earning formula), 04 (timed log), 09 (stub contract, `featureId`, feature data) and 13 (screens) are the ground truth.
+- Rule for every ticket: prices, targets, rewards, shares, partner lists and unlock levels are **data, not code**, in `game-data.json`.
+- Slots and behavior only. The owner decides look and feel by hand.
+- The stockpile change (earned resources go to the stockpile) is given. Marketplace buys and mission rewards pay into the stockpile.
+- Both stubs already exist in `game-data.json` with `featureId` `missionBoard` and `marketplace`. The Dock is a new catalog entry.
+- The marketplace is a test: the owner wants to see how easy it is to exploit gold. Keep prices easy to change, and log what is bought.
+- Skills for HITL tickets: `grilling`, `domain-modeling`. Research tickets: `research`. Prototype tickets: `prototype`.
+- Ticket format: front matter with `type`, `status` (open/closed), `blocked-by`, `claimed`. Frontier = open, unclaimed, every `blocked-by` closed.
+- Find the frontier: `grep -L 'status: closed' docs/wayfinder/town-buildings/tickets/*.md`
+
+## Decisions so far
+
+- Settled while charting (grilling round 1, see [NOTES.md](NOTES.md)): one map for all three. Marketplace is gold to other resources, fixed price, one way. Missions are three daily slots with a seeded random kind, counted from midnight, collected by tap. Dock partners are fake, fixed, four to start, one trade each at a 25% share.
+
+## Open tickets (index only; detail lives in each file)
+
+| Ticket | Type | Blocked by |
+|---|---|---|
+| [01 Marketplace swap rules](tickets/01-marketplace-rules.md) | grilling | none |
+| [02 Mission model and daily roll](tickets/02-mission-model.md) | grilling | none |
+| [03 HealthKit sources for missions](tickets/03-healthkit-mission-sources.md) | research | none |
+| [04 Mission targets and rewards](tickets/04-mission-targets-rewards.md) | grilling | 02, 03 |
+| [05 Mission board screen](tickets/05-mission-board-ui.md) | prototype | 04 |
+| [06 Dock partners](tickets/06-dock-partners.md) | grilling | none |
+| [07 Dock trade rule](tickets/07-dock-trade-rule.md) | grilling | 06 |
+| [08 Dock screen](tickets/08-dock-ui.md) | prototype | 07 |
+| [09 Catalog entries and unlocks](tickets/09-catalog-and-unlocks.md) | grilling | 01, 02, 06 |
+
+## Not yet specified
+
+- Tuning of marketplace prices and mission rewards. Hangs on play tests and on the exploit test.
+- Dock upgrades or levels (more partners, bigger shares). Not charted until the base trade works.
+- Mission streaks, rare missions, a mission reroll. Hangs on play tests.
+- How a real server would replace the fake partners. The partner source must sit behind an interface, but the server itself is out of scope.
+- Art for the Dock (Kenney pieces). Follows the MVP art plan.
+
+## Out of scope
+
+- Real servers, accounts, and real players.
+- Trading with gold or stock on the Dock. Only new earnings are shared.
+- Selling resources back for gold on the Marketplace.
