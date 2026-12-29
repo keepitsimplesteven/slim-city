@@ -35,6 +35,21 @@ public struct StateLog: Equatable, Sendable {
         baseline.applying(entries.filter { $0.time <= date }.map(\.change))
     }
 
+    /// How many entries are at or before `date`. Entries are in time order, so this is a binary search.
+    public func entryCount(upTo date: Date) -> Int {
+        var low = 0, high = entries.count
+        while low < high {
+            let mid = (low + high) / 2
+            if entries[mid].time <= date { low = mid + 1 } else { high = mid }
+        }
+        return low
+    }
+
+    /// The structure after the first `count` entries.
+    public func state(afterEntries count: Int) -> CityState {
+        baseline.applying(entries.prefix(count).map(\.change))
+    }
+
     /// The structure after every entry.
     public var latest: CityState { baseline.applying(entries.map(\.change)) }
 
