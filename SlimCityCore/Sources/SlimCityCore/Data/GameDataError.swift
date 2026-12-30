@@ -37,4 +37,20 @@ public enum GameDataError: Error, Equatable, Sendable {
     case invalidPrecision(Int)
     /// `art.buildingScale` is outside 0.5 to 1.0.
     case invalidBuildingScale(Decimal)
+    /// The terrain rows are not a square.
+    case terrainNotSquare(rows: Int)
+    /// The terrain rows are not as large as the grid at the top Hall level.
+    case terrainWrongSize(rows: Int, expected: Int)
+    /// A terrain row uses a letter that is not in the legend.
+    case unknownTerrainLetter(String)
+    /// The water tiles are not one connected group (R1a.2).
+    case waterNotContiguous
+    /// No water tile touches the edge of the map (R1a.2).
+    case waterNotOnEdge
+    /// A `terrainBonus` names an unknown resource, or has a negative `perTile`.
+    case invalidTerrainBonus(building: String)
+    /// `connection.root` is not a building id.
+    case unknownConnectionRoot(String)
+    /// No spot in the start grid can hold the Hall on plains (R9.3).
+    case hallHasNoPlainsSpot
 }

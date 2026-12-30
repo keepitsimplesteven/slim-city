@@ -172,8 +172,13 @@ public struct GameData: Equatable, Codable, Sendable {
     public let hud: HudRules
     public let art: ArtRules
     public let hooks: [String: Hook]
+    public let terrain: TerrainRules
+    public let connection: ConnectionRules
 
     public var catalog: BuildingCatalog { BuildingCatalog(definitions: buildings) }
+
+    /// The terrain map. `validate()` has already checked it, so a bad map reads as empty.
+    public var terrainMap: TerrainMap { (try? TerrainMap(terrain)) ?? .empty }
 
     /// The rule for one resource.
     public func rule(for type: ResourceType) -> ResourceRule? { resources[type.rawValue] }

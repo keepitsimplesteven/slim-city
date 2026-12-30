@@ -552,3 +552,15 @@ Section 8 defaults (default, owner may change):
 4. **Refresh icon.** Tap runs a full Health re-read now (waits for a sync already running, then reads again) and shows a spinner. The old tap only showed the age. Every sync already re-reads all days, so there is no throttle to bypass.
 5. **Stale means old data, not an old read.** The note now follows the newest Health sample end time (`SyncReport.newestSampleAt`) once a read has happened this launch. Before: it followed the last read, which is always fresh while the app is open, so the note never showed. Same threshold (`staleSyncMinutes`) and same text from data. A read with no samples is stale.
 6. **Not done.** No WatchConnectivity wake of the watch app (it is decoupled from the iOS app and stays so). No new HealthKit API: none asks Health to pull from the watch.
+
+## Terrain and roads
+
+Slice a (`terrain/a-data`).
+
+1. **Row order.** The first line of `terrain.rows` is the lowest `GridPosition.row` (-9 on the 18x18 map). Each line runs from the lowest column. The renderer maps `row` to the world z axis (`IsometricGridMapper`), so a higher row number is further along z. The file is read in increasing row order, not as the picture on screen.
+2. **Flat adds stay for now.** The spec lists "remove the three flat adds" in slice a. They stay until slice c, where the terrain add exists. Removing them earlier would change every earning test with nothing to replace the number. `terrainBonus` is stored and validated now and is not read yet.
+3. **First layout.** 18x18. Forest top-left (rows -7 to -2, columns -7 to -3 and nearby), mountains top-right (rows -8 to -3, columns 1 to 6) with a spur into the start grid, fields bottom-left (rows 0 to 6), a second forest bottom-right, a mountain strip on the west edge, and one water bay on the east edge (rows -2 to 2, columns 6 to 8). Water is outside the 10x10 start grid. Every non-plains tile has a same-type edge neighbor.
+4. **`GameData.terrain` and `connection` are required keys.** Building fields are optional with defaults, as the spec says.
+5. **Hall spot check.** `validate()` throws `hallHasNoPlainsSpot` when no 3x3 spot in the level 1 grid is on terrain the Hall allows.
+6. **Tests that assumed an 8x8 start grid** now match 10x10: out-of-bounds cases in `PlacementTests`, the edge move in `ConstructionEngineTests`, the preview cell in `AppLogicTests`, and the build-area text in `UISlotsTests`.
+7. **Road in the carousel.** `road` is last in the catalog, so it is last in the build list. Its model name `road` has no asset yet, so it draws as the placeholder box.

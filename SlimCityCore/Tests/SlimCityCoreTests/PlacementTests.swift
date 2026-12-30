@@ -96,9 +96,9 @@ struct PlacementTests {
 
     @Test("out of bounds")
     func bounds() {
-        let s = city(rich, T.building("hall", at: GridPosition(column: -4, row: -4)))
-        #expect(throws: PlacementError.outOfBounds) { try check("house", 3, 0, in: s) }
-        #expect(throws: PlacementError.outOfBounds) { try check("house", -5, 0, in: s) }
+        let s = city(rich, T.building("hall", at: GridPosition(column: -5, row: -5)))
+        #expect(throws: PlacementError.outOfBounds) { try check("house", 4, 0, in: s) }
+        #expect(throws: PlacementError.outOfBounds) { try check("house", -6, 0, in: s) }
     }
 
     @Test("overlap, and a rotated footprint overlaps by its turned cells")
