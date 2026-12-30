@@ -55,6 +55,16 @@ def load_layout(id_):
     return layout
 
 
+PACKS = {
+    # A layout names its Kenney pack with "pack". Default is Fantasy Town Kit, which bh.PIECES points at.
+    "tower-defense": os.path.join(ROOT, "Assets", "kenney_tower-defense-kit", "Models", "OBJ format"),
+}
+
+
+def pieces_dir(layout):
+    return PACKS[layout["pack"]] if "pack" in layout else bh.PIECES
+
+
 def parts_limit():
     with open(DATA) as f:
         return json.load(f)["art"]["partsLimit"]
@@ -64,6 +74,7 @@ def geometry(layout):
     """Per stage: (points, normals, uvs, faces). A face is a list of (point, normal, uv) indexes, 0-based
     into the stage's own lists. Pieces are turned, scaled and moved here, then merged."""
     by_id = {p["id"]: p for p in layout["parts"]}
+    pieces = pieces_dir(layout)
     cache, materials = {}, {}
     stages = []
     for stage in layout["stages"]:
@@ -72,8 +83,8 @@ def geometry(layout):
             part = by_id[name]
             piece = part["piece"]
             if piece not in cache:
-                cache[piece] = bh.load_obj(os.path.join(bh.PIECES, piece + ".obj"))
-                materials.update(bh.read_materials(os.path.join(bh.PIECES, piece + ".mtl")))
+                cache[piece] = bh.load_obj(os.path.join(pieces, piece + ".obj"))
+                materials.update(bh.read_materials(os.path.join(pieces, piece + ".mtl")))
             v, vt, vn, items = cache[piece]
             s, turn = part["scale"], part["turn"]
             ov, ovt, ovn = len(pts), len(uvs), len(nrm)
@@ -220,7 +231,7 @@ def main():
     if a.usdz or a.install:
         write_obj(layout, stages, out)
         usdz = os.path.join(out, layout["modelName"] + ".usdz")
-        pack_usdz(usdz, usda_text(layout, stages), os.path.join(bh.PIECES, "Textures", "colormap.png"))
+        pack_usdz(usdz, usda_text(layout, stages), os.path.join(pieces_dir(layout), "Textures", "colormap.png"))
         print("wrote", usdz)
         if a.install:
             os.makedirs(MODELS, exist_ok=True)

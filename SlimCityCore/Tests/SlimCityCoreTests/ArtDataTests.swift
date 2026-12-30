@@ -4,14 +4,14 @@ import Testing
 
 @Suite("Art data (R25, task 6.5)")
 struct ArtDataTests {
-    private let artBuildings = ["hall", "house", "farm", "mill", "quarry"]
+    private let artBuildings = ["hall", "house", "farm", "mill", "quarry", "carpenter", "board", "market", "bank"]
 
     private func bundledJSON() throws -> [String: Any] {
         let url = try #require(Bundle.module.url(forResource: "game-data", withExtension: "json"))
         return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     }
 
-    @Test("Hall, House, Farm, Lumber mill and Quarry have four non-empty stages inside the parts limit")
+    @Test("every building but Records and the road has four non-empty stages inside the parts limit")
     func stagesPresent() throws {
         let d = try GameData.load()
         #expect(d.art.partsLimit == 40)
@@ -25,13 +25,20 @@ struct ArtDataTests {
         }
     }
 
-    @Test("the other buildings have no stage parts, so they use the shared scaffold and a box")
+    @Test("Records has no stage parts yet, so it uses the shared scaffold and a box")
     func othersEmpty() throws {
         let d = try GameData.load()
-        for def in d.buildings where !artBuildings.contains(def.id) {
+        for def in d.buildings where !artBuildings.contains(def.id) && def.id != "road" {
             let empty = def.art.stages.allSatisfy { $0.isEmpty }
             #expect(empty, "\(def.id)")
         }
+    }
+
+    @Test("the road is one tile piece at every stage")
+    func roadArt() throws {
+        let road = try #require(try GameData.load().catalog.definition(for: "road"))
+        #expect(road.art.piecesPerTileSide == 1)
+        #expect(road.art.stages == Array(repeating: ["tile"], count: 4))
     }
 
     @Test("a stage that lists more parts than the limit fails the load")

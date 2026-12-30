@@ -16,7 +16,7 @@ private func makeVM(store: PersistenceController? = nil) -> CityViewModel {
 @Suite("Art stages (R25, task 6.1)")
 struct ArtStageTests {
     private let staged = data.catalog.definition(for: "farm")!.art      // has stage parts
-    private let plain = data.catalog.definition(for: "board")!.art      // none
+    private let plain = data.catalog.definition(for: "records")!.art    // none
 
     private func visual(_ art: BuildingArt, _ status: BuildingStatus, progress: Decimal, ready: Bool = false) -> BuildVisual {
         let scaffold = status == .open ? nil : Scaffold(target: .newBuilding, cost: .zero, ready: ready)
@@ -65,10 +65,10 @@ struct ArtStageTests {
             definitionID: "farm", anchor: GridPosition(column: 0, row: 0), status: .scaffold,
             scaffold: Scaffold(target: .newBuilding, cost: cost, gathered: ResourceBundle(wood: 12, gold: 15), workers: 1))
         #expect(vm.visual(for: half) == .stage(2))
-        let board = PlacedBuilding(
-            definitionID: "board", anchor: GridPosition(column: 0, row: 0), status: .scaffold,
+        let records = PlacedBuilding(
+            definitionID: "records", anchor: GridPosition(column: 0, row: 0), status: .scaffold,
             scaffold: Scaffold(target: .newBuilding, cost: cost, gathered: ResourceBundle(wood: 12, gold: 15), workers: 1))
-        #expect(vm.visual(for: board) == .scaffold(progress: 0.5))
+        #expect(vm.visual(for: records) == .scaffold(progress: 0.5))
         #expect(vm.visual(for: PlacedBuilding(definitionID: "hall", anchor: GridPosition(column: 0, row: 0), status: .ready)) == .stage(4))
     }
 }

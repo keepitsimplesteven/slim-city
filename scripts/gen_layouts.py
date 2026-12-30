@@ -24,8 +24,8 @@ FENCE_OFFSET = 0.4625    # rail center offset from the Kenney fence piece origin
 
 
 class Layout:
-    def __init__(self, id_, w, h, ppt=2):
-        self.id, self.w, self.h, self.ppt = id_, w, h, ppt
+    def __init__(self, id_, w, h, ppt=2, pack=None):
+        self.id, self.w, self.h, self.ppt, self.pack = id_, w, h, ppt, pack
         self.cell = 1.0 / ppt
         self.cw, self.ch = w * ppt, h * ppt
         self.parts = []
@@ -93,6 +93,8 @@ class Layout:
             "id": self.id, "modelName": self.id, "footprint": {"w": self.w, "h": self.h},
             "piecesPerTileSide": self.ppt, "parts": self.parts, "stages": stages,
         }
+        if self.pack:
+            data["pack"] = self.pack
         os.makedirs(OUT, exist_ok=True)
         with open(os.path.join(OUT, self.id + ".json"), "w") as f:
             json.dump(data, f, indent=1)
@@ -194,6 +196,97 @@ def quarry():
     L.save([base + poles, base[:4] + rocks[:3] + poles, rocks + steps[:2], rocks + steps + cart])
 
 
+def carpenter_walls(floor, side, i):
+    if side == "south": return "wall-wood-door" if i == 1 else "wall-wood-window-shutters"
+    return "wall-wood-window-small" if i % 2 else "wall-wood"
+
+
+def carpenter():
+    """A wood workshop (4 x 3 cells) with a yard in front: planks, a saw blade and a cart."""
+    L = Layout("carpenter", 2, 2)
+    base = L.base("base", 0, 0, 4, 4)
+    poles = L.poles("pole", 0, 0, 4, 3, 1)
+    walls = L.ring_walls("w", 0, 0, 4, 3, 0, carpenter_walls)
+    roofs = L.roofs("roof", 0, 0, 4, 3, 1)
+    chim = [L.add("chimney", "chimney", 0.5, L.cell - 0.05, -0.5, 0, L.cell)]
+    yard = [
+        L.add("blade", "blade", L.cx(0), 0, L.cz(3), 0, L.cell),
+        L.add("plank0", "planks-half", L.cx(2), 0, L.cz(3), 0, L.cell),
+        L.add("plank1", "planks-half", L.cx(2), 0.05, L.cz(3), 0, L.cell),
+        L.add("plank2", "planks-half", L.cx(2), 0.1, L.cz(3), 0, L.cell),
+        L.add("cart", "cart-high", L.cx(3), 0, L.cz(3), 0, L.cell * 0.9),
+    ]
+    L.save([base[:2] + poles, base + walls[:8] + poles, walls + roofs[:2] + yard[:2], walls + roofs + chim + yard])
+
+
+def bank_walls(floor, side, i):
+    if side == "south": return "wall-door" if i in (1, 2) else "wall-window-stone"
+    return "wall-window-stone" if i % 2 else "wall"
+
+
+def bank():
+    """A stone bank (4 x 3 cells) with pillars and steps at the door and a flat vault roof."""
+    L = Layout("bank", 2, 2)
+    base = L.base("base", 0, 0, 4, 4)
+    poles = L.poles("pole", 0, 0, 4, 3, 1)
+    walls = L.ring_walls("w", 0, 0, 4, 3, 0, bank_walls)
+    roofs = L.roofs("roof", 0, 0, 4, 3, 1, piece="roof-point")
+    front = [
+        L.add("pillar_l", "pillar-stone", L.cx(0), 0, L.cz(3), 0, L.cell * 1.0),
+        L.add("pillar_r", "pillar-stone", L.cx(3), 0, L.cz(3), 0, L.cell * 1.0),
+        L.add("step_l", "stairs-stone", L.cx(1), 0, L.cz(3), -90, L.cell),
+        L.add("step_r", "stairs-stone", L.cx(2), 0, L.cz(3), -90, L.cell),
+        L.add("banner_l", "banner-green", L.cx(0) + 0.3, 0, L.cz(2) + 0.2, 0, L.cell),
+        L.add("lantern", "lantern", L.cx(3) - 0.2, 0, L.cz(3), 0, L.cell),
+    ]
+    L.save([base[:2] + poles, base + walls[:8] + poles, walls + roofs[:2] + front[:2], walls + roofs + front])
+
+
+def board():
+    """A mission board: two wood posts, a panel, a small roof, a banner and a lantern."""
+    L = Layout("board", 2, 2)
+    base = L.base("base", 0, 0, 4, 4)
+    posts = [L.add("post_l", "pillar-wood", -0.65, 0, 0.0, 0, 1.5), L.add("post_r", "pillar-wood", 0.65, 0, 0.0, 0, 1.5)]
+    panel = [L.add("panel", "wall-wood", 0.0, 0.25, -0.6, -90, 1.2)]
+    top = [L.add("roof", "roof-point", 0.0, 1.45, 0.0, 0, 1.3)]
+    deco = [L.add("banner", "banner-red", 0.55, 0.0, 0.5, 0, L.cell * 1.1),
+            L.add("lantern", "lantern", -0.55, 0, 0.5, 0, L.cell * 1.1),
+            L.add("hedge_l", "hedge", -0.9, 0, 0.0, 90, 1.0)]
+    L.save([base, base + posts, base + posts + panel, base + posts + panel + top + deco])
+
+
+def market():
+    """A market square: three stalls round a wheel, with a cart, a bench and lanterns."""
+    L = Layout("market", 3, 3)
+    base = L.base("base", 0, 0, 6, 6)
+    stalls = [L.add("stall_n", "stall-red", -0.9, 0, -1.0, 0, 1.0),
+              L.add("stall_e", "stall-green", 1.1, 0, -0.3, 0, 1.0),
+              L.add("stall_w", "stall-red", -1.1, 0, 0.6, 0, 1.0)]
+    fountain = [L.add("well", "wheel", 0.2, 0.0, 0.3, 0, 0.5)]
+    props = [L.add("cart", "cart", 1.0, 0, 1.0, 20, 0.6),
+             L.add("bench", "stall-bench", -0.2, 0, 1.15, 0, 0.8),
+             L.add("stool", "stall-stool", -0.7, 0, 1.15, 0, 0.8),
+             L.add("lantern_l", "lantern", -1.4, 0, -1.4, 0, 0.6),
+             L.add("lantern_r", "lantern", 1.4, 0, -1.4, 0, 0.6),
+             L.add("banner", "banner-red", 0.4, 0, -1.3, 0, 0.6)]
+    L.save([base, base + props[3:5], base + stalls + fountain, base + stalls + fountain + props])
+
+
+def road(id_, piece, turn=0):
+    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense")
+    part = [L.add("tile", piece, 0, 0, 0, turn, 1.0)]
+    L.save([part, part, part, part])
+
+
+def roads():
+    """Road tiles from the Tower Defense Kit: one model per way a road can join its neighbors."""
+    road("road", "tile-straight")
+    road("road_end", "tile-end")
+    road("road_corner", "tile-corner-round")
+    road("road_t", "tile-split")
+    road("road_cross", "tile-crossing")
+
+
 if __name__ == "__main__":
-    for build in (house, hall, farm, mill, quarry):
+    for build in (house, hall, farm, mill, quarry, carpenter, bank, board, market, roads):
         build()

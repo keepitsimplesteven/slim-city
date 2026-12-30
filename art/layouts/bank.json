@@ -1,0 +1,373 @@
+{
+ "id": "bank",
+ "modelName": "bank",
+ "footprint": {
+  "w": 2,
+  "h": 2
+ },
+ "piecesPerTileSide": 2,
+ "parts": [
+  {
+   "id": "base_0_0",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "base_0_2",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "base_2_0",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "base_2_2",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "pole0_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "pole1_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "pole2_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "pole3_0",
+   "piece": "poles",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_w0_0",
+   "piece": "wall",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_n0_0",
+   "piece": "wall",
+   "turn": 90,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_w0_1",
+   "piece": "wall-window-stone",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": -0.25
+  },
+  {
+   "id": "w0_w0_2",
+   "piece": "wall",
+   "turn": 180,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_s0_2",
+   "piece": "wall-window-stone",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_n1_0",
+   "piece": "wall-window-stone",
+   "turn": 90,
+   "scale": 0.5,
+   "x": -0.25,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_s1_2",
+   "piece": "wall-door",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -0.25,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_n2_0",
+   "piece": "wall",
+   "turn": 90,
+   "scale": 0.5,
+   "x": 0.25,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_s2_2",
+   "piece": "wall-door",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 0.25,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_e3_0",
+   "piece": "wall",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_n3_0",
+   "piece": "wall-window-stone",
+   "turn": 90,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.75
+  },
+  {
+   "id": "w0_e3_1",
+   "piece": "wall-window-stone",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": -0.25
+  },
+  {
+   "id": "w0_e3_2",
+   "piece": "wall",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "w0_s3_2",
+   "piece": "wall-window-stone",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0.0,
+   "z": 0.25
+  },
+  {
+   "id": "roof_0_0",
+   "piece": "roof-point",
+   "turn": 0,
+   "scale": 0.95,
+   "x": -0.5,
+   "y": 0.5,
+   "z": -0.5
+  },
+  {
+   "id": "roof_0_2",
+   "piece": "roof-point",
+   "turn": 0,
+   "scale": 0.95,
+   "x": -0.5,
+   "y": 0.5,
+   "z": 0.25
+  },
+  {
+   "id": "roof_2_0",
+   "piece": "roof-point",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 0.5,
+   "y": 0.5,
+   "z": -0.5
+  },
+  {
+   "id": "roof_2_2",
+   "piece": "roof-point",
+   "turn": 0,
+   "scale": 0.95,
+   "x": 0.5,
+   "y": 0.5,
+   "z": 0.25
+  },
+  {
+   "id": "pillar_l",
+   "piece": "pillar-stone",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -0.75,
+   "y": 0,
+   "z": 0.75
+  },
+  {
+   "id": "pillar_r",
+   "piece": "pillar-stone",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.75,
+   "y": 0,
+   "z": 0.75
+  },
+  {
+   "id": "step_l",
+   "piece": "stairs-stone",
+   "turn": -90,
+   "scale": 0.5,
+   "x": -0.25,
+   "y": 0,
+   "z": 0.75
+  },
+  {
+   "id": "step_r",
+   "piece": "stairs-stone",
+   "turn": -90,
+   "scale": 0.5,
+   "x": 0.25,
+   "y": 0,
+   "z": 0.75
+  },
+  {
+   "id": "banner_l",
+   "piece": "banner-green",
+   "turn": 0,
+   "scale": 0.5,
+   "x": -0.45,
+   "y": 0,
+   "z": 0.45
+  },
+  {
+   "id": "lantern",
+   "piece": "lantern",
+   "turn": 0,
+   "scale": 0.5,
+   "x": 0.55,
+   "y": 0,
+   "z": 0.75
+  }
+ ],
+ "stages": [
+  [
+   "base_0_0",
+   "base_0_2",
+   "pole0_0",
+   "pole1_0",
+   "pole2_0",
+   "pole3_0"
+  ],
+  [
+   "base_0_0",
+   "base_0_2",
+   "base_2_0",
+   "base_2_2",
+   "w0_w0_0",
+   "w0_n0_0",
+   "w0_w0_1",
+   "w0_w0_2",
+   "w0_s0_2",
+   "w0_n1_0",
+   "w0_s1_2",
+   "w0_n2_0",
+   "pole0_0",
+   "pole1_0",
+   "pole2_0",
+   "pole3_0"
+  ],
+  [
+   "w0_w0_0",
+   "w0_n0_0",
+   "w0_w0_1",
+   "w0_w0_2",
+   "w0_s0_2",
+   "w0_n1_0",
+   "w0_s1_2",
+   "w0_n2_0",
+   "w0_s2_2",
+   "w0_e3_0",
+   "w0_n3_0",
+   "w0_e3_1",
+   "w0_e3_2",
+   "w0_s3_2",
+   "roof_0_0",
+   "roof_0_2",
+   "pillar_l",
+   "pillar_r"
+  ],
+  [
+   "w0_w0_0",
+   "w0_n0_0",
+   "w0_w0_1",
+   "w0_w0_2",
+   "w0_s0_2",
+   "w0_n1_0",
+   "w0_s1_2",
+   "w0_n2_0",
+   "w0_s2_2",
+   "w0_e3_0",
+   "w0_n3_0",
+   "w0_e3_1",
+   "w0_e3_2",
+   "w0_s3_2",
+   "roof_0_0",
+   "roof_0_2",
+   "roof_2_0",
+   "roof_2_2",
+   "pillar_l",
+   "pillar_r",
+   "step_l",
+   "step_r",
+   "banner_l",
+   "lantern"
+  ]
+ ]
+}
