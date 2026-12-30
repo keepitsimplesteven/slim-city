@@ -17,6 +17,29 @@ def progress(cfg, raw):
         return min(raw, 1) + max(0, min(raw, ov["max_raw"]) - 1) * ov["rate"], raw > ov["max_raw"]
     return min(raw, cfg["cap"]), raw > cfg["cap"]
 
+def building_bonus(cfg, blds, r):
+    """(adds, multiplier) from the open buildings for resource r.
+    Pay is (base + adds) x progress x worker multipliers x connected multipliers.
+    In "terrain" mode a Farm, Lumber mill and Quarry add per_tile x tiles x cover, and
+    a share of the producers of each type (`placement.connected`) is connected to the
+    Hall and adds its connected_mult. In "flat" mode they add the old flat number."""
+    pl = cfg["placement"]
+    add, mult = 0.0, 1.0
+    same = {}
+    for b in blds:
+        d = cfg["buildings"][b["type"]]
+        if d.get("produces") != r: continue
+        if pl["mode"] == "terrain" and "terrain" in d:
+            add += d["terrain"]["per_tile"] * d["terrain"]["tiles"] * pl["cover"]
+        else:
+            add += d["add"]
+        mult *= b["pw"] ** b["w"]
+        if pl["mode"] == "terrain" and "connected_mult" in d:
+            n = sum(1 for x in blds if x["type"] == b["type"])
+            i = same.get(b["type"], 0); same[b["type"]] = i + 1
+            if i < round(pl["connected"] * n): mult *= d["connected_mult"]
+    return add, mult
+
 def run(cfg, persona, steps, seed, log=None):
     rnd = random.Random(seed)
     R = list(cfg["sources"])
@@ -121,10 +144,8 @@ def run(cfg, persona, steps, seed, log=None):
             raws[r] = raw; p[r], bite = progress(cfg, raw); capdays += bite
         inc = {}
         for r in R:
-            base = cfg["sources"][r]["base"]; add = 0; mult = 1.0
-            for b in blds:
-                d = cfg["buildings"][b["type"]]
-                if d.get("produces") == r: add += d["add"]; mult *= b["pw"] ** b["w"]
+            base = cfg["sources"][r]["base"]
+            add, mult = building_bonus(cfg, blds, r)
             inc[r] = (base + add) * p[r] * mult; wallet[r] += inc[r]
             fill = base * p[r] * cfg["assemble"]
             for t in tasks:
@@ -145,8 +166,33 @@ def run(cfg, persona, steps, seed, log=None):
 
 def avg(xs): return sum(xs) / len(xs) if xs else None
 
+def totals(cfg):
+    """One day at 100% of every ring, a city of N of each producer, one worker on each."""
+    print("One day at 100% of every ring. N of each producer (Farm, Lumber mill, Quarry, Bank), one worker on each.\n")
+    h = "%-26s %8s %8s %8s %8s"
+    print(h % ("case", "food", "wood", "stone", "gold"))
+    for n in (1, 2, 3):
+        for label, mode, cover, conn in (
+            ("flat adds", "flat", 1.0, 0.0), ("terrain, none connected", "terrain", 1.0, 0.0),
+            ("terrain, half connected", "terrain", 1.0, 0.5), ("terrain, all connected", "terrain", 1.0, 1.0),
+            ("terrain 50% cover, all conn", "terrain", 0.5, 1.0),
+        ):
+            c = dict(cfg); c["placement"] = {"mode": mode, "cover": cover, "connected": conn}
+            blds = [{"type": t, "w": 1, "pw": cfg["buildings"][t]["per_worker"]} for t in ("farm", "mill", "quarry", "bank") for _ in range(n)]
+            row = []
+            for r in cfg["sources"]:
+                add, mult = building_bonus(c, blds, r)
+                row.append((cfg["sources"][r]["base"] + add) * mult)
+            print(h % ("%d each: %s" % (n, label), *["%.1f" % x for x in row]))
+        print()
+
 def main():
     cfg = json.load(open("data.json"))
+    if "--placement" in sys.argv:
+        a = sys.argv[sys.argv.index("--placement") + 1:]
+        cfg["placement"] = {"mode": a[0], "cover": float(a[1]), "connected": float(a[2])}
+    if "--totals" in sys.argv:
+        totals(cfg); return
     if "--log" in sys.argv:
         a = sys.argv[sys.argv.index("--log") + 1:]
         lines = []; run(cfg, cfg["players"][a[0]], cfg["templates"][a[1]], 1, lines)
@@ -158,7 +204,8 @@ def main():
             out.append(l)
         print("\n".join(out)); return
     N = cfg["seeds"]
-    print("days %d, seeds %d, cap %s, overflow %s, food rescue %s\n" % (cfg["days"], N, cfg["cap"], cfg["overflow"]["enabled"], cfg["food_rescue"]["enabled"]))
+    print("days %d, seeds %d, cap %s, overflow %s, food rescue %s, placement %s\n" % (
+        cfg["days"], N, cfg["cap"], cfg["overflow"]["enabled"], cfg["food_rescue"]["enabled"], cfg["placement"]))
     h = "%-8s %-8s %-9s %-9s %-9s %-5s %-6s %-6s %-5s %-24s %s"
     print(h % ("player", "plan", "hall2 day", "hall3 day", "hall4 day", "ppl", "hungry", "rescue", "capD", "end wallet f/w/s/g", "top waits"))
     def d(rs, k):
@@ -175,4 +222,5 @@ def main():
                        "%.0f" % avg([x["rescue"] for x in rs]), "%.0f" % avg([x["capdays"] for x in rs]),
                        "%d/%d/%d/%d" % (w["food"], w["wood"], w["stone"], w["gold"]), top))
     print("\n(n) = seeds that reached it. Waits are average days per run.")
-main()
+if __name__ == "__main__":
+    main()

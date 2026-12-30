@@ -54,3 +54,32 @@ People now eat 12 food a day (was 24). Hall costs went up x1.5 to keep a normal 
 - Light player (50%): Hall 2 around day 18 (was 22 and rare). Hungry days fall to about 1 and food rescue to about 4.
 - Light player is now held back by wood and stone, not food.
 - Floor: even with free food a light player needs about day 11, since bars fill from half-closed rings.
+
+## Round 6: terrain and roads
+Spec: `.kiro/specs/terrain-and-roads/`. `data.json` has a `placement` block and per-building `terrain` (`per_tile`, `tiles`) and `connected_mult`. Both sims read them through `building_bonus` in `sim.py`.
+- **Rules in the sim.** Pay is `(base + adds) x progress x worker multipliers x connected multipliers`. In `terrain` mode a Farm adds 2 x 9 tiles, a Lumber mill 1 x 6, a Quarry 0.5 x 8, each times `cover`. A share of each type (`connected`) is connected and adds 1.5 per building. The Bank keeps its flat 10 gold and gets the connected 1.5. In `flat` mode the old numbers apply.
+- **Run.** `python3 sim.py --totals` (one day, by hand). `python3 sim_stockpile.py --placement MODE COVER CONNECTED` (28 days, 30 seeds). `--placement flat 1 0` gives the same output as before this round (checked by diff against the old files).
+- **Outputs.** `terrain-totals.txt`, `terrain-sim-flat.txt`, `terrain-sim-none-connected.txt`, `terrain-sim-all-connected.txt`, `terrain-sim-half-cover-all-connected.txt`.
+- **Assumptions.** Every producer stands wholly on its terrain (`cover` 1) unless a run says 0.5. A road costs nothing here, and connection is a share, not a layout. So the all-connected rows are the ceiling, not a play result.
+
+### One day at 100% of every ring (`terrain-totals.txt`)
+A city of N of each producer, one worker on each.
+
+| N each | Case | Food | Wood | Stone | Gold |
+|---|---|---|---|---|---|
+| 1 | flat adds (before) | 121.0 | 36.3 | 14.9 | 121.0 |
+| 1 | terrain, none connected | 129.8 | 39.6 | 17.6 | 121.0 |
+| 1 | terrain, all connected | 194.7 | 59.4 | 26.4 | 181.5 |
+| 2 | flat adds (before) | 145.2 | 43.6 | 18.2 | 145.2 |
+| 2 | terrain, none connected | 164.6 | 50.8 | 24.2 | 145.2 |
+| 2 | terrain, all connected | 370.3 | 114.3 | 54.5 | 326.7 |
+| 3 | flat adds (before) | 173.0 | 51.9 | 22.0 | 173.0 |
+| 3 | terrain, none connected | 205.0 | 63.9 | 31.9 | 173.0 |
+| 3 | terrain, all connected | 691.8 | 215.6 | 107.8 | 584.0 |
+
+### Reading
+- **Terrain alone is small.** Full cover and no roads adds 7 to 9% on food and wood at one of each, and 18% on food at three (173 to 205). Stone gains most (+18% at one, +45% at three), because the Quarry's footprint is large.
+- **Connection is the big lever.** It compounds per building. Three connected Farms give x3.375 on food: 205 becomes 692, 3.4 times as much as unconnected. At two each, food goes 165 to 370.
+- **In the 28-day sim (normal, builder plan).** Hall 3 on day 17.6 (flat), 17.1 (terrain, none connected), 14.3 (all connected). Hall 4 is reached in 16 of 30 runs (flat), 27 (none connected) and 30 (all connected), on day 25.1. A light player (50%) reaches Hall 3 in 10 of 30 runs with everything connected, and never otherwise.
+- **Food and gold pile up when everything is connected.** A normal builder ends with 8,510 food (flat: 1,984) and about 9 gold. Food has no sink once people are fed, so the connected multiplier on food has nothing to spend on. This is where to look first when tuning: the Farm's connected 1.5, or a food sink.
+- **Half cover** (every producer half on its terrain, all connected) lands between: Hall 3 on day 14.6, 7,322 food.
