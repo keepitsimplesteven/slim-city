@@ -22,12 +22,12 @@ import render_layout as rl  # noqa: E402
 DETAILS = {
     "plains": [("detail_plains_1", 7), ("detail_plains_2", 7), ("detail_plains_3", 6)],
     "woods": [("detail_woods_1", 30), ("detail_woods_2", 25), ("detail_woods_3", 30), ("detail_woods_4", 15)],
-    "fields": [("detail_fields_1", 20), ("detail_fields_2", 15), ("detail_fields_3", 10)],
+    "fields": [("detail_fields_1", 6)],
     "mountains": [("detail_mountains_1", 35), ("detail_mountains_2", 25), ("detail_mountains_3", 15),
                   ("detail_mountains_4", 25)],
     "water": [],
 }
-GROUND = {"plains": "ground_plains", "woods": "ground_plains", "fields": "ground_fields",
+GROUND = {"plains": "ground_plains", "woods": "ground_woods", "fields": "ground_fields",
           "mountains": "ground_mountains", "water": None}
 M32 = 0xFFFFFFFF
 
@@ -58,7 +58,7 @@ _geo = {}
 def model_faces(model, x, z, turn, tex_cache):
     if model not in _geo:
         layout = bb.load_layout(model)
-        tex_path = os.path.join(bb.pieces_dir(layout), "Textures", "colormap.png")
+        tex_path = bb.texture_path(layout)
         if tex_path not in tex_cache:
             tex_cache[tex_path] = Image.open(tex_path).convert("RGBA")
         _geo[model] = (bb.geometry(layout)[3], tex_cache[tex_path])

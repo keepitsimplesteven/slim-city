@@ -24,8 +24,8 @@ FENCE_OFFSET = 0.4625    # rail center offset from the Kenney fence piece origin
 
 
 class Layout:
-    def __init__(self, id_, w, h, ppt=2, pack=None):
-        self.id, self.w, self.h, self.ppt, self.pack = id_, w, h, ppt, pack
+    def __init__(self, id_, w, h, ppt=2, pack=None, texture=None):
+        self.id, self.w, self.h, self.ppt, self.pack, self.texture = id_, w, h, ppt, pack, texture
         self.cell = 1.0 / ppt
         self.cw, self.ch = w * ppt, h * ppt
         self.parts = []
@@ -95,6 +95,8 @@ class Layout:
         }
         if self.pack:
             data["pack"] = self.pack
+        if self.texture:
+            data["texture"] = self.texture
         os.makedirs(OUT, exist_ok=True)
         with open(os.path.join(OUT, self.id + ".json"), "w") as f:
             json.dump(data, f, indent=1)
@@ -313,9 +315,9 @@ def dock():
 TILE_SINK = {"tile": -0.2, "snow-tile": -0.2, "tile-dirt": -0.1}
 
 
-def ground(id_, piece):
+def ground(id_, piece, texture=None):
     """A bare terrain tile, top at y = 0."""
-    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense")
+    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense", texture=texture)
     part = [L.add("tile", piece, 0, TILE_SINK[piece], 0, 0, 1.0)]
     L.save([part] * 4)
 
@@ -332,6 +334,7 @@ def terrain():
     sets per terrain. The app picks a set per cell from a fixed hash, so the look is
     stable (see TerrainLook.swift). Water stays a flat color in the app."""
     ground("ground_plains", "tile")
+    ground("ground_woods", "tile", texture="art/textures/woods-colormap.png")   # darker grass
     ground("ground_fields", "tile-dirt")
     ground("ground_mountains", "snow-tile")
     detail("detail_plains_1", [("detail-rocks", 0.2, -0.15, 0, 0.45)])
@@ -342,9 +345,7 @@ def terrain():
     detail("detail_woods_3", [("detail-tree", -0.22, -0.22, 0, 0.9), ("detail-tree", 0.22, -0.2, 60, 0.8),
                               ("detail-tree-large", -0.15, 0.2, 20, 0.7), ("detail-tree", 0.25, 0.25, 0, 0.7)])
     detail("detail_woods_4", [("detail-tree-large", 0.1, -0.1, 10, 0.9), ("detail-rocks", -0.25, 0.25, 0, 0.4)])
-    detail("detail_fields_1", [("detail-dirt", 0.0, 0.0, 0, 0.7)])
-    detail("detail_fields_2", [("detail-dirt-large", 0.0, 0.0, 90, 0.7)])
-    detail("detail_fields_3", [("detail-rocks", 0.2, 0.2, 0, 0.35)])
+    detail("detail_fields_1", [("detail-dirt", 0.0, 0.0, 0, 0.5)])   # rare: fields stay mostly bare
     detail("detail_mountains_1", [("snow-detail-rocks-large", 0.0, 0.0, 0, 1.0)])
     detail("detail_mountains_2", [("snow-detail-rocks", -0.1, -0.1, 0, 1.0), ("snow-detail-crystal", 0.25, 0.2, 0, 0.8)])
     detail("detail_mountains_3", [("snow-detail-crystal-large", 0.0, 0.0, 0, 0.9)])

@@ -65,6 +65,13 @@ def pieces_dir(layout):
     return PACKS[layout["pack"]] if "pack" in layout else bh.PIECES
 
 
+def texture_path(layout):
+    """The palette image: the pack's, or the layout's own "texture" (a path from the repo root)."""
+    if "texture" in layout:
+        return os.path.join(ROOT, layout["texture"])
+    return os.path.join(pieces_dir(layout), "Textures", "colormap.png")
+
+
 def parts_limit():
     with open(DATA) as f:
         return json.load(f)["art"]["partsLimit"]
@@ -231,7 +238,7 @@ def main():
     if a.usdz or a.install:
         write_obj(layout, stages, out)
         usdz = os.path.join(out, layout["modelName"] + ".usdz")
-        pack_usdz(usdz, usda_text(layout, stages), os.path.join(pieces_dir(layout), "Textures", "colormap.png"))
+        pack_usdz(usdz, usda_text(layout, stages), texture_path(layout))
         print("wrote", usdz)
         if a.install:
             os.makedirs(MODELS, exist_ok=True)

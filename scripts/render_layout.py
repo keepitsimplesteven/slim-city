@@ -44,7 +44,7 @@ def project(p, turn):
 
 def render(layout, stage, out, turn=0, grid=False, water_from=None):
     geo = bb.geometry(layout)[stage - 1]
-    tex = Image.open(os.path.join(bb.pieces_dir(layout), "Textures", "colormap.png")).convert("RGBA")
+    tex = Image.open(bb.texture_path(layout)).convert("RGBA")
     pts, nrm, uvs, faces = geo
     sun = norm(SUN)
     scale = SIZE * SS / (max(layout["footprint"]["w"], layout["footprint"]["h"], 2) * 2.1 + 1.5)

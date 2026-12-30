@@ -19,7 +19,7 @@ public enum TerrainLook {
     static let details: [Terrain: [(String, Int)]] = [
         .plains: [("detail_plains_1", 7), ("detail_plains_2", 7), ("detail_plains_3", 6)],
         .woods: [("detail_woods_1", 30), ("detail_woods_2", 25), ("detail_woods_3", 30), ("detail_woods_4", 15)],
-        .fields: [("detail_fields_1", 20), ("detail_fields_2", 15), ("detail_fields_3", 10)],
+        .fields: [("detail_fields_1", 6)],                       // fields stay mostly bare
         .mountains: [("detail_mountains_1", 35), ("detail_mountains_2", 25), ("detail_mountains_3", 15),
                      ("detail_mountains_4", 25)],
         .water: [],
@@ -27,7 +27,8 @@ public enum TerrainLook {
 
     static func ground(for terrain: Terrain) -> String? {
         switch terrain {
-        case .plains, .woods: return "ground_plains"
+        case .plains: return "ground_plains"
+        case .woods: return "ground_woods"               // darker grass
         case .fields: return "ground_fields"
         case .mountains: return "ground_mountains"
         case .water: return nil
@@ -36,7 +37,7 @@ public enum TerrainLook {
 
     /// Every terrain model, so the renderer can load them up front.
     public static var modelNames: [String] {
-        ["ground_plains", "ground_fields", "ground_mountains"] + details.values.flatMap { $0.map(\.0) }
+        ["ground_plains", "ground_woods", "ground_fields", "ground_mountains"] + details.values.flatMap { $0.map(\.0) }
     }
 
     /// A fixed, well-mixed number for a cell.

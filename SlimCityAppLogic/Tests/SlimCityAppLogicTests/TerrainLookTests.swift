@@ -13,7 +13,7 @@ struct TerrainLookTests {
         #expect(TerrainLook.hash(at(-9, -9)) == 3_025_948_198)
         #expect(TerrainLook.hash(at(5, -3)) == 374_484_477)
         #expect(TerrainLook.hash(at(8, 8)) == 4_042_381_857)
-        #expect(TerrainLook.pick(.woods, at: at(-9, -9)) == .init(ground: "ground_plains", detail: "detail_woods_2", turnDegrees: 180))
+        #expect(TerrainLook.pick(.woods, at: at(-9, -9)) == .init(ground: "ground_woods", detail: "detail_woods_2", turnDegrees: 180))
         #expect(TerrainLook.pick(.plains, at: at(8, 8)) == .init(ground: "ground_plains", detail: nil, turnDegrees: 90))
     }
 
