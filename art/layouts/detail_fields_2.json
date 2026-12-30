@@ -1,0 +1,35 @@
+{
+ "id": "detail_fields_2",
+ "modelName": "detail_fields_2",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "d0",
+   "piece": "detail-dirt-large",
+   "turn": 90,
+   "scale": 0.7,
+   "x": 0.0,
+   "y": 0,
+   "z": 0.0
+  }
+ ],
+ "stages": [
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ]
+ ],
+ "pack": "tower-defense"
+}

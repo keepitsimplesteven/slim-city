@@ -1,0 +1,48 @@
+{
+ "id": "detail_woods_4",
+ "modelName": "detail_woods_4",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "d0",
+   "piece": "detail-tree-large",
+   "turn": 10,
+   "scale": 0.9,
+   "x": 0.1,
+   "y": 0,
+   "z": -0.1
+  },
+  {
+   "id": "d1",
+   "piece": "detail-rocks",
+   "turn": 0,
+   "scale": 0.4,
+   "x": -0.25,
+   "y": 0,
+   "z": 0.25
+  }
+ ],
+ "stages": [
+  [
+   "d0",
+   "d1"
+  ],
+  [
+   "d0",
+   "d1"
+  ],
+  [
+   "d0",
+   "d1"
+  ],
+  [
+   "d0",
+   "d1"
+  ]
+ ],
+ "pack": "tower-defense"
+}

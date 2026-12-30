@@ -274,7 +274,7 @@ def market():
 
 def road(id_, piece, turn=0):
     L = Layout(id_, 1, 1, ppt=1, pack="tower-defense")
-    part = [L.add("tile", piece, 0, 0, 0, turn, 1.0)]
+    part = [L.add("tile", piece, 0, TILE_SINK["tile"], 0, turn, 1.0)]   # sunk like the ground
     L.save([part, part, part, part])
 
 
@@ -308,6 +308,49 @@ def dock():
             walls + roofs + deck + piles + rails + props])
 
 
+# Kenney tiles are 0.2 tall (tile-dirt 0.1). They are sunk so their top is at y = 0,
+# where buildings stand. Road tiles share the 0.2 base, so they sink the same.
+TILE_SINK = {"tile": -0.2, "snow-tile": -0.2, "tile-dirt": -0.1}
+
+
+def ground(id_, piece):
+    """A bare terrain tile, top at y = 0."""
+    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense")
+    part = [L.add("tile", piece, 0, TILE_SINK[piece], 0, 0, 1.0)]
+    L.save([part] * 4)
+
+
+def detail(id_, pieces):
+    """Props that stand on a terrain tile: (piece, x, z, turn, scale). Hidden under buildings."""
+    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense")
+    parts = [L.add(f"d{k}", piece, x, 0, z, turn, s) for k, (piece, x, z, turn, s) in enumerate(pieces)]
+    L.save([parts] * 4)
+
+
+def terrain():
+    """Terrain from the Tower Defense Kit: one ground tile per terrain and a few detail
+    sets per terrain. The app picks a set per cell from a fixed hash, so the look is
+    stable (see TerrainLook.swift). Water stays a flat color in the app."""
+    ground("ground_plains", "tile")
+    ground("ground_fields", "tile-dirt")
+    ground("ground_mountains", "snow-tile")
+    detail("detail_plains_1", [("detail-rocks", 0.2, -0.15, 0, 0.45)])
+    detail("detail_plains_2", [("detail-tree", -0.22, 0.18, 0, 0.6)])
+    detail("detail_plains_3", [("detail-dirt", 0.1, 0.1, 40, 0.5)])
+    detail("detail_woods_1", [("detail-tree-large", 0.0, 0.0, 0, 1.0)])
+    detail("detail_woods_2", [("detail-tree-large", -0.2, -0.15, 0, 0.8), ("detail-tree", 0.22, 0.2, 30, 0.9)])
+    detail("detail_woods_3", [("detail-tree", -0.22, -0.22, 0, 0.9), ("detail-tree", 0.22, -0.2, 60, 0.8),
+                              ("detail-tree-large", -0.15, 0.2, 20, 0.7), ("detail-tree", 0.25, 0.25, 0, 0.7)])
+    detail("detail_woods_4", [("detail-tree-large", 0.1, -0.1, 10, 0.9), ("detail-rocks", -0.25, 0.25, 0, 0.4)])
+    detail("detail_fields_1", [("detail-dirt", 0.0, 0.0, 0, 0.7)])
+    detail("detail_fields_2", [("detail-dirt-large", 0.0, 0.0, 90, 0.7)])
+    detail("detail_fields_3", [("detail-rocks", 0.2, 0.2, 0, 0.35)])
+    detail("detail_mountains_1", [("snow-detail-rocks-large", 0.0, 0.0, 0, 1.0)])
+    detail("detail_mountains_2", [("snow-detail-rocks", -0.1, -0.1, 0, 1.0), ("snow-detail-crystal", 0.25, 0.2, 0, 0.8)])
+    detail("detail_mountains_3", [("snow-detail-crystal-large", 0.0, 0.0, 0, 0.9)])
+    detail("detail_mountains_4", [("snow-detail-rocks-large", 0.05, 0.0, 120, 0.8), ("snow-detail-rocks", -0.25, 0.25, 0, 0.5)])
+
+
 if __name__ == "__main__":
-    for build in (house, hall, farm, mill, quarry, carpenter, bank, board, market, roads, dock):
+    for build in (house, hall, farm, mill, quarry, carpenter, bank, board, market, roads, dock, terrain):
         build()

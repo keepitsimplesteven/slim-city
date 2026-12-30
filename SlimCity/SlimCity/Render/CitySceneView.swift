@@ -25,6 +25,8 @@ final class CitySceneController {
     private var span: Double
     private var bounds: GridBounds
     private let data: GameData
+    /// Terrain entities per cell, so details can hide under buildings.
+    private var terrainCells: [GridPosition: TerrainLayer.Cell] = [:]
 
     /// RealityKit's `OrthographicCameraComponent.scale` per unit of `CameraRig.scale`
     /// (the rig's value is the half-width of the view in world units).
@@ -97,7 +99,8 @@ final class CitySceneController {
     /// Loads building models. Call once, before the first `rebuild`, so the
     /// USDZ houses show instead of the placeholder boxes.
     func preload() async {
-        await factory.preload(modelNames: data.buildings.map(\.modelName) + RoadShape.modelNames)
+        await factory.preload(modelNames: data.buildings.map(\.modelName) + RoadShape.modelNames + TerrainLook.modelNames)
+        addGroundGrid()   // again, now with the terrain models loaded
     }
 
     /// Orthographic camera tilted to the classic isometric 3/4 view.
@@ -141,12 +144,14 @@ final class CitySceneController {
             mesh: .generateBox(width: width, height: 0.05, depth: width),
             materials: [floorMaterial]
         )
-        floor.position = SIMD3(0, -0.025, 0)
+        floor.position = SIMD3(0, -0.225, 0)   // under the sunken terrain tiles (top at -0.2)
         floor.name = "ground"
         groundRoot.addChild(floor)
 
         // One tile per cell of the map. Terrain colors and the edge marker are slots with placeholder looks.
-        groundRoot.addChild(TerrainLayer.build(map: map, mapper: mapper, material: TerrainLayer.placeholderMaterial))
+        let terrain = TerrainLayer.build(map: map, mapper: mapper, material: TerrainLayer.placeholderMaterial, factory: factory)
+        groundRoot.addChild(terrain.root)
+        terrainCells = terrain.cells
         groundRoot.addChild(EdgeMarker.build(bounds: bounds, mapper: mapper))
     }
 
@@ -166,11 +171,20 @@ final class CitySceneController {
         buildingsRoot.children.removeAll()
         // Roads take their shape from their neighbors, so the whole set is redrawn each time.
         let roadJoins = RoadShape.joinTiles(viewModel.state, catalog: viewModel.data.catalog)
+        var covered = Set<GridPosition>(), roadCells = Set<GridPosition>()
+        for b in viewModel.state.buildings {
+            guard let def = viewModel.definition(of: b) else { continue }
+            let cells = Grid.cells(def.footprint, anchor: b.anchor, rotation: b.rotation)
+            covered.formUnion(cells)
+            if def.id == RoadShape.roadID { roadCells.formUnion(cells) }
+        }
+        TerrainLayer.update(terrainCells, covered: covered, roads: roadCells)
         for placed in viewModel.state.buildings {
             guard let definition = viewModel.definition(of: placed) else { continue }
             if definition.id == RoadShape.roadID {
                 let pick = RoadShape.pick(at: placed.anchor, joins: roadJoins)
                 let entity = factory.entity(forModelName: pick.modelName, footprint: definition.footprint)
+                entity.scale = SIMD3(repeating: Float(mapper.tileSize))   // a road fills its tile, like the terrain
                 place(entity, definition: definition, anchor: placed.anchor, rotation: 0)
                 entity.orientation = simd_quatf(angle: Float(pick.turnDegrees) * .pi / 180, axis: [0, 1, 0])
                 buildingsRoot.addChild(entity)

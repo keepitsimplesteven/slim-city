@@ -1,0 +1,35 @@
+{
+ "id": "detail_plains_3",
+ "modelName": "detail_plains_3",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "d0",
+   "piece": "detail-dirt",
+   "turn": 40,
+   "scale": 0.5,
+   "x": 0.1,
+   "y": 0,
+   "z": 0.1
+  }
+ ],
+ "stages": [
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ]
+ ],
+ "pack": "tower-defense"
+}
