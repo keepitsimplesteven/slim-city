@@ -570,3 +570,13 @@ Slice b (`terrain/b-placement`).
 8. **Fields moved one column left.** The Hall preview starts at (-1, -1) and covers cells -1 to 1. With fields touching column -1, the default first Hall spot was on fields and refused. Fields now end at column -2, so the default Hall spot is plains.
 9. **Tests use an all-plains map by default.** `T.data` in Core and `GameData.loadAllPlains()` in AppLogic keep the real data but swap the terrain for plains, so tests of other rules can place buildings anywhere. `T.realData` is the real layout and is used by the terrain and placement tests. `loadAllPlains()` edits the JSON text, because re-encoding `GameData` turns exact decimals into doubles.
 10. **No new check order surprises.** Terrain is checked after the bounds check and before overlap, as in design 2.2. A cell outside the map counts as not allowed.
+
+Slice c (`terrain/c-layout-effects`).
+
+11. **Flat adds removed here.** The Farm, Lumber mill and Quarry flat adds (+10 food, +3 wood, +1.5 stone) are gone from `game-data.json`. Their terrain adds replace them (+2, +1, +0.5 per tile).
+12. **`T.data` keeps the old flat adds.** Core tests of effects, earning and construction use `T.data`: real data, an all-plains map and the flat adds put back. They stay about adds and multipliers. `T.realData` is the real file. The terrain, placement and layout tests use it or a custom map. This means `T.data` is not the shipped Farm. The shipped Farm is covered in `CityLayoutTests`.
+13. **`EffectsEngine` call sites.** Required `layout:` parameter as designed. Callers with `data` build the layout with `CityLayout.make`. Tests of pure adds and multipliers pass `.empty`.
+14. **Connected `capacity` effects count.** `EffectsEngine.capacity` includes a connected building's connected effects, so a connected effect on `capacity` works. No building uses one yet.
+15. **`matchingTiles` is filled for every building with a terrain bonus, whatever its status.** Only `open` buildings produce, as before. This lets the building card and the placement preview read a count for a scaffold.
+16. **`ConnectionSummary.firstUnconnected` order** is placement order in the state's building list.
+17. **AppLogic sync tests** now expect 55 food, not 60.5. Their map is all plains, so the Farm adds nothing, and they test the sync pipeline, not the Farm.

@@ -110,22 +110,80 @@ public enum EarningEngine {
     }
 
     /// What a full ring (100%) pays with the buildings in `state`, and where it comes from:
-    /// (base + building bonus) x worker bonus x other bonus.
+    /// (base + building bonus) x worker bonus x connected bonus x other bonus.
     public struct Breakdown: Equatable, Sendable {
         public let base: Decimal
+        /// Every add from buildings, terrain adds included.
         public let buildingBonus: Decimal
+        /// The part of `buildingBonus` that came from terrain (R3). 0 when none.
+        public let terrainBonus: Decimal
         public let workerMultiplier: Decimal
-        /// Multipliers that do not depend on people. 1 when there are none.
+        /// Multipliers that came from connection (R6). 1 when none.
+        public let connectedMultiplier: Decimal
+        /// Multipliers that depend on neither people nor connection. 1 when there are none.
         public let otherMultiplier: Decimal
-        public var total: Decimal { (base + buildingBonus) * workerMultiplier * otherMultiplier }
+        public let connection: ConnectionSummary
+        public var total: Decimal { (base + buildingBonus) * workerMultiplier * connectedMultiplier * otherMultiplier }
+
+        public init(
+            base: Decimal, buildingBonus: Decimal, terrainBonus: Decimal = 0, workerMultiplier: Decimal,
+            connectedMultiplier: Decimal = 1, otherMultiplier: Decimal, connection: ConnectionSummary = .none
+        ) {
+            self.base = base
+            self.buildingBonus = buildingBonus
+            self.terrainBonus = terrainBonus
+            self.workerMultiplier = workerMultiplier
+            self.connectedMultiplier = connectedMultiplier
+            self.otherMultiplier = otherMultiplier
+            self.connection = connection
+        }
+    }
+
+    /// How many of the buildings that gain a connected multiplier on a resource are
+    /// connected, and the first one that is not (R8.1, R8.2).
+    public struct ConnectionSummary: Equatable, Sendable {
+        public struct Unconnected: Equatable, Sendable {
+            public let definitionID: String
+            /// The product of its connected multipliers on this resource.
+            public let multiplier: Decimal
+        }
+        public let connectedCount: Int
+        /// Open buildings with a connected multiplier on this resource.
+        public let producerCount: Int
+        /// The first by placement order that is not connected.
+        public let firstUnconnected: Unconnected?
+        public static let none = ConnectionSummary(connectedCount: 0, producerCount: 0, firstUnconnected: nil)
     }
 
     public static func breakdown(_ type: ResourceType, in state: CityState, data: GameData) -> Breakdown {
-        let parts = EffectsEngine.multiplierParts(target: type.rawValue, in: state, catalog: data.catalog)
+        let layout = CityLayout.make(state, data: data)
+        let target = type.rawValue
+        let parts = EffectsEngine.multiplierParts(target: target, in: state, catalog: data.catalog, layout: layout)
+        let adds = EffectsEngine.addParts(target: target, in: state, catalog: data.catalog, layout: layout)
         return Breakdown(
             base: data.rule(for: type)?.base ?? 0,
-            buildingBonus: EffectsEngine.adds(target: type.rawValue, in: state, catalog: data.catalog),
-            workerMultiplier: parts.perPerson, otherMultiplier: parts.other)
+            buildingBonus: adds.base + adds.terrain, terrainBonus: adds.terrain,
+            workerMultiplier: parts.perPerson, connectedMultiplier: parts.connected, otherMultiplier: parts.other,
+            connection: connectionSummary(target, in: state, data: data, layout: layout))
+    }
+
+    private static func connectionSummary(
+        _ target: String, in state: CityState, data: GameData, layout: CityLayout
+    ) -> ConnectionSummary {
+        var producers = 0, connected = 0
+        var first: ConnectionSummary.Unconnected?
+        for building in state.buildings where building.status == .open {
+            guard let def = data.catalog.definition(for: building.definitionID) else { continue }
+            let gains = def.connectedEffects.filter { $0.kind == .multiply && $0.target == target && $0.scope == .self }
+            guard !gains.isEmpty else { continue }
+            producers += 1
+            if layout.connected.contains(building.id) {
+                connected += 1
+            } else if first == nil {
+                first = .init(definitionID: def.id, multiplier: gains.reduce(1) { $0 * $1.amount })
+            }
+        }
+        return ConnectionSummary(connectedCount: connected, producerCount: producers, firstUnconnected: first)
     }
 
     public static func dailyTotal(_ type: ResourceType, in state: CityState, data: GameData) -> Decimal {
@@ -150,12 +208,15 @@ public enum EarningEngine {
         let today = input.readings.map(\.day).max()
         // Many samples share one city state. Build each state, and its rates, once.
         var rates: [Int: [ResourceType: (adds: Decimal, multiplier: Decimal)]] = [:]
+        var layouts: [Int: CityLayout] = [:]
         func rate(_ type: ResourceType, at time: Date) -> (adds: Decimal, multiplier: Decimal) {
             let count = log.entryCount(upTo: time)
             if let hit = rates[count]?[type] { return hit }
             let at = log.state(afterEntries: count)
-            let adds = EffectsEngine.adds(target: type.rawValue, in: at, catalog: catalog)
-            let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: at, catalog: catalog)
+            let layout = layouts[count] ?? CityLayout.make(at, data: data)
+            layouts[count] = layout
+            let adds = EffectsEngine.adds(target: type.rawValue, in: at, catalog: catalog, layout: layout)
+            let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: at, catalog: catalog, layout: layout)
             rates[count, default: [:]][type] = (adds, multiplier)
             return (adds, multiplier)
         }
@@ -213,10 +274,11 @@ public enum EarningEngine {
     ) -> [EarnEvent] {
         guard fraction > 0 else { return [] }
         let at = log.state(at: time)
+        let layout = CityLayout.make(at, data: data)
         return ResourceType.allCases.compactMap { type in
             guard let rule = data.rule(for: type) else { return nil }
-            let adds = EffectsEngine.adds(target: type.rawValue, in: at, catalog: data.catalog)
-            let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: at, catalog: data.catalog)
+            let adds = EffectsEngine.adds(target: type.rawValue, in: at, catalog: data.catalog, layout: layout)
+            let multiplier = EffectsEngine.multiplier(target: type.rawValue, in: at, catalog: data.catalog, layout: layout)
             let amount = (rule.base + adds) * fraction * multiplier
             return amount > 0 ? EarnEvent(time: time, resource: type, amount: amount, day: day) : nil
         }

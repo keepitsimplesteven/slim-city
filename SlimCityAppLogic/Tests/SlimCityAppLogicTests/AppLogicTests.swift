@@ -257,14 +257,14 @@ struct LiveSyncCoordinatorTests {
         #expect(await r.coordinator.sync() == .blocked)
     }
 
-    @Test("a sync pays the farm bonus and a multiplier, and saves wallet, paid progress and sync time")
+    @Test("a sync pays the multiplier, and saves wallet, paid progress and sync time")
     func pays() async throws {
         let r = try rig()
         r.fake.set(halfRingDay())
         guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
-        // food: (100 + 10) x 0.5 x 1.1 = 60.5, then the food walk eats from the wallet.
-        #expect(report.result.payout[.food] == Decimal(string: "60.5")!)
-        #expect(report.collected.gained[.food] == Decimal(string: "60.5")!)
+        // food: (100 + 0) x 0.5 x 1.1 = 55 (the test map is all plains, so the farm adds nothing), then the food walk eats from the wallet.
+        #expect(report.result.payout[.food] == Decimal(string: "55")!)
+        #expect(report.collected.gained[.food] == Decimal(string: "55")!)
         let saved = try #require(try r.store.loadCity())
         #expect(saved.lastSyncAt == t0)
         #expect(saved.food != nil)
@@ -301,7 +301,7 @@ struct LiveSyncCoordinatorTests {
         r.fake.set(halfRingDay())
         r.fake.set(halfRingDay(yesterday, at: t0.addingTimeInterval(-86_400)))
         guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
-        #expect(report.result.payout[.food] == Decimal(string: "60.5")!)
+        #expect(report.result.payout[.food] == Decimal(string: "55")!)
         #expect(report.paid.paidAmount(.move, yesterday) == Decimal(string: "0.5")!)
     }
 
@@ -330,7 +330,7 @@ struct LiveSyncCoordinatorTests {
         try r.store.appendLog(TimedChange(time: t0.addingTimeInterval(-600), change: .stationedChanged(id: r.farmID, count: 3)))
         r.fake.set(halfRingDay())
         guard case .synced(let report) = await r.coordinator.sync() else { Issue.record("not synced"); return }
-        #expect(report.result.payout[.food] == Decimal(string: "60.5")!)   // still the stationed-1 price
+        #expect(report.result.payout[.food] == Decimal(string: "55")!)   // still the stationed-1 price
     }
 
     @Test("a Health read that fails reports failed and saves nothing")

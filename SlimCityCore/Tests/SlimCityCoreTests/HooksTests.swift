@@ -47,7 +47,7 @@ struct HooksTests {
             effects: [Effect(kind: .add, target: "gold", amount: 5, scope: .neighbors)])
         let city = CityState(buildings: [T.building("x"), T.building("x")])
         let catalog = BuildingCatalog(definitions: [def])
-        #expect(EffectsEngine.total(.gold, in: city, catalog: catalog) == 0)
+        #expect(EffectsEngine.total(.gold, in: city, catalog: catalog, layout: .empty) == 0)
     }
 
     @Test("turning on a hook that has no code changes no game number")
@@ -55,8 +55,8 @@ struct HooksTests {
         let on = withHook("neighborBonuses")
         let farm = T.building("farm", stationed: 1)
         let city = CityState(buildings: [farm])
-        let before = EffectsEngine.total(.food, in: city, catalog: data.catalog)
-        let after = EffectsEngine.total(.food, in: city, catalog: on.catalog)
+        let before = EffectsEngine.total(.food, in: city, catalog: data.catalog, layout: .empty)
+        let after = EffectsEngine.total(.food, in: city, catalog: on.catalog, layout: .empty)
         #expect(before == after)
     }
 }

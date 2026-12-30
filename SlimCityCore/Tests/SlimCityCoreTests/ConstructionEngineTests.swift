@@ -75,11 +75,11 @@ struct ConstructionEngineTests {
         s = try ConstructionEngine.markReady(id, in: s).state
         #expect(s.building(id)?.status == .ready)
         #expect(s.building(id)?.scaffold?.workers == 0)
-        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog) == 0)
+        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty) == 0)
         s = try ConstructionEngine.open(id, in: s).state
         #expect(s.building(id)?.status == .open)
         #expect(s.building(id)?.scaffold == nil)
-        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog) == 10)
+        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty) == 10)
     }
 
     @Test("ready -> cancel refunds; ready -> delete refunds")
@@ -165,23 +165,23 @@ struct ConstructionEngineTests {
     @Test("an upgrade keeps the building open, producing and staffed until opened")
     func upgradeKeepsRunning() throws {
         var (s, farm) = upgradeBase()
-        let before = EffectsEngine.total(.food, in: s, catalog: data.catalog)
+        let before = EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty)
         let r = try ConstructionEngine.startUpgrade(farm, in: s, data: data)
         s = r.state
         #expect(s.building(farm)?.status == .open)
         #expect(s.building(farm)?.stationed == 1)
         #expect(s.building(farm)?.scaffold?.target == .upgrade("farm.1"))
         #expect(s.wallet == rich)
-        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog) == before)
+        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty) == before)
         // ready: still old effects, "!" flag set
         s = try ConstructionEngine.markReady(farm, in: s).state
         #expect(s.building(farm)?.scaffold?.ready == true)
-        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog) == before)
+        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty) == before)
         // open: new effects start
         s = try ConstructionEngine.open(farm, in: s).state
         #expect(s.building(farm)?.upgradesOwned == ["farm.1"])
         #expect(s.building(farm)?.scaffold == nil)
-        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog) == 12)  // 10 x 1.2
+        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty) == 12)  // 10 x 1.2
     }
 
     @Test("cancelling an upgrade refunds what was gathered and leaves the building as it was")

@@ -95,7 +95,9 @@ struct BuildingSheetView: View {
 
     private func openCard(_ b: PlacedBuilding, _ def: BuildingDefinition, _ model: SheetModel) -> some View {
         let people = People.summary(viewModel.state, data: viewModel.data)
-        let capacity = EffectsEngine.capacity(of: b, in: viewModel.state, catalog: viewModel.data.catalog)
+        let capacity = EffectsEngine.capacity(
+            of: b, in: viewModel.state, catalog: viewModel.data.catalog,
+            layout: CityLayout.make(viewModel.state, data: viewModel.data))
         return VStack(alignment: .leading, spacing: 10) {
             let effects = (def.effects + b.upgradesOwned.compactMap { def.upgrade($0) }.flatMap(\.effects))
             if !effects.isEmpty {

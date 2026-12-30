@@ -5,7 +5,7 @@ import Testing
 @Suite("EffectsEngine")
 struct EffectsEngineTests {
     private func food(_ s: CityState) -> Decimal {
-        EffectsEngine.total(.food, in: s, catalog: T.catalog)
+        EffectsEngine.total(.food, in: s, catalog: T.catalog, layout: .empty)
     }
 
     @Test("ticket 02 worked example: adds 20, multiplier 1.584, food 31.68")
@@ -13,16 +13,16 @@ struct EffectsEngineTests {
         let farmA = T.building("farm", stationed: 1)
         let farmB = T.building("farm", upgrades: ["farm.1"], stationed: 2)
         let s = T.state(farmA, farmB)
-        #expect(EffectsEngine.adds(target: "food", in: s, catalog: T.catalog) == 20)
-        #expect(EffectsEngine.multiplier(target: "food", in: s, catalog: T.catalog) == Decimal(string: "1.584")!)
+        #expect(EffectsEngine.adds(target: "food", in: s, catalog: T.catalog, layout: .empty) == 20)
+        #expect(EffectsEngine.multiplier(target: "food", in: s, catalog: T.catalog, layout: .empty) == Decimal(string: "1.584")!)
         #expect(food(s) == Decimal(string: "31.68")!)
     }
 
     @Test("no buildings: adds 0, multiplier 1")
     func empty() {
         let s = CityState()
-        #expect(EffectsEngine.adds(target: "food", in: s, catalog: T.catalog) == 0)
-        #expect(EffectsEngine.multiplier(target: "food", in: s, catalog: T.catalog) == 1)
+        #expect(EffectsEngine.adds(target: "food", in: s, catalog: T.catalog, layout: .empty) == 0)
+        #expect(EffectsEngine.multiplier(target: "food", in: s, catalog: T.catalog, layout: .empty) == 1)
     }
 
     @Test("a scaffold and a ready building contribute nothing")
@@ -59,8 +59,8 @@ struct EffectsEngineTests {
     @Test("people and construction workers sum from open buildings")
     func nonResourceTargets() {
         let s = T.state(T.building("hall"), T.building("house"), T.building("house", upgrades: ["house.1"]))
-        #expect(EffectsEngine.total(target: "people", in: s, catalog: T.catalog) == Decimal(6)) // hall 1 + house 2 + upgraded house 3
-        #expect(EffectsEngine.total(target: "constructionWorkers", in: s, catalog: T.catalog) == 2)
+        #expect(EffectsEngine.total(target: "people", in: s, catalog: T.catalog, layout: .empty) == Decimal(6)) // hall 1 + house 2 + upgraded house 3
+        #expect(EffectsEngine.total(target: "constructionWorkers", in: s, catalog: T.catalog, layout: .empty) == 2)
     }
 
     @Test("type scope reaches every open copy; the upgrade node counts once per copy")
@@ -74,7 +74,7 @@ struct EffectsEngineTests {
         let catalog = BuildingCatalog(definitions: [tower])
         let s = CityState(buildings: [T.building("tower"), T.building("tower", upgrades: ["tower.1"])])
         // Two open copies: each gets +1 (base) and +10 (node held by one copy).
-        #expect(EffectsEngine.adds(target: "gold", in: s, catalog: catalog) == 22)
+        #expect(EffectsEngine.adds(target: "gold", in: s, catalog: catalog, layout: .empty) == 22)
     }
 
     @Test("neighbors scope is parsed and ignored")
@@ -83,6 +83,6 @@ struct EffectsEngineTests {
             id: "x", displayName: "X", footprint: Footprint(w: 1, h: 1), baseCost: .zero,
             effects: [Effect(kind: .add, target: "gold", amount: 5, scope: .neighbors)])
         let s = CityState(buildings: [T.building("x")])
-        #expect(EffectsEngine.total(.gold, in: s, catalog: BuildingCatalog(definitions: [def])) == 0)
+        #expect(EffectsEngine.total(.gold, in: s, catalog: BuildingCatalog(definitions: [def]), layout: .empty) == 0)
     }
 }

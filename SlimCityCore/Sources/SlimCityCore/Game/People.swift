@@ -18,8 +18,9 @@ public enum People {
     public static func summary(_ state: CityState, data: GameData) -> PeopleSummary {
         let catalog = data.catalog
         let hallOpen = state.buildings.contains { $0.definitionID == GameData.hallID && $0.status == .open }
-        let effectPeople = EffectsEngine.total(target: "people", in: state, catalog: catalog)
-        let effectCap = EffectsEngine.total(target: "constructionWorkers", in: state, catalog: catalog)
+        let layout = CityLayout.make(state, data: data)
+        let effectPeople = EffectsEngine.total(target: "people", in: state, catalog: catalog, layout: layout)
+        let effectCap = EffectsEngine.total(target: "constructionWorkers", in: state, catalog: catalog, layout: layout)
         return PeopleSummary(
             total: 1 + Int(truncating: effectPeople as NSDecimalNumber),
             stationed: state.buildings.reduce(0) { $0 + $1.stationed },

@@ -101,7 +101,8 @@ public enum FoodService {
         let working = max(0, min(people.total, people.stationed + people.working))
         let free = max(0, people.total - working)
         let daily = Decimal(working) * data.people.foodPerPersonDay + Decimal(free) * data.people.freeFoodPerPersonDay
-        let drain = EffectsEngine.multiplier(target: "foodDrain", in: state, catalog: data.catalog)
+        let drain = EffectsEngine.multiplier(
+            target: "foodDrain", in: state, catalog: data.catalog, layout: CityLayout.make(state, data: data))
         return daily * drain * Decimal(data.people.foodIntervalMinutes) / 1440
     }
 }
