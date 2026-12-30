@@ -100,6 +100,7 @@ struct CityScreen: View {
         case .tooManyScaffolds: return "Too many builds at once. Finish one first."
         case .outOfBounds: return "That is off the grid."
         case .overlap: return "Something is already there."
+        case .terrain: return "That cannot be built on this ground."
         case .hallLimit: return "Only one Village Hall."
         case .needsBuildings(let ids): return "Needs: \(ids.joined(separator: ", "))."
         case .upgradeInProgress: return "An upgrade is already running."

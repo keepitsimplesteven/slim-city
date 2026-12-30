@@ -133,7 +133,9 @@ final class CitySceneController {
     /// A thin floor plus one tile per cell so empty tiles are visible.
     private func addGroundGrid() {
         groundRoot.children.removeAll()
-        let width = Float(bounds.side)
+        // The floor and tiles cover the whole terrain map, not only the Hall grid (R1.3).
+        let map = data.terrainMap
+        let width = Float(max(bounds.side, map.side))
         let floorMaterial = SimpleMaterial(color: Self.gridLineGreen, roughness: 1, isMetallic: false)
         let floor = ModelEntity(
             mesh: .generateBox(width: width, height: 0.05, depth: width),
@@ -143,18 +145,9 @@ final class CitySceneController {
         floor.name = "ground"
         groundRoot.addChild(floor)
 
-        let inset = Float(mapper.tileSize) * 0.94
-        let tileMaterial = SimpleMaterial(color: Self.groundGreen, roughness: 1, isMetallic: false)
-        let tileMesh = MeshResource.generateBox(width: inset, height: 0.01, depth: inset)
-        for column in bounds.minColumn...bounds.maxColumn {
-            for row in bounds.minRow...bounds.maxRow {
-                let center = mapper.worldCenter(of: GridPosition(column: column, row: row))
-                let tile = ModelEntity(mesh: tileMesh, materials: [tileMaterial])
-                tile.name = "ground"
-                tile.position = SIMD3(Float(center.x), 0.005, Float(center.y))
-                groundRoot.addChild(tile)
-            }
-        }
+        // One tile per cell of the map. Terrain colors and the edge marker are slots with placeholder looks.
+        groundRoot.addChild(TerrainLayer.build(map: map, mapper: mapper, material: TerrainLayer.placeholderMaterial))
+        groundRoot.addChild(EdgeMarker.build(bounds: bounds, mapper: mapper))
     }
 
     /// Redraws from the view model: ground (when the Hall level grew), buildings,
@@ -186,6 +179,7 @@ final class CitySceneController {
         previewRoot.children.removeAll()
         if let preview = viewModel.preview, let definition = viewModel.data.catalog.definition(for: preview.definitionID) {
             addHighlight(definition, anchor: preview.anchor, rotation: preview.rotation, valid: preview.isValid)
+            addIllegalTerrain(preview.illegalTerrainCells)
         } else if let id = viewModel.editingID, let b = viewModel.state.building(id),
                   let definition = viewModel.definition(of: b) {
             addHighlight(definition, anchor: b.anchor, rotation: b.rotation, valid: true)
@@ -198,6 +192,22 @@ final class CitySceneController {
         let world = mapper.worldCenter(anchor: anchor, width: size.w, height: size.h)
         entity.position = SIMD3(Float(world.x), entity.position.y, Float(world.y))
         entity.orientation = simd_quatf(angle: Float(rotation) * .pi / 2, axis: [0, 1, 0])
+    }
+
+    /// Marks footprint cells on terrain the building may not use, with the same
+    /// "not allowed" tint as an invalid preview (R8.6).
+    private func addIllegalTerrain(_ cells: [GridPosition]) {
+        guard !cells.isEmpty else { return }
+        let tint = PlatformColor(red: 0.95, green: 0.2, blue: 0.2, alpha: 0.55)
+        let size = Float(mapper.tileSize) * 0.94
+        let mesh = MeshResource.generateBox(width: size, height: 0.02, depth: size)
+        for cell in cells {
+            let world = mapper.worldCenter(of: cell)
+            let marker = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: tint)])
+            marker.position = SIMD3(Float(world.x), 0.09, Float(world.y))
+            marker.name = "illegalTerrain"
+            previewRoot.addChild(marker)
+        }
     }
 
     private func addHighlight(_ definition: BuildingDefinition, anchor: GridPosition, rotation: Int, valid: Bool) {

@@ -107,6 +107,7 @@ private struct BuildingMarkers: View {
         case "worker": return "person.fill.questionmark"
         case "food": return "fork.knife"
         case "hourglass": return "hourglass"
+        case "link": return "link"
         default: return "questionmark"
         }
     }
@@ -139,6 +140,11 @@ struct PlacementControls: View {
                 control("checkmark.circle.fill", "Confirm") { viewModel.confirmPlacement() }
                     .disabled(!preview.isValid)
                 if !viewModel.needsFirstRun { control("xmark.circle.fill", "Cancel") { viewModel.cancelPlacement() } }
+                // The matching-tile count of a producer here (R8.6). A slot: plain text, no styling.
+                if let tiles = preview.matchingTiles,
+                   let terrain = viewModel.data.catalog.definition(for: preview.definitionID)?.terrainBonus?.terrain {
+                    Text("\(tiles) tiles on \(terrain.rawValue)").font(.caption)
+                }
             } else if let id = viewModel.editingID {
                 control("arrow.clockwise", "Rotate") { viewModel.editRotate() }
                 control("checkmark.circle.fill", "Done") { viewModel.endEdit() }
