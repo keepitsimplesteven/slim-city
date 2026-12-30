@@ -25,20 +25,21 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming 
 - [HealthKit sources for missions](tickets/03-healthkit-mission-sources.md): steps, running workouts, strength workouts and mindful sessions are all readable. Breathe is not separable from other mindfulness apps. Delivery is hourly at best.
 - [Mission model and daily roll](tickets/02-mission-model.md): same day as the rings. Three slots with three different kinds, seeded by date. Progress is read live, only the roll and collected flags are saved. Done sticks, uncollected is lost at midnight, one board, collected flags survive a delete.
 - [Mission targets and rewards](tickets/04-mission-targets-rewards.md): the owner's four kinds and targets. Reward is a quarter of a ring base at 1x, 2.5x, 6x, multiplied by the resource's producer multipliers at the collect tap. Daily totals count. No mindful permission means Reflection leaves the roll.
+- [Marketplace swap rules](tickets/01-marketplace-rules.md): gold buys other resources at a flat 5:1 in ring terms, better with upgrades. No cap in V1. Lands in the stockpile at once, no multipliers, every buy logged for the exploit test.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [01 Marketplace swap rules](tickets/01-marketplace-rules.md) | grilling | none |
 | [05 Mission board screen](tickets/05-mission-board-ui.md) | prototype | none |
 | [06 Dock partners](tickets/06-dock-partners.md) | grilling | none |
 | [07 Dock trade rule](tickets/07-dock-trade-rule.md) | grilling | 06 |
 | [08 Dock screen](tickets/08-dock-ui.md) | prototype | 07 |
-| [09 Catalog entries and unlocks](tickets/09-catalog-and-unlocks.md) | grilling | 01, 02, 06 |
+| [09 Catalog entries and unlocks](tickets/09-catalog-and-unlocks.md) | grilling | 06 |
 
 ## Not yet specified
 
+- A cap on Marketplace buying, perhaps 100% of your daily max per resource, to stop gold abuse. Not V1. Hangs on the exploit test.
 - Tuning of marketplace prices and mission rewards. Hangs on play tests and on the exploit test.
 - Dock upgrades or levels (more partners, bigger shares). Not charted until the base trade works.
 - Mission streaks, rare missions, a mission reroll. Hangs on play tests.
