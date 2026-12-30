@@ -11,8 +11,13 @@ struct HintTargetsKey: PreferenceKey {
 }
 
 extension View {
+    /// Adds this view's frame under `id`, keeping the ids of the views inside it.
+    /// (`anchorPreference` would replace them, so a target on a group hid the
+    /// targets of its children, such as each resource's popover anchor.)
     func hintTarget(_ id: String) -> some View {
-        anchorPreference(key: HintTargetsKey.self, value: .bounds) { [id: $0] }
+        transformAnchorPreference(key: HintTargetsKey.self, value: .bounds) { targets, anchor in
+            if targets[id] == nil { targets[id] = anchor }
+        }
     }
 }
 

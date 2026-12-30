@@ -8,6 +8,8 @@ struct DailySummaryView: View {
 
     var body: some View {
         let summary = viewModel.dailySummary
+        // Scrolls, so the title and Close button are never cut off at the smaller detent.
+        ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             if let away = viewModel.overnightView {
                 VStack(alignment: .leading, spacing: 4) {
@@ -36,9 +38,10 @@ struct DailySummaryView: View {
             }
             Button("Close") { viewModel.router.dismiss() }.buttonStyle(.kui)
         }
-        .onDisappear { viewModel.dismissOvernight() }
-        .padding(20)
+        .padding(.horizontal, 24).padding(.top, 28).padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .presentationDetents([.medium, .large])
+        }
+        .onDisappear { viewModel.dismissOvernight() }
+        .presentationDetents([.fraction(0.8), .large])
     }
 }
