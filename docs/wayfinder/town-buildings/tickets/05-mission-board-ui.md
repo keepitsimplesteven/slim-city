@@ -1,7 +1,7 @@
 ---
 type: prototype
 status: open
-blocked-by: [04]
+blocked-by: []
 claimed:
 ---
 
