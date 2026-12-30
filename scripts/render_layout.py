@@ -42,7 +42,7 @@ def project(p, turn):
     return a, sy, depth
 
 
-def render(layout, stage, out, turn=0, grid=False):
+def render(layout, stage, out, turn=0, grid=False, water_from=None):
     geo = bb.geometry(layout)[stage - 1]
     tex = Image.open(os.path.join(bb.pieces_dir(layout), "Textures", "colormap.png")).convert("RGBA")
     pts, nrm, uvs, faces = geo
@@ -58,6 +58,10 @@ def render(layout, stage, out, turn=0, grid=False):
     hw, hh = layout["footprint"]["w"] / 2, layout["footprint"]["h"] / 2
     lawn = [(-hw - 0.6, -hh - 0.6), (hw + 0.6, -hh - 0.6), (hw + 0.6, hh + 0.6), (-hw - 0.6, hh + 0.6)]
     d.polygon([to_px(*project((x, 0, z), turn)[:2]) for x, z in lawn], fill=(158, 196, 120))
+    if water_from is not None:
+        # paint the ground past z = water_from as water, to see a shore building in place
+        wl = [(-hw - 0.6, water_from), (hw + 0.6, water_from), (hw + 0.6, hh + 0.6), (-hw - 0.6, hh + 0.6)]
+        d.polygon([to_px(*project((x, 0, z), turn)[:2]) for x, z in wl], fill=(92, 156, 214))
     if grid:
         for i in range(int(layout["footprint"]["w"]) + 1):
             x = -hw + i
@@ -104,5 +108,6 @@ if __name__ == "__main__":
     ap.add_argument("--stage", type=int, default=4)
     ap.add_argument("--turn", type=float, default=0)
     ap.add_argument("--grid", action="store_true")
+    ap.add_argument("--water-from", type=float, help="paint the ground south of this z as water")
     a = ap.parse_args()
-    render(bb.load_layout(a.id), a.stage, a.out, a.turn, a.grid)
+    render(bb.load_layout(a.id), a.stage, a.out, a.turn, a.grid, a.water_from)

@@ -287,6 +287,27 @@ def roads():
     road("road_cross", "tile-crossing")
 
 
+def dock():
+    """A dock, 2 x 3: a boat shed on the shore row (north) and a pier over the water (south two rows).
+    The pier deck sits a little above the ground on wood piles, with rails, a lantern and a cart of goods."""
+    L = Layout("dock", 2, 3)
+    shore = L.base("base", 0, 0, 4, 2)                                  # 2 planks on the shore tile
+    deck_y = 0.12
+    deck = [L.add(f"deck{k}", "planks", 0.0, deck_y, -0.25 + 0.5 * k, 0, 0.5) for k in range(4)]   # 1 tile wide
+    piles = [L.add(f"pile{k}_{s}", "pillar-wood", s * 0.22, -0.4, 0.0 + 0.5 * k, 0, 0.55)
+             for k in range(3) for s in (-1, 1)]
+    rails = [L.add(f"rail_{s}{k}", "fence", s * 0.25 - s * FENCE_OFFSET * 0.5, deck_y, 0.0 + 1.0 * k,
+                   SIDE_TURN["east" if s > 0 else "west"], 0.5) for k in range(2) for s in (-1, 1)]
+    walls = L.ring_walls("w", 0, 0, 4, 2, 0, lambda f, side, i: "wall-wood-door" if side == "south" and i in (1, 2)
+                         else ("wall-wood-window-small" if i % 2 else "wall-wood"))
+    roofs = L.roofs("roof", 0, 0, 4, 2, 1)
+    props = [L.add("lantern", "lantern", 0.3, deck_y, 1.3, 0, 0.5),
+             L.add("banner", "banner-green", -0.3, deck_y, 1.3, 0, 0.5),
+             L.add("cart", "cart", 0.0, deck_y + 0.03, 0.55, 0, 0.35)]
+    L.save([shore + piles, shore + piles + deck + walls[:6], walls + deck + piles + roofs[:1] + rails,
+            walls + roofs + deck + piles + rails + props])
+
+
 if __name__ == "__main__":
-    for build in (house, hall, farm, mill, quarry, carpenter, bank, board, market, roads):
+    for build in (house, hall, farm, mill, quarry, carpenter, bank, board, market, roads, dock):
         build()
