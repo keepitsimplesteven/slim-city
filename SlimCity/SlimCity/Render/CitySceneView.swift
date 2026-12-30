@@ -97,7 +97,7 @@ final class CitySceneController {
     /// Loads building models. Call once, before the first `rebuild`, so the
     /// USDZ houses show instead of the placeholder boxes.
     func preload() async {
-        await factory.preload(modelNames: data.buildings.map(\.modelName))
+        await factory.preload(modelNames: data.buildings.map(\.modelName) + RoadShape.modelNames)
     }
 
     /// Orthographic camera tilted to the classic isometric 3/4 view.
@@ -164,8 +164,18 @@ final class CitySceneController {
         }
 
         buildingsRoot.children.removeAll()
+        // Roads take their shape from their neighbors, so the whole set is redrawn each time.
+        let roadJoins = RoadShape.joinTiles(viewModel.state, catalog: viewModel.data.catalog)
         for placed in viewModel.state.buildings {
             guard let definition = viewModel.definition(of: placed) else { continue }
+            if definition.id == RoadShape.roadID {
+                let pick = RoadShape.pick(at: placed.anchor, joins: roadJoins)
+                let entity = factory.entity(forModelName: pick.modelName, footprint: definition.footprint)
+                place(entity, definition: definition, anchor: placed.anchor, rotation: 0)
+                entity.orientation = simd_quatf(angle: Float(pick.turnDegrees) * .pi / 180, axis: [0, 1, 0])
+                buildingsRoot.addChild(entity)
+                continue
+            }
             let entity: Entity
             switch viewModel.visual(for: placed) {
             case .scaffold(let progress): entity = factory.scaffoldEntity(for: definition, progress: progress)
