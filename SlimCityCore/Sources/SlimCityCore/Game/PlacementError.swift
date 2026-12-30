@@ -14,6 +14,8 @@ public enum PlacementError: Error, Equatable, Sendable {
     case tooManyScaffolds
     case outOfBounds
     case overlap
+    /// A footprint cell is on terrain the building may not stand on (R2).
+    case terrain
     /// Only one Village Hall.
     case hallLimit
     /// An upgrade needs these building ids open first.

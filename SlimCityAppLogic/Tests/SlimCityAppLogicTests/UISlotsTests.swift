@@ -8,7 +8,7 @@ import SlimCityPersistence
 // Tests for the UI slot models and behavior (tasks 5.3 to 5.12). Headless: they
 // check what the views read and call, not how anything looks.
 
-private let data: GameData = { try! GameData.load() }()
+private let data: GameData = { try! GameData.loadAllPlains() }()
 private let t0 = Date(timeIntervalSince1970: 1_773_576_000)   // 2026-03-15 12:00 UTC
 private let today = DayKey(year: 2026, month: 3, day: 15)
 private var utc: Calendar {

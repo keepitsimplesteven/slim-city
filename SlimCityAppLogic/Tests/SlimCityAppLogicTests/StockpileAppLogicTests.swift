@@ -8,7 +8,7 @@ import SlimCityPersistence
 // (earn -> replay -> log -> save), the overnight report, today's rings, and the
 // view model's status, causes, scaffold cap and instant mode.
 
-private let data: GameData = { try! GameData.load() }()
+private let data: GameData = { try! GameData.loadAllPlains() }()
 private let t0 = Date(timeIntervalSince1970: 1_773_576_000)   // 2026-03-15 12:00 UTC
 private let today = DayKey(year: 2026, month: 3, day: 15)
 private let yesterday = DayKey(year: 2026, month: 3, day: 14)

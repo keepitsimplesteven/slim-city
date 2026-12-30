@@ -564,3 +564,9 @@ Slice a (`terrain/a-data`).
 5. **Hall spot check.** `validate()` throws `hallHasNoPlainsSpot` when no 3x3 spot in the level 1 grid is on terrain the Hall allows.
 6. **Tests that assumed an 8x8 start grid** now match 10x10: out-of-bounds cases in `PlacementTests`, the edge move in `ConstructionEngineTests`, the preview cell in `AppLogicTests`, and the build-area text in `UISlotsTests`.
 7. **Road in the carousel.** `road` is last in the catalog, so it is last in the build list. Its model name `road` has no asset yet, so it draws as the placeholder box.
+
+Slice b (`terrain/b-placement`).
+
+8. **Fields moved one column left.** The Hall preview starts at (-1, -1) and covers cells -1 to 1. With fields touching column -1, the default first Hall spot was on fields and refused. Fields now end at column -2, so the default Hall spot is plains.
+9. **Tests use an all-plains map by default.** `T.data` in Core and `GameData.loadAllPlains()` in AppLogic keep the real data but swap the terrain for plains, so tests of other rules can place buildings anywhere. `T.realData` is the real layout and is used by the terrain and placement tests. `loadAllPlains()` edits the JSON text, because re-encoding `GameData` turns exact decimals into doubles.
+10. **No new check order surprises.** Terrain is checked after the bounds check and before overlap, as in design 2.2. A cell outside the map counts as not allowed.
