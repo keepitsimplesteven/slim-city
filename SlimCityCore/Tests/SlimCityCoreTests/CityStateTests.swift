@@ -18,7 +18,7 @@ struct CityStateTests {
         #expect(s.building(b.id) == b)
     }
 
-    @Test("a new building goes scaffold, ready, open")
+    @Test("a new building goes scaffold, then open on its own (R11)")
     func newBuildingLifecycle() {
         var s = CityState()
         let b = newFarm()
@@ -26,11 +26,11 @@ struct CityStateTests {
         s.apply(.workersChanged(id: b.id, count: 2))
         #expect(s.building(b.id)?.scaffold?.workers == 2)
         s.apply(.ready(id: b.id))
-        #expect(s.building(b.id)?.status == .ready)
-        #expect(s.building(b.id)?.scaffold?.workers == 0)
-        s.apply(.opened(id: b.id))
         #expect(s.building(b.id)?.status == .open)
         #expect(s.building(b.id)?.scaffold == nil)
+        #expect(s.building(b.id)?.costPaid == ResourceBundle(wood: 24, gold: 30))
+        s.apply(.opened(id: b.id))                  // nothing left to open
+        #expect(s.building(b.id)?.status == .open)
     }
 
     @Test("an upgrade keeps the building open and adds its node when opened")

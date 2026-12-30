@@ -113,7 +113,7 @@ struct StockpileStorageTests {
         for e in entries { try c.append(e) }
         let log = try StateLog(store: c)
         #expect(log.latest == StateLog(baseline: CityState(), entries: entries).latest)
-        #expect(log.latest.building(farm.id)?.status == .ready)
+        #expect(log.latest.building(farm.id)?.status == .open)
         #expect(log.state(at: at(2)).building(farm.id)?.scaffold?.gathered == ResourceBundle(wood: 10))
     }
 }

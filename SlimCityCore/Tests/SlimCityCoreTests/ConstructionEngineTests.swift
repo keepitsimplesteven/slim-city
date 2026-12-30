@@ -52,7 +52,7 @@ struct ConstructionEngineTests {
             "hall", anchor: GridPosition(column: -1, row: -1), in: CityState(wallet: ResourceBundle(wood: 30, gold: 100)),
             data: data, ready: true)
         let hall = try #require(res.state.buildings.first)
-        #expect(hall.status == .ready)
+        #expect(hall.status == .open)
         #expect(hall.scaffold == nil)
         #expect(res.state.wallet == ResourceBundle(wood: 30, gold: 100))
         #expect(res.state.hallLevel == 1)
@@ -68,27 +68,24 @@ struct ConstructionEngineTests {
         #expect(r.changes == [.cancelled(id: id)])
     }
 
-    @Test("scaffold -> ready -> open")
+    @Test("scaffold -> open on its own, with no tap")
     func readyThenOpen() throws {
         var (s, id) = try place("farm", 0, 0, in: base())
         s = try ConstructionEngine.addWorker(id, in: s, data: data).state
         s = try ConstructionEngine.markReady(id, in: s).state
-        #expect(s.building(id)?.status == .ready)
-        #expect(s.building(id)?.scaffold?.workers == 0)
-        #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty) == 0)
-        s = try ConstructionEngine.open(id, in: s).state
         #expect(s.building(id)?.status == .open)
         #expect(s.building(id)?.scaffold == nil)
+        #expect(s.building(id)?.costPaid == ResourceBundle(wood: 24, gold: 30))
         #expect(EffectsEngine.total(.food, in: s, catalog: data.catalog, layout: .empty) == 10)
+        #expect(throws: PlacementError.wrongStatus) { try ConstructionEngine.open(id, in: s) }
     }
 
-    @Test("ready -> cancel refunds; ready -> delete refunds")
+    @Test("a finished building cannot be cancelled; delete refunds what it cost")
     func readyCancelDelete() throws {
         var (s, id) = try place("farm", 0, 0, in: base())
         s = try ConstructionEngine.markReady(id, in: s).state
         let wallet = s.wallet
-        let cancelled = try ConstructionEngine.cancel(id, in: s)
-        #expect(cancelled.state.wallet == wallet + ResourceBundle(wood: 24, gold: 30))
+        #expect(throws: PlacementError.wrongStatus) { try ConstructionEngine.cancel(id, in: s) }
         let deleted = try ConstructionEngine.delete(id, in: s, data: data)
         #expect(deleted.state.wallet == wallet + ResourceBundle(wood: 24, gold: 30))
         #expect(deleted.state.building(id) == nil)

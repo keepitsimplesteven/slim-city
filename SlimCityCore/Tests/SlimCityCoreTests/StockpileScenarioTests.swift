@@ -67,12 +67,12 @@ struct StockpileScenarioTests {
         // B: 1 worker pulls 10 an hour and fills at 28.8 / 10 = 2.88 h. The workout does not speed it up. C has no worker.
         #expect(ready.first { $0.0 == b }?.1 == h(2.88))
         let after = replay.state
-        #expect(after.building(a)?.status == .ready)
-        #expect(after.building(b)?.status == .ready)
+        #expect(after.building(a)?.status == .open)
+        #expect(after.building(b)?.status == .open)
         #expect(after.building(c)?.scaffold?.gathered == .zero)         // no worker, no pull
         #expect(after.building(c)?.status == .scaffold)
-        #expect(after.building(a)?.scaffold?.gathered[.wood] == costA)
-        #expect(after.building(b)?.scaffold?.gathered[.wood] == costB)
+        #expect(after.building(a)?.costPaid[.wood] == costA)
+        #expect(after.building(b)?.costPaid[.wood] == costB)
         // Stock: 100 - 24 (A pulled) - 28.8 (B pulled) + 30 (the whole workout).
         #expect(after.wallet[.wood] == Decimal(string: "77.2")!)
         #expect(replay.earnedToStock[.wood] == 30)
@@ -115,15 +115,15 @@ struct StockpileScenarioTests {
 
     // MARK: 2. instant mode
 
-    @Test("instant mode: the cost leaves the stockpile and the building is ready at once")
+    @Test("instant mode: the cost leaves the stockpile and the building is open at once")
     func instant() throws {
         var s = CityState(wallet: ResourceBundle(wood: 120, gold: 100), buildings: [T.building("hall", at: GridPosition(column: -4, row: -4))])
         let (s1, id) = try place(s, "farm", 0, 0, mode: .instant); s = s1
-        #expect(s.building(id)?.status == .ready)
+        #expect(s.building(id)?.status == .open)
         #expect(s.wallet == ResourceBundle(wood: 96, gold: 70))          // farm: 24 wood, 30 gold
         let replay = ConstructionReplay.run(s, events: [], food: FoodState(lastFoodAt: t0), from: t0, to: h(5), data: data, mode: .instant)
         #expect(replay.state.wallet == s.wallet)                          // nothing pulls
-        let opened = try ConstructionEngine.open(id, in: replay.state).state
+        let opened = replay.state
         #expect(opened.building(id)?.status == .open)
         #expect(opened.building(id)?.costPaid == ResourceBundle(wood: 24, gold: 30))
         // A short stockpile is refused and changes nothing.

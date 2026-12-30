@@ -78,7 +78,7 @@ struct HeaderPopoverTests {
         vm.confirmPlacement()
         let h = vm.header
         #expect(h.wallet[.wood] == 30 && h.wallet[.gold] == 100 && h.wallet[.food] == 0 && h.wallet[.stone] == 0)
-        #expect(h.peopleUsed == 0 && h.peopleTotal == 1)
+        #expect(h.peopleUsed == 0 && h.peopleTotal == 2)         // the open Hall gives one person
         #expect(h.foodIsRed)
     }
 
@@ -146,7 +146,7 @@ struct HeaderPopoverTests {
         vm.beginPlacement(GameData.hallID)
         vm.confirmPlacement()
         var s = vm.state
-        s.buildings.append(PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: -4, row: -4), status: .open, stationed: 1))
+        s.buildings.append(PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: -4, row: -4), status: .open, stationed: 2))
         vm.handle(.synced(report(vm, state: s)))
         #expect(vm.peoplePopover.showBuildHouseHint)
         #expect(PeoplePopoverModel.buildHouseText == "Build a house for more people")
@@ -635,7 +635,7 @@ struct FirstRunTests {
         #expect(vm.firstRunPhase == .done)
         #expect(calls.hallPlaced == 1)
         #expect(vm.trackingStartedAt == t0)
-        #expect(vm.state.buildings[0].status == .ready)
+        #expect(vm.state.buildings[0].status == .open)
         #expect(vm.state.wallet == ResourceBundle(wood: 30, gold: 100))
         // The button cannot run twice.
         await vm.continueFromIntro()

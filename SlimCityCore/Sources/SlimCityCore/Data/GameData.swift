@@ -105,7 +105,7 @@ public struct HintRule: Equatable, Codable, Sendable, Identifiable {
 
 public struct HallStart: Equatable, Codable, Sendable {
     public let note: String
-    /// `ready` (placed done, "!" shows) or `scaffold`.
+    /// `open` (placed done and working) or `scaffold`.
     public let hallStatus: String
     public let hallCost: ResourceBundle
     public let autoAssignWorkers: Int

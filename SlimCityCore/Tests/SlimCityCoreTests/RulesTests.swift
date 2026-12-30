@@ -107,13 +107,13 @@ struct RulesTests {
         #expect(state.current == nil)
     }
 
-    @Test("the default Hall start is done: free, ribbon ready, wallet covers a house")
+    @Test("the default Hall start is done: free, open, wallet covers a house")
     func doneStart() throws {
         let state = OnboardingState(script: data.onboarding)
         #expect(state.hallStart?.name == "done")
         let r = try Onboarding.confirmHall(at: GridPosition(column: -1, row: -1), script: data.onboarding, data: data)
         let hall = try #require(r.state.buildings.first)
-        #expect(hall.status == .ready && hall.scaffold == nil)
+        #expect(hall.status == .open && hall.scaffold == nil)
         #expect(r.state.wallet == ResourceBundle(wood: 30, gold: 100))
         #expect(r.state.wallet.canAfford(Pricing.cost(of: data.catalog.definition(for: "house")!, in: r.state, data: data)))
     }

@@ -580,3 +580,13 @@ Slice c (`terrain/c-layout-effects`).
 15. **`matchingTiles` is filled for every building with a terrain bonus, whatever its status.** Only `open` buildings produce, as before. This lets the building card and the placement preview read a count for a scaffold.
 16. **`ConnectionSummary.firstUnconnected` order** is placement order in the state's building list.
 17. **AppLogic sync tests** now expect 55 food, not 60.5. Their map is all plains, so the Farm adds nothing, and they test the sync pipeline, not the Farm.
+
+Slice d (`terrain/d-roads`).
+
+18. **How a new building opens on its own.** `CityState.apply(.ready)` on a new building now sets status `open`, clears the scaffold and sets `costPaid` to the scaffold cost. The `.ready` change is still logged at the true fill time, so the log, the replay, the overnight report and the notification list keep working. `.opened` finds nothing to open for a new building. For an upgrade, `.ready` still sets `scaffold.ready` and waits for the tap.
+19. **`BuildingStatus.ready` stays in the enum.** Nothing makes it for a new building now. It stays so a state that has it still decodes. The save schema was bumped in slice a, so no such save is expected.
+20. **Hall start values.** `hallStatus` is `open` or `scaffold` (it was `ready` or `scaffold`).
+21. **The open Hall now gives its person at once.** The Hall's effects (+1 person, +2 construction workers) apply from the first run, so a new game starts with 2 people (1 base + 1 Hall), not 1. Before, the Hall gave nothing until its "!" was tapped. Tests that expected 1 expect 2.
+22. **The `firstReady` hint text changed** to "This build is finished. New buildings open on their own. An upgrade shows a ! to tap when it is done." The hint still raises for any finished build (it follows `readyIDs`). Wording for the owner to settle. The `ready` badge is kept: it still shows for a finished upgrade.
+23. **Roads.** `instantBuild` is read in `ConstructionEngine.place` (pays from the stockpile, status `open`, no scaffold) and in `Placement.check` (the funding check is the stockpile test whatever the mode). The same price rule as every building applies, so the 20th road costs about 18.35 wood (3 x 1.1^19), the 10th about 7.07.
+24. **Not done here.** The "!" tap-to-open action and badge for new buildings are still in the app layer and views (slices e and f). The `readyIDs` in `LiveSyncCoordinator` still list finished new buildings for the notification and the hint.

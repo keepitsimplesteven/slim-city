@@ -145,7 +145,7 @@ public enum Onboarding {
         let wallet = state.startStep?.wallet ?? .zero
         var result = try ConstructionEngine.place(
             GameData.hallID, anchor: anchor, in: CityState(wallet: wallet), data: data,
-            ready: hall.start.hallStatus == "ready")
+            ready: hall.start.hallStatus == "open")
         guard case .placed(let placed) = result.changes[0] else { return result }
         for _ in 0..<hall.start.autoAssignWorkers {
             let next = try ConstructionEngine.addWorker(placed.id, in: result.state, data: data)

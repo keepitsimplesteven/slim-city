@@ -1452,7 +1452,7 @@
     {
       "id": "bang",
       "trigger": "firstReady",
-      "text": "This building is finished. Tap the ! to cut the ribbon and open it.",
+      "text": "This build is finished. New buildings open on their own. An upgrade shows a ! to tap when it is done.",
       "target": "building.readyBadge"
     },
     {
@@ -1465,8 +1465,8 @@
   "onboarding": {
     "hallStarts": {
       "done": {
-        "note": "Default. The Hall is placed free at level 1 with its ribbon ready.",
-        "hallStatus": "ready",
+        "note": "Default. The Hall is placed free at level 1 and is open.",
+        "hallStatus": "open",
         "hallCost": {},
         "autoAssignWorkers": 0
       },

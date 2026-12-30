@@ -89,8 +89,8 @@ struct ConstructionReplayTests {
         let r = run(city(wallet: ResourceBundle(wood: 100), a, b), to: h(3))
         let ready = r.changes.filter { if case .ready = $0.change { return true } else { return false } }
         #expect(ready == [TimedChange(time: h(1), change: .ready(id: a.id))])
-        #expect(r.state.building(a.id)?.status == .ready)
-        #expect(r.state.building(a.id)?.scaffold?.workers == 0)
+        #expect(r.state.building(a.id)?.status == .open)
+        #expect(r.state.building(a.id)?.scaffold == nil)
         #expect(gathered(r, b) == 30)
         #expect(r.state.wallet[.wood] == 60)       // 100 - 10 - 30
     }
@@ -235,7 +235,8 @@ struct ConstructionReplayTests {
             let earned = events.reduce(ResourceBundle.zero) { $0 + ResourceBundle([$1.resource: $1.amount]) }
             for type in types {
                 #expect(r.state.wallet[type] >= 0)
-                let held = r.state.buildings.reduce(Decimal(0)) { $0 + ($1.scaffold?.gathered[type] ?? 0) }
+                // A finished building holds what its scaffold gathered as `costPaid`.
+                let held = r.state.buildings.reduce(Decimal(0)) { $0 + ($1.scaffold?.gathered[type] ?? $1.costPaid[type]) }
                 let startHeld = Decimal(0)
                 #expect(abs(wallet[type] + earned[type] - (r.state.wallet[type] + held - startHeld)) < tolerance)
                 for b in r.state.buildings {

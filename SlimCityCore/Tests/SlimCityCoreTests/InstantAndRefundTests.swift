@@ -20,18 +20,15 @@ struct InstantAndRefundTests {
 
     // MARK: instant mode (example D)
 
-    @Test("instant place takes the cost, the building is ready, no workers needed")
+    @Test("instant place takes the cost and the building is open, no workers needed")
     func instantPlace() throws {
         // farm costs 24 wood, 30 gold
         let r = try ConstructionEngine.place("farm", anchor: at, in: base(ResourceBundle(wood: 120, gold: 40)), data: data, mode: .instant)
         let b = placed(r)
-        #expect(b.status == .ready)
+        #expect(b.status == .open)
         #expect(b.costPaid == ResourceBundle(wood: 24, gold: 30))
-        #expect(b.scaffold?.gathered == b.scaffold?.cost)
-        #expect(b.scaffold?.workers == 0)
+        #expect(b.scaffold == nil)
         #expect(r.state.wallet == ResourceBundle(wood: 96, gold: 10))
-        let opened = try ConstructionEngine.open(b.id, in: r.state)
-        #expect(opened.state.building(b.id)?.status == .open)
     }
 
     @Test("instant place with a short wallet throws")
@@ -53,7 +50,7 @@ struct InstantAndRefundTests {
             try ConstructionEngine.place("farm", anchor: at, in: s, data: data)
         }
         let r = try ConstructionEngine.place("farm", anchor: at, in: s, data: data, mode: .instant)
-        #expect(placed(r).status == .ready)
+        #expect(placed(r).status == .open)
     }
 
     @Test("instant upgrade takes the cost and the scaffold is ready; a short wallet throws")
@@ -112,10 +109,7 @@ struct InstantAndRefundTests {
     func deleteFinished() throws {
         let r = try ConstructionEngine.place("farm", anchor: at, in: base(.zero), data: data)
         let id = placed(r).id
-        var s = try ConstructionEngine.markReady(id, in: r.state).state
-        let ready = try ConstructionEngine.delete(id, in: s, data: data)
-        #expect(ready.state.wallet == ResourceBundle(wood: 24, gold: 30))
-        s = try ConstructionEngine.open(id, in: s).state
+        let s = try ConstructionEngine.markReady(id, in: r.state).state
         let open = try ConstructionEngine.delete(id, in: s, data: data)
         #expect(open.state.wallet == ResourceBundle(wood: 24, gold: 30))
     }

@@ -94,7 +94,7 @@ struct StockpileSyncTests {
         #expect(gain.pulled == ResourceBundle(wood: 10))
         #expect(report.collected.toStockpile[.wood] == 15)         // all 15 earned; the worker pulled 10 of it
         #expect(report.state.wallet[.wood] == 5)
-        #expect(report.state.building(r.scaffoldID)?.status == .ready)
+        #expect(report.state.building(r.scaffoldID)?.status == .open)
         #expect(report.collected.gained[.wood] == 15)
     }
 
@@ -300,7 +300,7 @@ struct StockpileViewModelTests {
         #expect(vm.state.wallet == wallet)
     }
 
-    @Test("instant mode, from the debug setting, takes the cost and the building is ready at once")
+    @Test("instant mode, from the debug setting, takes the cost and the building is open at once")
     func instant() throws {
         let vm = try makeVM()
         #expect(vm.constructionMode == .timed)
@@ -309,7 +309,7 @@ struct StockpileViewModelTests {
         let before = vm.state.wallet
         place(vm, "farm", -4, -4)
         let farm = try #require(vm.state.buildings.last)
-        #expect(farm.status == .ready)
+        #expect(farm.status == .open)
         #expect(vm.state.wallet == before - ResourceBundle(wood: 24, gold: 30))
         vm.setInstantBuild(false)
         #expect(vm.constructionMode == .timed)
@@ -327,8 +327,11 @@ struct StockpileViewModelTests {
         let second = try #require(vm.state.buildings.last)
         #expect(second.scaffold?.gathered == .zero)
         // 720 wood a day (30 an hour), one worker, 2 hours: up to 60, or the whole cost if smaller.
+        // A House costs less than 60 wood, so it fills and opens on its own (R11); what it gathered is its `costPaid`.
         let cost = try #require(first.scaffold).cost[.wood]
-        #expect(vm.state.building(first.id)?.scaffold?.gathered[.wood] == min(60, cost))
+        #expect(cost <= 60)
+        #expect(vm.state.building(first.id)?.status == .open)
+        #expect(vm.state.building(first.id)?.costPaid[.wood] == cost)
         #expect(vm.lastPullAt == clock.now)
         #expect(vm.recentCauses(for: first.id).first?.hasSuffix("from stock") == true)
     }

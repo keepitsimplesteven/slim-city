@@ -15,8 +15,9 @@ public enum ConstructionEngine {
     /// Places a new building as a scaffold. In `.timed` mode it costs nothing now
     /// (the cost is fixed on the scaffold) and at most `maxOpenScaffolds` may be
     /// open (R1). In `.instant` mode the stockpile pays the full cost and the
-    /// building is ready at once (R9). With `ready: true` the building is placed
-    /// already built, free, with its ribbon ready (the default Hall start, R16.3).
+    /// building is open at once (R9). A building with `instantBuild` (the road)
+    /// always builds that way, whatever the mode (R4.2). With `ready: true` the
+    /// building is placed already built and free, as the default Hall start (R16.3).
     public static func place(
         _ definitionID: String, anchor: GridPosition, rotation: Int = 0,
         in state: CityState, data: GameData, id: UUID = UUID(), ready: Bool = false,
@@ -30,11 +31,12 @@ public enum ConstructionEngine {
         try Placement.check(def, anchor: anchor, rotation: rotation, in: probe, data: data,
                             mode: ready ? .instant : mode)
 
-        let instant = mode == .instant && !ready
+        let instant = (mode == .instant || def.instantBuild) && !ready
+        let built = ready || instant
         let building = PlacedBuilding(
             id: id, definitionID: definitionID, anchor: anchor, rotation: ((rotation % 4) + 4) % 4,
-            status: ready || instant ? .ready : .scaffold, costPaid: instant ? cost : .zero,
-            scaffold: ready ? nil : Scaffold(target: .newBuilding, cost: cost, gathered: instant ? cost : .zero))
+            status: built ? .open : .scaffold, costPaid: instant ? cost : .zero,
+            scaffold: built ? nil : Scaffold(target: .newBuilding, cost: cost))
         var next = state
         next.apply(.placed(building))
         if instant { next.wallet = next.wallet - cost }
@@ -58,14 +60,16 @@ public enum ConstructionEngine {
 
     // MARK: Finish
 
-    /// All bars are full. Frees the workers and sets Ready.
+    /// All bars are full. Frees the workers and opens the building (R11). An upgrade
+    /// scaffold turns ready and waits for the tap.
     public static func markReady(_ id: UUID, in state: CityState) throws(PlacementError) -> ConstructionResult {
         guard let b = state.building(id) else { throw .notFound }
         guard let scaffold = b.scaffold, !scaffold.ready, b.status != .ready else { throw .wrongStatus }
         return apply(.ready(id: id), to: state)
     }
 
-    /// The "!" tap. A new building turns open; an upgrade's node is added.
+    /// The "!" tap on a finished upgrade: its node is added. New buildings open on
+    /// their own (R11), so they never wait for a tap.
     public static func open(_ id: UUID, in state: CityState) throws(PlacementError) -> ConstructionResult {
         guard let b = state.building(id) else { throw .notFound }
         let upgradeReady = b.status == .open && b.scaffold?.ready == true
