@@ -36,10 +36,33 @@ public struct ResourcePopoverModel: Equatable, Sendable {
         let goal = ring.hasSuffix(" ring") ? "Closing your \(ring.lowercased())" : "Reaching your \(ring.lowercased()) goal"
         lines.append("")
         lines.append("\(goal) gives \(Self.format(breakdown.total)) \(name).")
-        lines.append("\(Self.format(breakdown.base)) base + \(Self.format(breakdown.buildingBonus)) building bonus")
+        var bonus = "\(Self.format(breakdown.base)) base + \(Self.format(breakdown.buildingBonus)) building bonus"
+        if breakdown.terrainBonus > 0 { bonus += " (\(Self.format(breakdown.terrainBonus)) from terrain)" }
+        lines.append(bonus)
         lines.append("x \(Self.format(breakdown.workerMultiplier)) worker bonus")
+        // The connected line sits between the worker line and the "other" line, in the order of the formula (R8.1).
+        let connection = breakdown.connection
+        if breakdown.connectedMultiplier != 1 || connection.producerCount > 0 {
+            var line = "x \(Self.format(breakdown.connectedMultiplier)) connected bonus"
+            if let producer = connection.producerName {
+                line += " (\(connection.connectedCount) of \(connection.producerCount) \(Self.plural(producer)) connected)"
+            }
+            lines.append(line)
+        }
+        if let next = connection.firstUnconnected {
+            lines.append("Not connected: \(next.displayName) (x\(Self.format(next.multiplier)) \(name))")
+        }
         if breakdown.otherMultiplier != 1 { lines.append("x \(Self.format(breakdown.otherMultiplier)) other bonus") }
         return lines.joined(separator: "\n")
+    }
+
+    /// "Farm" to "Farms", "Quarry" to "Quarries", "Lumber mill" to "Lumber mills".
+    static func plural(_ name: String) -> String {
+        guard let last = name.last else { return name }
+        if last == "y", let before = name.dropLast().last, !"aeiou".contains(before.lowercased()) {
+            return name.dropLast() + "ies"
+        }
+        return name + "s"
     }
 
     /// Whole numbers stay whole; others show up to 2 decimals (1.21, 33.5).
@@ -244,6 +267,21 @@ public struct SheetModel: Equatable, Sendable {
     public let upgradeInProgress: Bool
     /// The upgrade is finished: the open action sits above the card.
     public let upgradeReady: Bool
+    /// Whether the building is connected to the Hall. Nil when it gains nothing from connection (R8.4).
+    public let isConnected: Bool?
+    /// Its terrain count, such as "4 of 9 tiles on fields". Nil without a terrain bonus (R8.4).
+    public let terrainLine: String?
+
+    public init(
+        kind: SheetBodyKind, upgradeInProgress: Bool, upgradeReady: Bool,
+        isConnected: Bool? = nil, terrainLine: String? = nil
+    ) {
+        self.kind = kind
+        self.upgradeInProgress = upgradeInProgress
+        self.upgradeReady = upgradeReady
+        self.isConnected = isConnected
+        self.terrainLine = terrainLine
+    }
 }
 
 /// Features that replace the stub sheet. Empty in the MVP (R15.4).

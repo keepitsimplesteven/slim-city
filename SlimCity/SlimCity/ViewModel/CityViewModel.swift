@@ -19,6 +19,10 @@ public struct PlacementPreview: Equatable, Sendable {
     public var anchor: GridPosition
     public var rotation: Int
     public var error: PlacementError?
+    /// Footprint cells on terrain the building may not stand on (R8.6). The view tints them.
+    public var illegalTerrainCells: [GridPosition] = []
+    /// For a producer: how many footprint cells are on its bonus terrain here (R8.6). Nil without one.
+    public var matchingTiles: Int?
     public var isValid: Bool { error == nil }
 }
 
@@ -355,7 +359,13 @@ public final class CityViewModel {
         if state.buildings.isEmpty { probe.wallet = Pricing.cost(of: def, in: state, data: data) }  // the first Hall is free
         var error: PlacementError?
         do { try Placement.check(def, anchor: anchor, rotation: rotation, in: probe, data: data, mode: constructionMode) } catch let e { error = e }
-        preview = PlacementPreview(definitionID: definitionID, anchor: anchor, rotation: rotation, error: error)
+        let cells = Grid.cells(def.footprint, anchor: anchor, rotation: rotation)
+        let map = data.terrainMap
+        let illegal = cells.filter { cell in map.terrain(at: cell).map { !def.allowedTerrain.contains($0) } ?? false }
+        let matching = def.terrainBonus.map { bonus in cells.filter { map.terrain(at: $0) == bonus.terrain }.count }
+        preview = PlacementPreview(
+            definitionID: definitionID, anchor: anchor, rotation: rotation, error: error,
+            illegalTerrainCells: illegal, matchingTiles: matching)
     }
 
     /// A tap on a cell. It moves the preview or the edited footprint, or opens
@@ -398,7 +408,13 @@ public final class CityViewModel {
                 commit(result)
                 afterPlacement()
             }
-            preview = nil
+            // A building that builds at once (the road) keeps placement on, so a line can be laid (R4.5).
+            // The preview stays where it is, now blocked by the road just placed, until the next tap.
+            if data.catalog.definition(for: p.definitionID)?.instantBuild == true, !state.buildings.isEmpty {
+                movePreview(definitionID: p.definitionID, anchor: p.anchor, rotation: p.rotation)
+            } else {
+                preview = nil
+            }
             lastError = nil
         } catch {
             lastError = error
@@ -444,9 +460,16 @@ public final class CityViewModel {
             let feature = definition(of: b)?.featureId
             kind = (feature != nil && !FeatureRegistry.isRegistered(feature!)) ? .stub : .open
         }
+        let def = definition(of: b)
+        let layout = CityLayout.make(state, data: data)
+        let isConnected = (def?.connectedEffects.isEmpty ?? true) ? nil : layout.connected.contains(b.id)
+        let terrainLine: String? = {
+            guard let bonus = def?.terrainBonus, let tiles = layout.matchingTiles[b.id] else { return nil }
+            return "\(tiles) of \(cells(of: b).count) tiles on \(bonus.terrain.rawValue)"
+        }()
         return SheetModel(
             kind: kind, upgradeInProgress: upgrade && b.status == .open && b.scaffold?.ready == false,
-            upgradeReady: upgrade && b.scaffold?.ready == true)
+            upgradeReady: upgrade && b.scaffold?.ready == true, isConnected: isConnected, terrainLine: terrainLine)
     }
 
     /// The Upgrade menu: every upgrade not yet owned, with why it cannot start
@@ -608,7 +631,8 @@ public final class CityViewModel {
                     if !router.isBlocked { router.present(.collected(report.collected)) }
                 }
             }
-            if !report.readyIDs.isEmpty { raise("firstReady") }
+            // New buildings open on their own (R11). Only a finished upgrade waits for the "!" tap.
+            if report.readyIDs.contains(where: { state.building($0)?.scaffold?.ready == true }) { raise("firstReady") }
             if state.wallet[.food] <= 0 { raise("foodZero") }
             return NotificationPlanner.kinds(for: report)
         }

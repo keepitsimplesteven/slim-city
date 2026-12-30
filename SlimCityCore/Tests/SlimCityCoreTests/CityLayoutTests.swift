@@ -167,7 +167,7 @@ struct CityLayoutTests {
         let b = EarningEngine.breakdown(.food, in: s, data: data)
         #expect(b.connectedMultiplier == Decimal(string: "1.5")!)
         #expect(b.connection.producerCount == 2 && b.connection.connectedCount == 1)
-        #expect(b.connection.firstUnconnected == .init(definitionID: "farm", multiplier: Decimal(string: "1.5")!))
+        #expect(b.connection.firstUnconnected == .init(definitionID: "farm", displayName: "Farm", multiplier: Decimal(string: "1.5")!))
         let alone = CityState(buildings: [hall(), far])
         let c = EarningEngine.breakdown(.food, in: alone, data: data)
         #expect(c.connectedMultiplier == 1)
@@ -232,5 +232,28 @@ struct CityLayoutTests {
         }
         #expect(pay(before) == 100)             // farm not connected: x1.0 on base 100, no terrain add on plains
         #expect(pay(after) == 150)              // connected: x1.5
+    }
+
+    // MARK: the connected badge slot (R8.5)
+
+    @Test("the connected badge shows only on connected buildings that gain from connection")
+    func connectedBadge() {
+        let data = world()
+        let h = hall()
+        let near = T.building("farm", at: GridPosition(column: 3, row: 0))
+        let far = T.building("farm", at: GridPosition(column: 6, row: 6))
+        let house = T.building("house", at: GridPosition(column: 0, row: 3))      // touches the Hall, gains nothing
+        let state = CityState(buildings: [h, near, far, house])
+        let badges = BadgeEvaluator.all(in: state, hungry: false, data: data)
+        #expect(badges[near.id]?.map(\.id) == ["connected"])
+        #expect(badges[far.id] == nil)
+        #expect(badges[house.id] == nil)
+        #expect(badges[h.id] == nil)
+    }
+
+    @Test("without a layout the connected badge never shows")
+    func connectedBadgeNeedsLayout() {
+        let near = T.building("farm", at: GridPosition(column: 3, row: 0))
+        #expect(BadgeEvaluator.badges(for: near, hungry: false, data: world()).isEmpty)
     }
 }

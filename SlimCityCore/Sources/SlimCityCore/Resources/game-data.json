@@ -1428,6 +1428,13 @@
       "priority": 45,
       "reason": "Waiting for resources.",
       "opens": "workers"
+    },
+    {
+      "id": "connected",
+      "icon": "link",
+      "priority": 10,
+      "reason": "Connected to the Village Hall.",
+      "opens": "open"
     }
   ],
   "hints": [
@@ -1452,7 +1459,7 @@
     {
       "id": "bang",
       "trigger": "firstReady",
-      "text": "This build is finished. New buildings open on their own. An upgrade shows a ! to tap when it is done.",
+      "text": "This upgrade is finished. Tap the ! to apply it.",
       "target": "building.readyBadge"
     },
     {

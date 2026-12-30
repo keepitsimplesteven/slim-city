@@ -144,15 +144,19 @@ public enum EarningEngine {
     public struct ConnectionSummary: Equatable, Sendable {
         public struct Unconnected: Equatable, Sendable {
             public let definitionID: String
+            /// What the player reads, such as "Farm".
+            public let displayName: String
             /// The product of its connected multipliers on this resource.
             public let multiplier: Decimal
         }
         public let connectedCount: Int
         /// Open buildings with a connected multiplier on this resource.
         public let producerCount: Int
+        /// The display name of the first of them, such as "Farm". Nil when there is none.
+        public let producerName: String?
         /// The first by placement order that is not connected.
         public let firstUnconnected: Unconnected?
-        public static let none = ConnectionSummary(connectedCount: 0, producerCount: 0, firstUnconnected: nil)
+        public static let none = ConnectionSummary(connectedCount: 0, producerCount: 0, producerName: nil, firstUnconnected: nil)
     }
 
     public static func breakdown(_ type: ResourceType, in state: CityState, data: GameData) -> Breakdown {
@@ -171,19 +175,22 @@ public enum EarningEngine {
         _ target: String, in state: CityState, data: GameData, layout: CityLayout
     ) -> ConnectionSummary {
         var producers = 0, connected = 0
+        var producerName: String?
         var first: ConnectionSummary.Unconnected?
         for building in state.buildings where building.status == .open {
             guard let def = data.catalog.definition(for: building.definitionID) else { continue }
             let gains = def.connectedEffects.filter { $0.kind == .multiply && $0.target == target && $0.scope == .self }
             guard !gains.isEmpty else { continue }
             producers += 1
+            if producerName == nil { producerName = def.displayName }
             if layout.connected.contains(building.id) {
                 connected += 1
             } else if first == nil {
-                first = .init(definitionID: def.id, multiplier: gains.reduce(1) { $0 * $1.amount })
+                first = .init(definitionID: def.id, displayName: def.displayName, multiplier: gains.reduce(1) { $0 * $1.amount })
             }
         }
-        return ConnectionSummary(connectedCount: connected, producerCount: producers, firstUnconnected: first)
+        return ConnectionSummary(
+            connectedCount: connected, producerCount: producers, producerName: producerName, firstUnconnected: first)
     }
 
     public static func dailyTotal(_ type: ResourceType, in state: CityState, data: GameData) -> Decimal {
