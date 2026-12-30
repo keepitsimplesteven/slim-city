@@ -5,7 +5,7 @@ import SlimCityCore
 /// Things that float on the buildings in the 3D city (R10.4, R20): badges, one
 /// progress ring per cost resource, one head per worker, and the placement and
 /// edit controls. Each sits on its building by projecting the footprint center
-/// to the screen. Plain controls and system symbols only: styling is the owner's.
+/// to the screen. Kenney round badges and panels; system symbols inside them.
 struct SceneOverlays: View {
     let viewModel: CityViewModel
     let controller: CitySceneController
@@ -68,10 +68,8 @@ private struct BuildingMarkers: View {
                             viewModel.openSheet(building.id, part: SheetPart(rawValue: badge.opens))
                         } label: {
                             Image(systemName: Self.symbol(badge.icon))
-                                .padding(5)
-                                .background(.regularMaterial, in: Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(KRoundButtonStyle(size: 30))
                         .disabled(locked)
                         .accessibilityLabel(badge.reason)
                         .modifier(BadgeHintTarget(id: Self.targetID(badge.id)))
@@ -81,8 +79,13 @@ private struct BuildingMarkers: View {
             if let s = building.scaffold, !s.ready, building.status != .ready {
                 HStack(spacing: 4) {
                     ForEach(ResourceType.allCases.filter { s.cost[$0] > 0 }, id: \.self) { type in
-                        RingView(progress: progress(s, type)).frame(width: 20, height: 20)
-                            .overlay(ResourceIcon(type: type, data: viewModel.data, size: 11))
+                        RingView(progress: progress(s, type))
+                            .foregroundStyle(BuildingSheetView.barTint(type))
+                            .frame(width: 20, height: 20)
+                            .overlay(ResourceIcon(type: type, data: viewModel.data, size: 11).foregroundStyle(KUI.ink))
+                            .padding(3)
+                            .background(Circle().fill(KUI.cream))
+                            .overlay(KRingFrame())
                     }
                 }
                 .modifier(BadgeHintTarget(id: isFirstScaffold ? "building.rings" : nil))
@@ -90,6 +93,8 @@ private struct BuildingMarkers: View {
             let heads = (building.scaffold?.workers ?? 0) + building.stationed
             if heads > 0 {
                 HStack(spacing: 1) { ForEach(0..<heads, id: \.self) { _ in Image(systemName: "person.fill").font(.caption2) } }
+                    .foregroundStyle(KUI.cream)
+                    .shadow(color: KUI.ink, radius: 0.5, y: 1)
             }
         }
         .opacity(locked ? 0.4 : 1)
@@ -143,14 +148,15 @@ struct PlacementControls: View {
                 // The matching-tile count of a producer here (R8.6). A slot: plain text, no styling.
                 if let tiles = preview.matchingTiles,
                    let terrain = viewModel.data.catalog.definition(for: preview.definitionID)?.terrainBonus?.terrain {
-                    Text("\(tiles) tiles on \(terrain.rawValue)").font(.caption)
+                    Text("\(tiles) tiles on \(terrain.rawValue)").font(KUI.caption)
                 }
             } else if let id = viewModel.editingID {
                 control("arrow.clockwise", "Rotate") { viewModel.editRotate() }
                 control("checkmark.circle.fill", "Done") { viewModel.endEdit() }
                 if viewModel.state.building(id)?.definitionID != GameData.hallID {
                     if viewModel.deleteArmed {
-                        Button("Delete?", role: .destructive) { viewModel.confirmDelete() }.buttonStyle(.borderedProminent)
+                        Button("Delete?", role: .destructive) { viewModel.confirmDelete() }
+                            .buttonStyle(KButtonStyle(kind: .red, compact: true))
                         control("xmark", "Keep") { viewModel.cancelDeleteRequest() }
                     } else {
                         control("trash", "Delete") { viewModel.requestDelete() }.font(.caption)
@@ -158,13 +164,12 @@ struct PlacementControls: View {
                 }
             }
         }
-        .padding(6)
-        .background(.regularMaterial, in: Capsule())
+        .kuiPanel(.dark, padding: 8)
     }
 
     private func control(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.title3) }
-            .buttonStyle(.plain)
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(KRoundButtonStyle(size: 36))
             .accessibilityLabel(label)
     }
 }

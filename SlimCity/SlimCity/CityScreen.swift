@@ -3,7 +3,7 @@ import SlimCityCore
 
 /// The city screen (R24): the isometric scene is home. Everything else is a
 /// sheet, popover, modal or drawer over it, opened through the one `Router`.
-/// Slots and behavior only: plain controls, no styling choices.
+/// Chrome is the Kenney skin (`KUI`).
 struct CityScreen: View {
     let viewModel: CityViewModel
     #if DEBUG
@@ -24,17 +24,15 @@ struct CityScreen: View {
                 HeaderView(viewModel: viewModel)
                 if !viewModel.needsFirstRun, let note = viewModel.syncNote {
                     Text(note)
-                        .font(.footnote)
+                        .font(KUI.footnote)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .kuiPanel(.parchment, padding: 10)
                 }
                 Spacer()
                 if let error = viewModel.lastError {
                     Text(Self.message(error))
-                        .font(.subheadline.bold())
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .font(KUI.subheadline.bold())
+                        .kuiPanel(.parchment, padding: 12)
                 }
                 bottom
             }
@@ -44,12 +42,8 @@ struct CityScreen: View {
             VStack {
                 HStack {
                     Spacer()
-                    Button { showDebugPanel = true } label: {
-                        Image(systemName: "ladybug.fill")
-                            .font(.title3).padding(10)
-                            .background(.ultraThinMaterial, in: Circle())
-                    }
-                    .buttonStyle(.plain)
+                    Button { showDebugPanel = true } label: { Image(systemName: "ladybug.fill") }
+                    .buttonStyle(KRoundButtonStyle(size: 40, dark: true))
                     .accessibilityIdentifier("debug-menu-button")
                 }
                 Spacer()
@@ -57,6 +51,7 @@ struct CityScreen: View {
             .padding(.top, 110).padding(.trailing, 12)
             #endif
         }
+        .kuiText()
         .overlayPreferenceValue(HintTargetsKey.self) { targets in
             RouteOverlays(viewModel: viewModel, targets: targets)
         }
@@ -74,19 +69,20 @@ struct CityScreen: View {
         if viewModel.router.current == .buildCarousel {
             BuildCarouselView(viewModel: viewModel)
         } else if viewModel.editPicking {
-            HStack {
+            HStack(spacing: 12) {
                 Text("Tap a building to edit")
-                Button("Cancel") { viewModel.cancelEditPicking() }
+                Button("Cancel") { viewModel.cancelEditPicking() }.buttonStyle(.kuiCompact)
             }
-            .padding(10).background(.ultraThinMaterial, in: Capsule())
+            .kuiPanel(.parchment, padding: 10)
         } else if viewModel.preview == nil, viewModel.editingID == nil, !viewModel.needsFirstRun {
             HStack(spacing: 12) {
                 Button("Build") { viewModel.router.present(.buildCarousel) }
                 Button("Edit") { viewModel.beginEditPicking() }
                     .disabled(viewModel.state.buildings.isEmpty)
-                Button("Daily summary") { viewModel.openDailySummary() }
+                Button("Summary") { viewModel.openDailySummary() }
+                    .accessibilityLabel("Daily summary")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.kui)
         }
     }
 
