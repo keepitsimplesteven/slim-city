@@ -35,3 +35,13 @@ q7: yes
 ## Ticket 01 grilling, round 2 answers (2026-12-31)
 
 Yes to all, for 7, maybe hotspots can be locked behind town hall upgrades. Like for lumber you get the first one when it unlocks, then 1 at town hall 3, then 1 at town hall 5
+
+## Ticket 02 grilling, round 1 answers (2026-12-31)
+
+1 additive to what the building offers, it would become 1.15 per worker
+2 how is terrain bonus found? I imagine it just being additive to that. Like if it's terrain bonus 6, it gets +6 base. If that isn't known on the building then yes add perTile
+3 yes, for now. Trying to use what's in place already before building out new effects
+4 yes
+5 yes
+6 yes
+7 yes, for now. Still eyeing the "neighbors" system but it currently only applies to roads

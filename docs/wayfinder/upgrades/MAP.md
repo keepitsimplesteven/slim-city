@@ -23,20 +23,20 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) for the upgrade system,
 
 - Settled while charting (grilling round 1, see [NOTES.md](NOTES.md)): destination is a spec plus the full list. Hotspots are the one model. Hall stays linear. The town-buildings spec is the base. Upgrades may touch terrain adds, connected effects, worker slots and house people.
 - [Hotspot model](tickets/01-hotspot-model.md): fixed hotspots per building in data, each holds one choice, a choice is a ladder of steps. Same choice may repeat, with an optional `maxPerBuilding`. Empty hotspots are + tiles, filled ones offer Upgrade or Destroy. Destroy takes the whole choice and refunds it all. Hotspots may open at Hall levels. Old saves may reset.
+- [Effect vocabulary](tickets/02-effect-vocabulary.md): reuse what exists. Per-person factor is additive (1.1 plus 0.05 gives 1.15). Terrain add is `perTile x tiles`, upgrades raise `perTile`. Capacity, people and construction workers reuse existing hooks. `connected: true` tag. Upgrade effects are per copy and stack. Feature keys for market, dock and missions. No neighbor conditions.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [02 Effect vocabulary](tickets/02-effect-vocabulary.md) | grilling | none |
-| [03 Cost and unlock curve](tickets/03-cost-and-unlock-curve.md) | grilling | 02 |
-| [04 House and Carpenter](tickets/04-house-and-carpenter.md) | grilling | 02 |
-| [05 Farm, Lumber mill, Quarry](tickets/05-gatherers.md) | grilling | 02 |
-| [06 Bank](tickets/06-bank.md) | grilling | 02 |
-| [07 Marketplace](tickets/07-marketplace.md) | grilling | 02 |
-| [08 Mission board](tickets/08-mission-board.md) | grilling | 02 |
-| [09 Dock](tickets/09-dock.md) | grilling | 02 |
-| [10 Hall and Records](tickets/10-hall-and-records.md) | grilling | 02 |
+| [03 Cost and unlock curve](tickets/03-cost-and-unlock-curve.md) | grilling | none |
+| [04 House and Carpenter](tickets/04-house-and-carpenter.md) | grilling | none |
+| [05 Farm, Lumber mill, Quarry](tickets/05-gatherers.md) | grilling | none |
+| [06 Bank](tickets/06-bank.md) | grilling | none |
+| [07 Marketplace](tickets/07-marketplace.md) | grilling | none |
+| [08 Mission board](tickets/08-mission-board.md) | grilling | none |
+| [09 Dock](tickets/09-dock.md) | grilling | none |
+| [10 Hall and Records](tickets/10-hall-and-records.md) | grilling | none |
 | [11 Economy check](tickets/11-economy-check.md) | prototype | 03 to 10 |
 
 ## Not yet specified
