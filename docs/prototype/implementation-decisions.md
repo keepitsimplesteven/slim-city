@@ -634,3 +634,13 @@ Slice b (`town/b-marketplace`).
 16. **Save order.** City first (`setWallet`), then the `marketplace` record. Save failures are ignored with `try?`, like the rest of `CityViewModel`.
 17. **Registry.** Slice b adds only `marketplace` to `FeatureRegistry.registered`. `missionBoard` joins in slice c to d, `dock` in task 7.1. Until the view slice (7.3) the Marketplace sheet shows the open card and no "Coming soon" line, and has no screen yet.
 18. **Existing test changed.** `UISlotsTests` pinned `FeatureRegistry.registered.isEmpty`. It now pins `["marketplace"]` and checks that an open `market` building is `.open` while an open `board` is still `.stub`.
+
+Slice c (`town/c-missions-core`).
+
+19. **Files.** All of slice c is in `SlimCityCore/Sources/SlimCityCore/Missions/MissionEngine.swift`. No data change: the `missions` block from slice a is used as is.
+20. **`collect` takes the slots.** `MissionEngine.collect(kind:day:record:slots:)` reads the reward from a slot list the caller built with the multipliers at the moment of the tap (R3.7). It throws `unknownMission`, `notDone` (card still active) or `alreadyCollected`. It sets `done` and `collected` together, so it works on a card that reached its target before `settle` ran.
+21. **`multiplier` is a closure** `(ResourceType) -> Decimal` passed to `slots`. The call that gets the product `workerMultiplier x connectedMultiplier x otherMultiplier` from `EarningEngine.Breakdown` is left to slice d (task 4.3, still marked confirm).
+22. **Day text form.** `DayKey` had none, so `DayKey.stamp` (`yyyy-MM-dd`, internal) is the seed text (`missions|2026-03-15`) and the record key. Changing it changes every roll.
+23. **Roll shape.** `roll` removes Reflection (any kind with metric `mindfulMinutes`) when unavailable, shuffles the rest with `SeededRandom`, and takes the first three. The order is the tier order. With fewer than three kinds in data it returns fewer; `validate()` does not check the kind count.
+24. **Rounding.** Reward rounds with `NSDecimalRound(.plain)`, which is half up for positive numbers (62.5 gives 63).
+25. **Pruning.** `MissionRecord.pruned(now:retentionDays:calendar:)` keeps days on or after the day of `StateLog.cutoff`. A key that does not parse is dropped. `keepingOnly(day:)` is the board-delete rewrite (R3.12); wiring it into delete is task 4.4.
