@@ -30,16 +30,18 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming 
 - [Dock partners](tickets/06-dock-partners.md): four fake cities with skill profiles, a seeded daily wobble, a day total, behind a `PartnerSource` interface. What you get arrives as a shipment at midnight. All four open, one trade at a time.
 - [Dock trade rule](tickets/07-dock-trade-rule.md): a contract of 24, 48 or 72 hours at 25, 30 or 35%, starting when signed. Your own earnings are never touched. You get the share of what the city earned inside the window, paid as a lump when the term ends. Pending holds the payout. Cancel early pays nothing. Fake cities use a 06:00 to 22:00 curve.
 - [Dock screen](tickets/08-dock-ui.md): city list when there is no contract. An offer is three rows (I need, I offer, For), with no amounts. The city accepts, declines or counters until both agree or someone cancels. Then a contract screen with a route, progress and a log.
+- [Dock negotiation rules](tickets/10-dock-negotiation.md): fake cities always accept after a few seconds, even a counter. With no contract, a city sends 1 to 2 offers a day. Three negotiation slots, the first accepted contract voids the rest, offers waiting on you expire in 24 hours. A `NegotiationSource` seam for real players later.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [10 Dock negotiation rules](tickets/10-dock-negotiation.md) | grilling | none |
 | [09 Catalog entries and unlocks](tickets/09-catalog-and-unlocks.md) | grilling | none |
 
 ## Not yet specified
 
+- City decline and counter behavior, and negotiation depth. Only matters for real players, which are out of scope.
+- Tuning of how often cities send offers, and what they ask for.
 - Dock upgrades that change contracts: share per level, longer terms, auto-renew, more than one contract. Set the first ladder in ticket 09.
 - The real-server flow for the pending state of a contract. The interface is ready for it. The server is out of scope.
 - Dock partner filters: favorites, friends, random, close. Only a plain list for now.

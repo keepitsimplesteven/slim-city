@@ -30,3 +30,7 @@ Round 2, with the owner's form change, is accepted. Quote the owner's round 2 me
 - **Log.** "With <city> (48 h): You sent 25 wood / You received 7 stone."
 - **Resources.** Food, wood and stone only.
 - **Prototype** stays as the primary source: [prototypes/08-dock-v2.html](../prototypes/08-dock-v2.html).
+
+## Amendment (from ticket 10)
+
+The city list also shows incoming offers from cities (accept, decline, counter) and a count of open negotiations out of 3. Offers waiting on you show a 24 hour timer. The screens are otherwise as accepted above.
