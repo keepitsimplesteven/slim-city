@@ -143,6 +143,8 @@ public struct BuildingDefinition: Equatable, Codable, Sendable, Hashable, Identi
     public let connectedEffects: [Effect]
     /// Built at once: the stockpile pays and the building is open (R4.2).
     public let instantBuild: Bool
+    /// At least this share of the footprint must stand on one terrain (the Dock's pier, R5.2).
+    public let terrainRequired: TerrainShare?
 
     public init(
         id: String, displayName: String, modelName: String? = nil,
@@ -150,7 +152,8 @@ public struct BuildingDefinition: Equatable, Codable, Sendable, Hashable, Identi
         unlockLevel: Int = 1, workerCapacity: Int = 0, effects: [Effect] = [],
         upgrades: [UpgradeNode] = [], featureId: String? = nil, art: BuildingArt = BuildingArt(),
         allowedTerrain: [Terrain] = [.plains], terrainBonus: TerrainBonus? = nil,
-        connectedEffects: [Effect] = [], instantBuild: Bool = false
+        connectedEffects: [Effect] = [], instantBuild: Bool = false,
+        terrainRequired: TerrainShare? = nil
     ) {
         self.id = id
         self.displayName = displayName
@@ -168,6 +171,7 @@ public struct BuildingDefinition: Equatable, Codable, Sendable, Hashable, Identi
         self.terrainBonus = terrainBonus
         self.connectedEffects = connectedEffects
         self.instantBuild = instantBuild
+        self.terrainRequired = terrainRequired
     }
 
     /// New fields are optional in the data file and default as in `init`.
@@ -189,7 +193,8 @@ public struct BuildingDefinition: Equatable, Codable, Sendable, Hashable, Identi
             allowedTerrain: try c.decodeIfPresent([Terrain].self, forKey: .allowedTerrain) ?? [.plains],
             terrainBonus: try c.decodeIfPresent(TerrainBonus.self, forKey: .terrainBonus),
             connectedEffects: try c.decodeIfPresent([Effect].self, forKey: .connectedEffects) ?? [],
-            instantBuild: try c.decodeIfPresent(Bool.self, forKey: .instantBuild) ?? false)
+            instantBuild: try c.decodeIfPresent(Bool.self, forKey: .instantBuild) ?? false,
+            terrainRequired: try c.decodeIfPresent(TerrainShare.self, forKey: .terrainRequired))
     }
 
     public func upgrade(_ id: String) -> UpgradeNode? {

@@ -41,6 +41,10 @@ public enum Placement {
                 throw .terrain
             }
         }
+        if let share = definition.terrainRequired {
+            let onTerrain = cells.filter { map.terrain(at: $0) == share.terrain }.count
+            if onTerrain < share.requiredCells(of: cells.count) { throw .terrain }
+        }
     }
 
     /// Scaffolds that are still being built: not ready, upgrades and the Hall included (R1).
