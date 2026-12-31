@@ -135,4 +135,17 @@ struct ContractEngineTests {
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
         #expect(try dec.decode(Contract.self, from: enc.encode(c)) == c)
     }
+
+    @Test("progress shows the share of what each side earned so far, capped at the end")
+    func progressFigures() {
+        var c = contract()
+        c.sent[.wood] = 100
+        let partner = FixedPartner(amount: 41)
+        let mid = ContractEngine.progress(c, now: dockHour(20), partner: partner, rules: rules, calendar: utc)
+        #expect(mid.sent == 25)          // 100 x 0.25
+        #expect(mid.received == 10)      // 41 x 0.25 = 10.25
+        #expect(mid.isFinal)
+        let pending = FixedPartner(amount: 41, isFinal: false)
+        #expect(!ContractEngine.progress(c, now: dockHour(20), partner: pending, rules: rules, calendar: utc).isFinal)
+    }
 }

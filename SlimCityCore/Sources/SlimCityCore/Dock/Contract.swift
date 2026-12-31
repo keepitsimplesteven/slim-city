@@ -110,6 +110,22 @@ public enum ContractEngine {
         return .paid(resource: contract.offer.need, amount: received, sent: sent, log: entry)
     }
 
+    /// The "so far" figures for the contract screen (R9.5): what the city has earned up to
+    /// `min(now, end)` and what you have earned so far, each times the term's share, whole
+    /// units. `isFinal` is false while the partner is still reporting.
+    public static func progress(
+        _ contract: Contract, now: Date, partner: PartnerSource, rules: DockRules, calendar: Calendar
+    ) -> (sent: Int, received: Int, isFinal: Bool) {
+        guard rules.terms.indices.contains(contract.offer.termIndex) else { return (0, 0, true) }
+        let share = rules.terms[contract.offer.termIndex].share
+        let answer = partner.earned(
+            city: contract.city, resource: contract.offer.need, from: contract.signedAt,
+            to: min(now, contract.endsAt), calendar: calendar)
+        return (
+            roundHalfUp((contract.sent[contract.offer.offer] ?? 0) * share),
+            roundHalfUp(answer.amount * share), answer.isFinal)
+    }
+
     /// Whole units, halves up (R7.5).
     static func roundHalfUp(_ value: Decimal) -> Int {
         var exact = value
