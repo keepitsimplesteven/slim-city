@@ -27,6 +27,9 @@ final class CitySceneController {
     private let data: GameData
     /// Terrain entities per cell, so details can hide under buildings.
     private var terrainCells: [GridPosition: TerrainLayer.Cell] = [:]
+    private var terrainRoot = Entity()
+
+    private static let dockID = "dock"
 
     /// RealityKit's `OrthographicCameraComponent.scale` per unit of `CameraRig.scale`
     /// (the rig's value is the half-width of the view in world units).
@@ -152,6 +155,7 @@ final class CitySceneController {
         let terrain = TerrainLayer.build(map: map, mapper: mapper, material: TerrainLayer.placeholderMaterial, factory: factory)
         groundRoot.addChild(terrain.root)
         terrainCells = terrain.cells
+        terrainRoot = terrain.root
         groundRoot.addChild(EdgeMarker.build(bounds: bounds, mapper: mapper))
     }
 
@@ -179,6 +183,17 @@ final class CitySceneController {
             if def.id == RoadShape.roadID { roadCells.formUnion(cells) }
         }
         TerrainLayer.update(terrainCells, covered: covered, roads: roadCells)
+        // Water under every placed dock and under the placement ghost of one (R5.4).
+        var dockCells = Set<GridPosition>()
+        for b in viewModel.state.buildings {
+            guard let def = viewModel.definition(of: b), def.id == Self.dockID else { continue }
+            dockCells.formUnion(Grid.cells(def.footprint, anchor: b.anchor, rotation: b.rotation))
+        }
+        if let p = viewModel.preview, p.definitionID == Self.dockID,
+           let def = viewModel.data.catalog.definition(for: p.definitionID) {
+            dockCells.formUnion(Grid.cells(def.footprint, anchor: p.anchor, rotation: p.rotation))
+        }
+        TerrainLayer.setWaterOverride(dockCells, cells: &terrainCells, root: terrainRoot, mapper: mapper)
         for placed in viewModel.state.buildings {
             guard let definition = viewModel.definition(of: placed) else { continue }
             if definition.id == RoadShape.roadID {
