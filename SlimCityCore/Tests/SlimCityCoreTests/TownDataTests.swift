@@ -62,6 +62,15 @@ struct TownDataTests {
         expect(.invalidMissionTargets(kind: "patrol")) { j in editKind("patrol", &j) { $0["targets"] = [1000, 1000, 7500] } }
     }
 
+    @Test("fewer than three mission kinds fails")
+    func fewKinds() {
+        expect(.tooFewMissionKinds(2)) { j in
+            var missions = j["missions"] as! [String: Any]
+            missions["kinds"] = Array((missions["kinds"] as! [[String: Any]]).prefix(2))
+            j["missions"] = missions
+        }
+    }
+
     @Test("a reward resource must exist")
     func rewardResource() {
         expect(.unknownMissionResource(kind: "courier", resource: "mana")) { j in

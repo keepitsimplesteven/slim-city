@@ -113,6 +113,7 @@ extension GameData {
 
     /// R12: the town building blocks. An absent (empty) block is skipped.
     private func validateTown() throws {
+        if missions != .empty, missions.kinds.count < 3 { throw GameDataError.tooFewMissionKinds(missions.kinds.count) }
         for kind in missions.kinds {
             let t = kind.targets
             if t.count != 3 || !(t[0] < t[1] && t[1] < t[2]) {
