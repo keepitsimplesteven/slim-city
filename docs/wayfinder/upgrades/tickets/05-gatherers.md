@@ -2,7 +2,7 @@
 type: grilling
 status: open
 blocked-by: []
-claimed:
+claimed: kiss-agent
 ---
 
 # Farm, Lumber mill, Quarry
