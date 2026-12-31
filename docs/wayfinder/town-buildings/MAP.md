@@ -4,7 +4,7 @@ Label: `wayfinder:map`. Tracker: local markdown. Tickets are files in `tickets/`
 
 ## Destination
 
-A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming soon" stubs (Marketplace, Mission board) into real features and adds a new Dock building with offline, simulated trade partners. Reached when no open ticket remains and the fog is cleared or ruled out.
+A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming soon" stubs (Marketplace, Mission board) into real features and adds a new Dock building with offline, simulated trade partners. Reached when no open ticket remains and the fog is cleared or ruled out. Reached on 2026-12-30. The spec is in `.kiro/specs/town-buildings/`.
 
 ## Notes
 
@@ -40,6 +40,17 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming 
 
 ## Not yet specified
 
+(Empty. The remaining fog was ruled out of scope by the owner on 2026-12-30.)
+
+## Out of scope
+
+- Upgrades for the Marketplace (a better rate) and the Dock (better shares, longer terms, auto-renew, more contracts). The owner will sort them out in a future map. Hooks stay in data.
+- Real servers, accounts, and real players.
+- Trading with gold or stock on the Dock. Only new earnings are shared.
+- Selling resources back for gold on the Marketplace.
+
+Ruled out of scope with the fog (owner decision, 2026-12-30). None of these is on the route to the spec:
+
 - City decline and counter behavior, and negotiation depth. Only matters for real players, which are out of scope.
 - Tuning of how often cities send offers, and what they ask for.
 - The real-server flow for the pending state of a contract. The interface is ready for it. The server is out of scope.
@@ -50,11 +61,4 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming 
 - Dock upgrades or levels (more partners, bigger shares). Not charted until the base trade works.
 - Mission streaks, rare missions, a mission reroll. Hangs on play tests.
 - How a real server would replace the fake partners. The partner source must sit behind an interface, but the server itself is out of scope.
-- Art for the Dock (Kenney pieces). Follows the MVP art plan.
-
-## Out of scope
-
-- Upgrades for the Marketplace (a better rate) and the Dock (better shares, longer terms, auto-renew, more contracts). The owner will sort them out in a future map. Hooks stay in data.
-- Real servers, accounts, and real players.
-- Trading with gold or stock on the Dock. Only new earnings are shared.
-- Selling resources back for gold on the Marketplace.
+- Art for the Dock. The pier model already exists (`dock.usdz`).
