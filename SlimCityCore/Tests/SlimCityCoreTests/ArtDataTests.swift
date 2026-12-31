@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Art data (R25, task 6.5)")
 struct ArtDataTests {
-    private let artBuildings = ["hall", "house", "farm", "mill", "quarry", "carpenter", "board", "market", "bank"]
+    private let artBuildings = ["hall", "house", "farm", "mill", "quarry", "carpenter", "board", "dock", "market", "bank"]
 
     private func bundledJSON() throws -> [String: Any] {
         let url = try #require(Bundle.module.url(forResource: "game-data", withExtension: "json"))

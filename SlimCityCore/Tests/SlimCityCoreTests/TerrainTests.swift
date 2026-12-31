@@ -180,9 +180,15 @@ struct TerrainTests {
         #expect(bank.terrainBonus == nil)
     }
 
-    @Test("no building stands on water yet")
-    func noWaterBuildings() {
-        for def in data.buildings { #expect(!def.allowedTerrain.contains(.water), "\(def.id)") }
+    @Test("only the Dock may stand on water, and only with half its footprint in it (R5.2)")
+    func onlyDockOnWater() throws {
+        for def in data.buildings where def.id != "dock" { #expect(!def.allowedTerrain.contains(.water), "\(def.id)") }
+        let dock = try #require(data.catalog.definition(for: "dock"))
+        #expect(dock.allowedTerrain == [.water, .plains])
+        #expect(dock.terrainRequired == TerrainShare(terrain: .water, atLeast: Decimal(string: "0.5")!))
+        #expect(dock.footprint == Footprint(w: 2, h: 3))
+        #expect(dock.unlockLevel == 3 && dock.featureId == "dock" && dock.workerCapacity == 0)
+        #expect(dock.baseCost == ResourceBundle(wood: 60, stone: 12, gold: 90))
     }
 
     @Test("the road: 1x1, plains, instant, 3 wood at 1.1x, unlocks at Hall level 2")

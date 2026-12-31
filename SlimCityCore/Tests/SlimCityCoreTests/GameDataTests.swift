@@ -108,7 +108,7 @@ struct GameDataTests {
     @Test("ten buildings, with the sim ids and records, then the road")
     func tenBuildings() throws {
         let ids = try GameData.load().buildings.map(\.id)
-        #expect(ids == ["hall", "house", "farm", "mill", "quarry", "carpenter", "board", "market", "bank", "records", "road"])
+        #expect(ids == ["hall", "house", "farm", "mill", "quarry", "carpenter", "board", "dock", "market", "bank", "records", "road"])
     }
 
     @Test("sim numbers carried over")
@@ -144,7 +144,7 @@ struct GameDataTests {
         let c = try GameData.load().catalog
         let levels = Dictionary(uniqueKeysWithValues: c.definitions.map { ($0.id, $0.unlockLevel) })
         #expect(levels == ["hall": 1, "house": 1, "farm": 1, "mill": 2, "quarry": 2, "carpenter": 2,
-                           "board": 3, "market": 4, "bank": 4, "records": 5, "road": 2])
+                           "board": 3, "dock": 3, "market": 4, "bank": 4, "records": 5, "road": 2])
     }
 
     @Test("Bank, Workshop and Records are 2x2 placeholders")
