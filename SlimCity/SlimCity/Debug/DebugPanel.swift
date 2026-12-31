@@ -10,47 +10,39 @@ struct DebugPanel: View {
     let container: AppContainer?
 
     @Environment(\.dismiss) private var dismiss
-    @State private var picked: Set<ResourceType> = Set(ResourceType.allCases)
-    @State private var customAmount = 50
+    @State private var picked: Set<ResourceType> = []
+    @State private var speedIndex = DebugPanel.speedIndex(for: BuildSpeed.scale)
     @State private var showResetConfirm = false
     @State private var status = ""
     @State private var instantBuild = false
-    @State private var offsetHours = Int(DebugTimeOffset.seconds / 3600)
-
+    
     var body: some View {
         NavigationStack {
             Form {
                 Section("Add resource") {
                     chips
                     HStack(spacing: 8) {
-                        ForEach([10, 100, 500], id: \.self) { n in
+                        ForEach([10, 100, 1000], id: \.self) { n in
                             Button("+\(n)") { add(n) }
                                 .buttonStyle(.borderedProminent)
                                 .frame(maxWidth: .infinity)
                         }
                     }
                     .disabled(picked.isEmpty)
-                    Stepper("Custom: \(customAmount)", value: $customAmount, in: 1...10_000, step: 10)
-                    Button("Add \(customAmount) to each picked") { add(customAmount) }
-                        .disabled(picked.isEmpty)
                     Text("The quick buttons add at once to every picked resource.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("Time") {
-                    Button("Fast forward 1 hour") {
-                        Task {
-                            await container?.debugFastForward(hours: 1)
-                            offsetHours = Int(DebugTimeOffset.seconds / 3600)
-                            status = "Moved the game clock forward 1 hour and synced."
-                        }
-                    }
-                    .disabled(container == nil)
+                Section("Build speed") {
+                    Slider(value: Binding(
+                        get: { Double(speedIndex) },
+                        set: { speedIndex = Int($0.rounded()); container?.debugSetBuildSpeed(Self.speeds[speedIndex]) }),
+                           in: 0...Double(Self.speeds.count - 1), step: 1)
+                    Text("Workers build at \(Self.label(Self.speeds[speedIndex])) normal speed.")
+                        .font(.footnote)
+                    Text("Only changes how fast workers pull stock onto builds. The clock, the log and earning are not touched. Kept across launches.")
+                        .font(.footnote).foregroundStyle(.secondary)
                     Button("Sync now") { Task { await container?.syncNow(); status = "Synced." } }
                         .disabled(container == nil)
-                    Text("Game clock is \(offsetHours) h ahead of the real clock.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    Text("Only forward. The offset is kept across launches and cleared by Reset all, so the log never sees time go backwards.")
-                        .font(.footnote).foregroundStyle(.secondary)
                     if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
                 }
                 Section("Construction (R9)") {
@@ -72,14 +64,14 @@ struct DebugPanel: View {
                         .confirmationDialog("Reset the city?", isPresented: $showResetConfirm, titleVisibility: .visible) {
                             Button("Reset everything", role: .destructive) {
                                 container?.debugResetFeed()
-                                container?.debugResetTime()
-                                offsetHours = 0
+                                container?.debugSetBuildSpeed(1)
+                                speedIndex = Self.speedIndex(for: 1)
                                 viewModel.debugReset()
                                 viewModel.beginPlacement(GameData.hallID)
                             }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            Text("Wipes the city, the log, paid progress, seen hints and the clock offset. This can't be undone.")
+                            Text("Wipes the city, the log, paid progress, seen hints and the build speed. This can't be undone.")
                         }
                 }
             }
@@ -107,6 +99,15 @@ struct DebugPanel: View {
             }
         }
     }
+
+    static let speeds: [Double] = [0.25, 0.5, 1, 2, 5, 10, 50, 100, 500]
+
+    static func speedIndex(for scale: Decimal) -> Int {
+        let v = NSDecimalNumber(decimal: scale).doubleValue
+        return speeds.enumerated().min { abs($0.element - v) < abs($1.element - v) }?.offset ?? 2
+    }
+
+    static func label(_ v: Double) -> String { v < 1 ? String(format: "%.2gx", v) : "\(Int(v))x" }
 
     private func add(_ amount: Int) {
         for type in ResourceType.allCases where picked.contains(type) {

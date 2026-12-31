@@ -42,7 +42,7 @@ final class AppContainer {
 
     init() {
         #if DEBUG
-        Self.debugLoadTimeOffset()
+        Self.debugLoadBuildSpeed()
         #endif
         // A bad bundled data file is a build mistake the Core tests catch.
         let data = (try? GameData.load()) ?? { fatalError("game-data.json is invalid") }()
@@ -188,26 +188,19 @@ final class AppContainer {
 
     func debugResetFeed() { fakeFeed.clear() }
 
-    private static let timeOffsetKey = "slimcity.debug.timeOffsetSeconds"
+    private static let buildSpeedKey = "slimcity.debug.buildSpeed"
 
-    /// Loads the saved fast-forward offset. Called once at launch, before any clock is read.
-    static func debugLoadTimeOffset() {
-        DebugTimeOffset.seconds = max(0, UserDefaults.standard.double(forKey: timeOffsetKey))
+    /// Loads the saved build speed scale. Called once at launch.
+    static func debugLoadBuildSpeed() {
+        let saved = UserDefaults.standard.double(forKey: buildSpeedKey)
+        BuildSpeed.scale = saved > 0 ? Decimal(saved) : 1
+        UserDefaults.standard.removeObject(forKey: "slimcity.debug.timeOffsetSeconds")   // an earlier build kept one
     }
 
-    /// Moves the game clock forward, keeps it across launches, then syncs so
-    /// builds, workers, food and contracts catch up. Forward only.
-    func debugFastForward(hours: Int) async {
-        guard hours > 0 else { return }
-        DebugTimeOffset.seconds += Double(hours) * 3600
-        UserDefaults.standard.set(DebugTimeOffset.seconds, forKey: Self.timeOffsetKey)
-        await syncNow()
-    }
-
-    /// Clears the offset. Only "Reset all" calls this, because it also wipes the log.
-    func debugResetTime() {
-        DebugTimeOffset.seconds = 0
-        UserDefaults.standard.removeObject(forKey: Self.timeOffsetKey)
+    /// Sets how fast workers build, and keeps it across launches.
+    func debugSetBuildSpeed(_ scale: Double) {
+        BuildSpeed.scale = Decimal(scale)
+        UserDefaults.standard.set(scale, forKey: Self.buildSpeedKey)
     }
 
     /// Task 6.6: 30 staged buildings on the real display, measured for 10 seconds.

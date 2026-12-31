@@ -87,7 +87,7 @@ public enum ConstructionReplay {
         }
         func perDay(_ i: Int, _ r: ResourceType) -> Decimal {
             guard let s = cur.buildings[i].scaffold else { return 0 }
-            return (data.construction.pullPerDay[r.rawValue] ?? 0) * EarningEngine.curve(workers: s.workers, data: data)
+            return (data.construction.pullPerDay[r.rawValue] ?? 0) * EarningEngine.curve(workers: s.workers, data: data) * BuildSpeed.scale
         }
         func markReady(at time: Decimal) {
             for i in openIndices() {
