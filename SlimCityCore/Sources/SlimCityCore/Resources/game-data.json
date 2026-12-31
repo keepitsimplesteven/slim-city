@@ -1290,6 +1290,7 @@
     },
     {
       "id": "board",
+      "maxPerCity": 1,
       "displayName": "Mission board",
       "modelName": "board",
       "footprint": {
@@ -1366,6 +1367,7 @@
     },
     {
       "id": "dock",
+      "maxPerCity": 1,
       "displayName": "Dock",
       "modelName": "dock",
       "footprint": {
@@ -1527,6 +1529,7 @@
     },
     {
       "id": "market",
+      "maxPerCity": 1,
       "displayName": "Marketplace",
       "modelName": "market",
       "footprint": {
