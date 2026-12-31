@@ -101,7 +101,7 @@ struct GameDataTests {
     @Test("the bundled file loads and passes every check")
     func bundledLoads() throws {
         let data = try GameData.load()
-        #expect(data.schemaVersion == 3)
+        #expect(data.schemaVersion == 4)
         #expect(data.hallMaxLevel == 5)
     }
 

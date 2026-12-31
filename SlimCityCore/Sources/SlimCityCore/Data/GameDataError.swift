@@ -53,4 +53,18 @@ public enum GameDataError: Error, Equatable, Sendable {
     case unknownConnectionRoot(String)
     /// No spot in the start grid can hold the Hall on plains (R9.3).
     case hallHasNoPlainsSpot
+    /// A mission kind's targets are not three increasing numbers (R12.1).
+    case invalidMissionTargets(kind: String)
+    /// A mission kind's reward resource is not a resource.
+    case unknownMissionResource(kind: String, resource: String)
+    /// A mission kind's `rewardBase` is at or below 0.
+    case invalidRewardBase(kind: String)
+    /// A city profile misses a tradable resource, or has a value below 0.
+    case invalidCityProfile(city: String)
+    /// `dock.terms` is not three terms increasing in hours and share.
+    case invalidTerms
+    /// `dock.negotiationSlots` is below 1.
+    case invalidNegotiationSlots(Int)
+    /// `marketplace.exchangeRate` is at or below 0.
+    case invalidExchangeRate(Decimal)
 }

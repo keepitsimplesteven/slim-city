@@ -108,6 +108,39 @@ extension GameData {
         for name in Self.requiredHooks.sorted() where hooks[name] == nil {
             throw GameDataError.missingHook(name)
         }
+        try validateTown()
+    }
+
+    /// R12: the town building blocks. An absent (empty) block is skipped.
+    private func validateTown() throws {
+        for kind in missions.kinds {
+            let t = kind.targets
+            if t.count != 3 || !(t[0] < t[1] && t[1] < t[2]) {
+                throw GameDataError.invalidMissionTargets(kind: kind.id)
+            }
+            if ResourceType(rawValue: kind.resource) == nil {
+                throw GameDataError.unknownMissionResource(kind: kind.id, resource: kind.resource)
+            }
+            if kind.rewardBase <= 0 { throw GameDataError.invalidRewardBase(kind: kind.id) }
+        }
+        if marketplace != .empty, marketplace.exchangeRate <= 0 {
+            throw GameDataError.invalidExchangeRate(marketplace.exchangeRate)
+        }
+        if dock != .empty {
+            if dock.negotiationSlots < 1 { throw GameDataError.invalidNegotiationSlots(dock.negotiationSlots) }
+            let terms = dock.terms
+            if terms.count != 3
+                || !(terms[0].hours < terms[1].hours && terms[1].hours < terms[2].hours)
+                || !(terms[0].share < terms[1].share && terms[1].share < terms[2].share)
+            {
+                throw GameDataError.invalidTerms
+            }
+            for city in dock.cities {
+                let ok = dock.tradable.allSatisfy { (city.profile[$0] ?? -1) >= 0 }
+                    && city.profile.values.allSatisfy { $0 >= 0 }
+                if !ok { throw GameDataError.invalidCityProfile(city: city.id) }
+            }
+        }
     }
 
     /// R1 and R9: the map is as large as the grid at the top Hall level, uses only
