@@ -623,3 +623,14 @@ Slice a (`town/a-data`).
 8. **`SeededRandom.unit()`** returns a `Decimal` of the top 53 bits over 2^53, as designed. `int(in:)` uses modulo; the bias is under 2^-50 for the ranges used.
 9. **`FeatureStore` lives in the app target** (`SlimCity/SlimCity/ViewModel/FeatureStore.swift`) and is symlinked into `SlimCityAppLogic`, like the other pure app-layer files. It is `internal`, so no public API changed. The Xcode project uses synchronized folders, so no project edit was needed.
 10. **Schema version 4** wipes playtest saves through `wipeIfSchemaChanged`, as the spec allows. Two tests that pinned `schemaVersion == 3` now pin 4.
+
+Slice b (`town/b-marketplace`).
+
+11. **Buy order of checks.** `Marketplace.buy` throws `notSellable` (resource not in `marketplace.sells`), then `noAmount` (`n <= 0`), then `notEnoughGold`. Gold is excluded by data, not by code.
+12. **Cost rounds once.** `goldCost` rounds up the whole amount (`n x rate x goldBase / base_r`), not per unit. Three wood cost 50, not 51.
+13. **`MarketLog` takes `now` from the caller.** `append` drops entries older than `StateLog.cutoff(now:retentionDays:)`. `boughtToday` uses `Calendar.isDate(_:inSameDayAs:)`, so it follows the phone's local day like the rings.
+14. **`CityViewModel.setWallet(_:)`** is a new internal method: it sets the stockpile and saves the city. `MarketplaceModel` uses it so the buy shows to workers at once (R2.5). No log entry is written to the state log, since a buy is not a construction change.
+15. **`MarketplaceModel` lives in the app target** (`SlimCity/SlimCity/ViewModel/MarketplaceModel.swift`, symlinked into `SlimCityAppLogic`). It takes the `CityViewModel`, an optional `PersistenceController`, a `Clock` and a `Calendar`. The count starts at 1, has a floor of 0 and no top (a buy cap is out of scope).
+16. **Save order.** City first (`setWallet`), then the `marketplace` record. Save failures are ignored with `try?`, like the rest of `CityViewModel`.
+17. **Registry.** Slice b adds only `marketplace` to `FeatureRegistry.registered`. `missionBoard` joins in slice c to d, `dock` in task 7.1. Until the view slice (7.3) the Marketplace sheet shows the open card and no "Coming soon" line, and has no screen yet.
+18. **Existing test changed.** `UISlotsTests` pinned `FeatureRegistry.registered.isEmpty`. It now pins `["marketplace"]` and checks that an open `market` building is `.open` while an open `board` is still `.stub`.
