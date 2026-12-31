@@ -29,12 +29,12 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming 
 - [Mission board screen](tickets/05-mission-board-ui.md): variant A, three stacked cards (easy, medium, hard) with progress bar, reward and a Collect button. States: in progress, done, collected. No Collect all in V1.
 - [Dock partners](tickets/06-dock-partners.md): four fake cities with skill profiles, a seeded daily wobble, a day total, behind a `PartnerSource` interface. What you get arrives as a shipment at midnight. All four open, one trade at a time.
 - [Dock trade rule](tickets/07-dock-trade-rule.md): a contract of 24, 48 or 72 hours at 25, 30 or 35%, starting when signed. Your own earnings are never touched. You get the share of what the city earned inside the window, paid as a lump when the term ends. Pending holds the payout. Cancel early pays nothing. Fake cities use a 06:00 to 22:00 curve.
+- [Dock screen](tickets/08-dock-ui.md): city list when there is no contract. An offer is three rows (I need, I offer, For), with no amounts. The city accepts, declines or counters until both agree or someone cancels. Then a contract screen with a route, progress and a log.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [08 Dock screen](tickets/08-dock-ui.md) | prototype | none |
 | [10 Dock negotiation rules](tickets/10-dock-negotiation.md) | grilling | none |
 | [09 Catalog entries and unlocks](tickets/09-catalog-and-unlocks.md) | grilling | none |
 
