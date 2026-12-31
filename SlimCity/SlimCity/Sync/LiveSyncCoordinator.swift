@@ -72,13 +72,16 @@ public struct SyncReport: Equatable, Sendable {
     /// End time of the newest Health sample this read returned, nil when it returned none.
     /// This is how fresh Health's data is; `at` is only when the phone asked.
     public let newestSampleAt: Date?
+    /// What the Dock wants the player told: a city offer, a contract that ended or is pending (R11).
+    public let dockNotices: [DockNotice]
 
     public init(
         state: CityState, paid: PaidProgress, food: FoodState, foodReport: FoodReport, result: SyncResult,
         readyIDs: [UUID] = [], log: StateLog, at: Date, collected: CollectedPayload, rolledOver: Bool = false,
         overnight: OvernightReport? = nil, todayRings: TodayRings? = nil, lastPullAt: Date? = nil,
-        lastOpenedDay: DayKey? = nil, newestSampleAt: Date? = nil
+        lastOpenedDay: DayKey? = nil, newestSampleAt: Date? = nil, dockNotices: [DockNotice] = []
     ) {
+        self.dockNotices = dockNotices
         self.newestSampleAt = newestSampleAt
         self.state = state
         self.paid = paid
@@ -123,6 +126,9 @@ public final class LiveSyncCoordinator {
     private let calendar: Calendar
     /// `.instant` is the debug build mode (R9). The app sets it from its debug setting.
     public var mode: ConstructionMode = .timed
+    /// Runs after the replay with this sync's events: contracts record, settle and pay into the
+    /// wallet before the city is saved (R7.14). Nil until the Dock is wired in.
+    public var dock: DockService?
 
     public init(
         provider: any HealthDataProviding, store: PersistenceController, data: GameData,
@@ -177,15 +183,20 @@ public final class LiveSyncCoordinator {
         let replay = ConstructionReplay.run(
             city.state, events: result.events, food: foodStart, from: from, to: now, data: data, mode: mode)
 
+        // The Dock sees the replayed city and may pay a settled contract into its wallet (R7.9).
+        var replayedState = replay.state
+        let docked = dock?.afterSync(events: result.events, now: now, state: &replayedState) ?? DockSyncResult()
+
         let today = DayKey(date: now, calendar: calendar)
         let rolledOver = city.lastSyncAt != nil && city.lastOpenedDay != today
-        let overnight = rolledOver ? OvernightReport.make(events: result.events, replay: replay) : nil
+        let overnight = rolledOver
+            ? OvernightReport.make(events: result.events, replay: replay, contracts: docked.settled) : nil
         let rings = Self.todayRings(prepared.readings, today: today, now: now) ?? city.todayRings.flatMap { $0.day == today ? $0 : nil }
 
         // Log the replay's changes at their own times, then save city, paid progress and trim the log.
         for change in replay.changes { try store.appendLog(change) }
         let sinceLast = city.lastSyncAt.map { now.timeIntervalSince($0) }
-        city.state = replay.state
+        city.state = replayedState
         city.lastSyncAt = now
         city.food = replay.food
         city.lastPullAt = replay.lastPullAt
@@ -208,19 +219,20 @@ public final class LiveSyncCoordinator {
             default: break
             }
         }
-        let gains = replay.state.buildings.compactMap { b -> ScaffoldGain? in
+        let gains = replayedState.buildings.compactMap { b -> ScaffoldGain? in
             guard earned[b.id] != nil || pulled[b.id] != nil else { return nil }
             return ScaffoldGain(id: b.id, earned: earned[b.id] ?? .zero, pulled: pulled[b.id] ?? .zero)
         }
 
         return SyncReport(
-            state: replay.state, paid: result.paid, food: replay.food, foodReport: replay.foodReport, result: result,
+            state: replayedState, paid: result.paid, food: replay.food, foodReport: replay.foodReport, result: result,
             readyIDs: readyIDs, log: kept, at: now,
             collected: CollectedPayload(
                 gained: result.payout, foodEaten: replay.foodReport.eaten, capReached: result.capReached,
                 sinceLast: sinceLast, scaffoldGains: gains, toStockpile: replay.earnedToStock),
             rolledOver: rolledOver, overnight: overnight, todayRings: rings, lastPullAt: replay.lastPullAt,
-            lastOpenedDay: today, newestSampleAt: days.flatMap(\.samples).map(\.end).max())
+            lastOpenedDay: today, newestSampleAt: days.flatMap(\.samples).map(\.end).max(),
+            dockNotices: docked.notices)
     }
 
     /// Today's move, exercise and stand fractions (total / goal) from the readings
