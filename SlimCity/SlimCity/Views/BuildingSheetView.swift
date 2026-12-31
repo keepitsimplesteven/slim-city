@@ -13,7 +13,7 @@ struct BuildingSheetView: View {
     @State private var showUpgrades = false
 
     var body: some View {
-        if let b = viewModel.state.building(id), let def = viewModel.definition(of: b) {
+        if let b = viewModel.displayState.building(id), let def = viewModel.definition(of: b) {
             let model = viewModel.sheetModel(for: b)
             ScrollViewReader { proxy in
                 ScrollView {

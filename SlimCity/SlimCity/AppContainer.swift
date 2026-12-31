@@ -27,7 +27,44 @@ final class AppContainer {
     private let calendar = Calendar.current
 
     /// False while the app is in the background, so a background wake may notify.
-    var appIsActive = false   // true once the app is in the foreground; a background wake leaves it false
+    var appIsActive = false {  // true once the app is in the foreground; a background wake leaves it false
+        didSet { if appIsActive != oldValue { updateLiveTick() } }
+    }
+
+    // MARK: Live progress
+    private var liveTickTask: Task<Void, Never>?
+    private var lastFinishSyncAt: Date?
+    private static let liveTickSeconds = 2.0
+    /// A projected finish asks for a real sync, at most this often.
+    private static let finishSyncGapSeconds: TimeInterval = 30
+
+    /// The 2 second timer runs only while the app is active.
+    private func updateLiveTick() {
+        if appIsActive {
+            guard liveTickTask == nil else { return }
+            liveTickTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(Self.liveTickSeconds))
+                    guard !Task.isCancelled else { return }
+                    self?.liveTick()
+                }
+            }
+        } else {
+            liveTickTask?.cancel()
+            liveTickTask = nil
+            cityViewModel.clearProjection()
+        }
+    }
+
+    /// Display-only. Skips while a sync runs; a projected finish triggers a real sync, throttled.
+    private func liveTick() {
+        guard !syncing else { return }
+        guard cityViewModel.tickProjection() else { return }
+        let now = Date()
+        if let last = lastFinishSyncAt, now.timeIntervalSince(last) < Self.finishSyncGapSeconds { return }
+        lastFinishSyncAt = now
+        Task { await syncNow() }
+    }
 
     #if DEBUG
     /// The fake Health feed for DEBUG builds (R17.4).
