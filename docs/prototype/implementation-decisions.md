@@ -644,3 +644,17 @@ Slice c (`town/c-missions-core`).
 23. **Roll shape.** `roll` removes Reflection (any kind with metric `mindfulMinutes`) when unavailable, shuffles the rest with `SeededRandom`, and takes the first three. The order is the tier order. With fewer than three kinds in data it returns fewer; `validate()` does not check the kind count.
 24. **Rounding.** Reward rounds with `NSDecimalRound(.plain)`, which is half up for positive numbers (62.5 gives 63).
 25. **Pruning.** `MissionRecord.pruned(now:retentionDays:calendar:)` keeps days on or after the day of `StateLog.cutoff`. A key that does not parse is dropped. `keepingOnly(day:)` is the board-delete rewrite (R3.12); wiring it into delete is task 4.4.
+
+Slice d (`town/d-missions-health`).
+
+26. **Validation.** `GameData.validate()` throws `GameDataError.tooFewMissionKinds(count)` when a present `missions` block lists fewer than three kinds. An absent block is still skipped. It does not check that three kinds remain after Reflection drops out; the bundled data has four.
+27. **Multiplier call.** `EarningEngine.breakdown(type, in: city.state, data: city.data)` (the call `resourcePopover` uses) gives `workerMultiplier x connectedMultiplier x otherMultiplier`, read each time the cards or Collect are built. With no producer the parts are 1.
+28. **Board built.** `MissionBoardModel.isBuilt` is true when a building with `featureId` `missionBoard` has status `.open`. Without one, `cards` is empty, `emptyText` shows and `refresh()` reads nothing (R3.4).
+29. **Failed reads.** A failed totals read gives zero totals and `readFailed`; the next `refresh()` retries. A failed Mindful read keeps Reflection in (design 4.2). `done` flags already saved stay.
+30. **Hours left.** "N h left" (rounded up), and "N min left" in the last hour. Distance shows as miles with one decimal, steps and minutes as whole numbers.
+31. **Strings.** The empty, all-done, multipliers, Reflection-note and read-failed lines are constants on `MissionBoardModel`, not data.
+32. **Refresh wiring.** The model has `refresh()`. Calling it at each sync and when the board opens, and creating the model with a real `HealthKitMissionProvider`, comes with the screen (slice g). Slice d adds no `AppContainer` change.
+33. **Delete.** `CityViewModel.eraseFeature` rewrites the `missionBoard` record to today's flags (`keepingOnly`), or deletes it when nothing is left for today. Other features still call `deleteFeature`.
+34. **Registry.** `missionBoard` joins `FeatureRegistry.registered`. `UISlotsTests` now expects an open `board` to be `.open`, not `.stub`. Like the Marketplace, the open board has no screen until slice g.
+35. **Spec gap, read types.** Design 4.2 says steps and workouts are already authorized. `distanceWalkingRunning` was not, and the per-workout distance query needs it. It joins `mindfulSession` in `HealthKitService.readTypes`. Side effect: an install that was asked before sees the first-run style ask once more on the next foreground, because the read set changed.
+36. **Typed-in filter.** `HealthKitMissionProvider` takes `skipTypedIn` (the `typedInFilter` hook value). It excludes objects whose `HKMetadataKeyWasUserEntered` is true with a NOT predicate, so an object without the key counts. Not checked on a device.
