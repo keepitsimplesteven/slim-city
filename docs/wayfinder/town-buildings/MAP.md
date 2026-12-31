@@ -35,6 +35,7 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming 
 | Ticket | Type | Blocked by |
 |---|---|---|
 | [08 Dock screen](tickets/08-dock-ui.md) | prototype | none |
+| [10 Dock negotiation rules](tickets/10-dock-negotiation.md) | grilling | none |
 | [09 Catalog entries and unlocks](tickets/09-catalog-and-unlocks.md) | grilling | none |
 
 ## Not yet specified

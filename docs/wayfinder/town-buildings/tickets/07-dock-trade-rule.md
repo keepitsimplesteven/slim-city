@@ -43,3 +43,7 @@ Grilling round 1, then the owner proposed contracts (round 2). Contracts replace
 - Deleting the Dock ends the contract and erases its data. A payout not yet made is lost.
 
 **Known gap.** The term runs on the phone clock (MVP ticket 04). Moving the clock forward could cut a term short. Server time fixes it later.
+
+## Amendment (from ticket 08)
+
+A contract is now reached by negotiation, not by the city agreeing on the spot. See ticket 10. Everything else here stands: terms, shares, windows, payout, pending, cancel.
