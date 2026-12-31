@@ -411,10 +411,10 @@ struct BuildingSheetTests {
         #expect(vm.sheetModel(for: farm).kind == .scaffold)
         #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: 0, row: 0), status: .ready)).kind == .ready)
         #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .open)
-        #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "board", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .stub)
+        #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "board", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .open)
         #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "market", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .open)
         #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "board", anchor: GridPosition(column: 0, row: 0), status: .ready)).kind == .ready)
-        #expect(FeatureRegistry.registered == ["marketplace"])
+        #expect(FeatureRegistry.registered == ["marketplace", "missionBoard"])
     }
 
     @Test("an open building with an upgrade running uses the open body plus the upgrade part")

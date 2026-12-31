@@ -553,10 +553,27 @@ public final class CityViewModel {
         let before = state
         run { try ConstructionEngine.delete(id, in: before, data: self.data) }
         if lastError == nil {
-            if let featureId { try? store?.deleteFeature(featureId) }   // R10.8
+            if let featureId { eraseFeature(featureId) }   // R10.8
             endEdit()
         }
         deleteArmed = false
+    }
+
+    /// Erases a feature's record when its building is deleted. The Mission board keeps
+    /// today's flags, so a rebuild the same day cannot collect again (town R3.12).
+    private func eraseFeature(_ featureId: String) {
+        guard let store else { return }
+        if featureId == MissionBoardModel.featureId {
+            let features = FeatureStore(store)
+            if let record = try? features.load(featureId, as: MissionRecord.self) {
+                let kept = record.keepingOnly(day: todayKey)
+                if !kept.days.isEmpty {
+                    try? features.save(kept, featureId: featureId)
+                    return
+                }
+            }
+        }
+        try? store.deleteFeature(featureId)
     }
 
     // MARK: First run (R16)

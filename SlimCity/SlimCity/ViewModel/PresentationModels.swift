@@ -287,7 +287,7 @@ public struct SheetModel: Equatable, Sendable {
 /// Features that replace the stub sheet (R15.4, town R1.1). `missionBoard` and
 /// `dock` join as their slices land.
 public enum FeatureRegistry {
-    public static let registered: Set<String> = ["marketplace"]
+    public static let registered: Set<String> = ["marketplace", "missionBoard"]
     public static func isRegistered(_ featureId: String) -> Bool { registered.contains(featureId) }
 }
 
