@@ -21,3 +21,17 @@ q3: yes (Hall stays linear)
 q4: they're mostly done now, you can treat the spec as the starting point to build upgrades off of
 q5: yes (upgrades may touch terrain adds, connected effects, worker slots, house people)
 q6: yes (local markdown, branch docs/wayfinder-upgrades)
+
+## Ticket 01 grilling, round 1 answers (2026-12-31)
+
+q1: yes
+q2: yes
+q3: not necessarily, but I may change on this. Like in my example you could pick 3 extra axes for your 3 hotspots and have 6 workers there. I can see this being hard to balance so I may change that up
+q4: no, they should be deletable and refundable, the same as building. I envision the upgrade menu having blank + tiles when they're empty, and when something's upgraded it takes that slot. If you tap into that it either lets you upgrade or destroy it
+q5: yes, I think
+q6: yes
+q7: yes
+
+## Ticket 01 grilling, round 2 answers (2026-12-31)
+
+Yes to all, for 7, maybe hotspots can be locked behind town hall upgrades. Like for lumber you get the first one when it unlocks, then 1 at town hall 3, then 1 at town hall 5

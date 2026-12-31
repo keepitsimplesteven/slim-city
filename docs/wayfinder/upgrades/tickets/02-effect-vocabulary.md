@@ -1,7 +1,7 @@
 ---
 type: grilling
 status: open
-blocked-by: [01]
+blocked-by: []
 claimed:
 ---
 

@@ -22,28 +22,26 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) for the upgrade system,
 ## Decisions so far
 
 - Settled while charting (grilling round 1, see [NOTES.md](NOTES.md)): destination is a spec plus the full list. Hotspots are the one model. Hall stays linear. The town-buildings spec is the base. Upgrades may touch terrain adds, connected effects, worker slots and house people.
+- [Hotspot model](tickets/01-hotspot-model.md): fixed hotspots per building in data, each holds one choice, a choice is a ladder of steps. Same choice may repeat, with an optional `maxPerBuilding`. Empty hotspots are + tiles, filled ones offer Upgrade or Destroy. Destroy takes the whole choice and refunds it all. Hotspots may open at Hall levels. Old saves may reset.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [01 Hotspot model](tickets/01-hotspot-model.md) | grilling | none |
-| [02 Effect vocabulary](tickets/02-effect-vocabulary.md) | grilling | 01 |
-| [03 Cost and unlock curve](tickets/03-cost-and-unlock-curve.md) | grilling | 01, 02 |
-| [04 House and Carpenter](tickets/04-house-and-carpenter.md) | grilling | 01, 02 |
-| [05 Farm, Lumber mill, Quarry](tickets/05-gatherers.md) | grilling | 01, 02 |
-| [06 Bank](tickets/06-bank.md) | grilling | 01, 02 |
-| [07 Marketplace](tickets/07-marketplace.md) | grilling | 01, 02 |
-| [08 Mission board](tickets/08-mission-board.md) | grilling | 01, 02 |
-| [09 Dock](tickets/09-dock.md) | grilling | 01, 02 |
-| [10 Hall and Records](tickets/10-hall-and-records.md) | grilling | 01, 02 |
+| [02 Effect vocabulary](tickets/02-effect-vocabulary.md) | grilling | none |
+| [03 Cost and unlock curve](tickets/03-cost-and-unlock-curve.md) | grilling | 02 |
+| [04 House and Carpenter](tickets/04-house-and-carpenter.md) | grilling | 02 |
+| [05 Farm, Lumber mill, Quarry](tickets/05-gatherers.md) | grilling | 02 |
+| [06 Bank](tickets/06-bank.md) | grilling | 02 |
+| [07 Marketplace](tickets/07-marketplace.md) | grilling | 02 |
+| [08 Mission board](tickets/08-mission-board.md) | grilling | 02 |
+| [09 Dock](tickets/09-dock.md) | grilling | 02 |
+| [10 Hall and Records](tickets/10-hall-and-records.md) | grilling | 02 |
 | [11 Economy check](tickets/11-economy-check.md) | prototype | 03 to 10 |
 
 ## Not yet specified
 
 - Upgrade screen: how the player sees slots, choices, costs and what each does. Likely a prototype ticket once 01 closes. Slots only.
-- Save migration: what happens to `house.1`, `farm.1`, `mill.1`, `quarry.1` and `bank.1` already owned. Saves may reset, as in the terrain map. Hangs on 01.
-- Respec: whether a slot can be swapped or cleared, and what it refunds. Starts inside 01. May split out.
 - New building types that only exist as upgrade targets (for example ox carts, a storage hutch as its own tile). Hangs on 02.
 - Play-test tuning of all numbers.
 
