@@ -67,6 +67,8 @@ public enum GameDataError: Error, Equatable, Sendable {
     case invalidTerms
     /// `dock.negotiationSlots` is below 1.
     case invalidNegotiationSlots(Int)
+    /// No spot at the building's unlock level can hold a building that needs a terrain share (R5.5, R12).
+    case noTerrainShareSpot(building: String)
     /// `marketplace.exchangeRate` is at or below 0.
     case invalidExchangeRate(Decimal)
 }

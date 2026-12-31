@@ -93,6 +93,7 @@ extension GameData {
         }
 
         try validateTerrain(maxLevel: maxLevel)
+        try validateTerrainShareSpots()
 
         for badge in badges where !Self.knownBadgeIDs.contains(badge.id) {
             throw GameDataError.unknownBadge(badge.id)
@@ -167,6 +168,25 @@ extension GameData {
             }
         }
         if !fits { throw GameDataError.hallHasNoPlainsSpot }
+    }
+
+    /// R5.5, R12: a building that needs a terrain share (the Dock) has at least one
+    /// legal spot, in any turn, inside the grid at its unlock level.
+    private func validateTerrainShareSpots() throws {
+        for b in buildings where b.terrainRequired != nil {
+            let bounds = Grid.bounds(grid, hallLevel: b.unlockLevel)
+            let found = (bounds.minRow...bounds.maxRow).contains { row in
+                (bounds.minColumn...bounds.maxColumn).contains { column in
+                    (0..<4).contains { rotation in
+                        let anchor = GridPosition(column: column, row: row)
+                        let cells = Grid.cells(b.footprint, anchor: anchor, rotation: rotation)
+                        return Grid.isInside(cells, bounds)
+                            && (try? Placement.checkTerrain(b, cells: cells, data: self)) != nil
+                    }
+                }
+            }
+            if !found { throw GameDataError.noTerrainShareSpot(building: b.id) }
+        }
     }
 
     private func validateConstruction() throws {

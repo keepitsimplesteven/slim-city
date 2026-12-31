@@ -32,7 +32,7 @@ public enum Placement {
 
     /// Every footprint cell must be on terrain the building allows (R2.3). A
     /// building with no minimum overlap may stand wholly off its bonus terrain (R2.4).
-    private static func checkTerrain(
+    static func checkTerrain(
         _ definition: BuildingDefinition, cells: [GridPosition], data: GameData
     ) throws(PlacementError) {
         let map = data.terrainMap

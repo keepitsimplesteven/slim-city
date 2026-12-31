@@ -77,13 +77,15 @@ struct TerrainTests {
 
     @Test("one pool touching the edge passes")
     func waterOk() throws {
-        let rows = plains(setting: [(5, 17, "~"), (5, 16, "~"), (6, 16, "~")])
+        // The pool also gives the Dock a spot at Hall level 3 (R5.5), so the whole file validates.
+        let rows = plains(setting: [(5, 17, "~"), (5, 16, "~"), (6, 16, "~"), (9, 17, "~"), (9, 16, "~"), (9, 15, "~"), (9, 14, "~"), (8, 15, "~"), (10, 15, "~"), (8, 16, "~"), (7, 16, "~"), (7, 17, "~")])
         try map(rows).validate()
     }
 
     @Test("a map with no water passes")
     func noWater() throws {
-        try map(plains(setting: [])).validate()
+        // Only the water rule: with no water at all the Dock has no spot (R5.5), which `validate()` refuses.
+        try map(plains(setting: [])).terrainMap.validateWater()
     }
 
     @Test("two separate pools fail")
