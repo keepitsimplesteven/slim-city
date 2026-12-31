@@ -31,3 +31,7 @@ Grilling round 1, all accepted. Q4 is dropped and Q7 is changed by the owner. Qu
 - **What the city does with you.** The screen shows the city's share ("Ironhaven got 25 wood"). Nothing is saved for the city.
 - **Open cities.** All four are open once the Dock is built. One trade at a time. Switching is allowed. The list is shown plain for now.
 - **The server seam.** One small interface, `PartnerSource`. It lists partners and answers: what did this partner earn of this resource on this day? The fake one reads data and the seeded wobble. A real server replaces it later. Nothing else knows which one is used.
+
+## Amendment (from ticket 07)
+
+Ticket 07 brought back a time curve for the fake cities, because a contract window can start mid-day. A fake city spreads its day total evenly from 06:00 to 22:00 local. The interface `PartnerSource` now answers: what did this partner earn of this resource between time A and time B, and is it final or pending. The midnight shipment is gone; a contract pays when its term ends.

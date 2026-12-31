@@ -28,17 +28,19 @@ A Kiro spec (`requirements.md`, `design.md`, `tasks.md`) that turns two "coming 
 - [Marketplace swap rules](tickets/01-marketplace-rules.md): gold buys other resources at a flat 5:1 in ring terms, better with upgrades. No cap in V1. Lands in the stockpile at once, no multipliers, every buy logged for the exploit test.
 - [Mission board screen](tickets/05-mission-board-ui.md): variant A, three stacked cards (easy, medium, hard) with progress bar, reward and a Collect button. States: in progress, done, collected. No Collect all in V1.
 - [Dock partners](tickets/06-dock-partners.md): four fake cities with skill profiles, a seeded daily wobble, a day total, behind a `PartnerSource` interface. What you get arrives as a shipment at midnight. All four open, one trade at a time.
+- [Dock trade rule](tickets/07-dock-trade-rule.md): a contract of 24, 48 or 72 hours at 25, 30 or 35%, starting when signed. Your own earnings are never touched. You get the share of what the city earned inside the window, paid as a lump when the term ends. Pending holds the payout. Cancel early pays nothing. Fake cities use a 06:00 to 22:00 curve.
 
 ## Open tickets (index only; detail lives in each file)
 
 | Ticket | Type | Blocked by |
 |---|---|---|
-| [07 Dock trade rule](tickets/07-dock-trade-rule.md) | grilling | none |
-| [08 Dock screen](tickets/08-dock-ui.md) | prototype | 07 |
+| [08 Dock screen](tickets/08-dock-ui.md) | prototype | none |
 | [09 Catalog entries and unlocks](tickets/09-catalog-and-unlocks.md) | grilling | none |
 
 ## Not yet specified
 
+- Dock upgrades that change contracts: share per level, longer terms, auto-renew, more than one contract. Set the first ladder in ticket 09.
+- The real-server flow for the pending state of a contract. The interface is ready for it. The server is out of scope.
 - Dock partner filters: favorites, friends, random, close. Only a plain list for now.
 - A "Collect all" button on the Mission board. Nice to have, not V1.
 - A cap on Marketplace buying, perhaps 100% of your daily max per resource, to stop gold abuse. Not V1. Hangs on the exploit test.
