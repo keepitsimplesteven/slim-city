@@ -608,3 +608,18 @@ Slice f (`terrain/f-app-views`).
 34. **New message.** `PlacementError.terrain` reads "That cannot be built on this ground." Wording is the owner's to settle.
 35. **Badge icon.** The `link` badge icon maps to the system symbol `link`.
 36. **App build.** `xcodebuild` for the iOS Simulator (generic destination, no signing) succeeds on this slice, which also covers slices a to e in the app target. It compiles. Nothing was run.
+
+## Town buildings
+
+Slice a (`town/a-data`).
+
+1. **Optional blocks.** `GameData` is not hand-decoded today, so the `decodeIfPresent` the spec asks for needed an `init(from:)`. It sits in an extension of `GameData` so the memberwise initializer (used by the test helpers) stays. `missions`, `marketplace` and `dock` are `var`s that default to `.empty`.
+2. **Empty means skipped.** `validate()` skips a block equal to `.empty` (absent from the file). A block that is present is checked in full, so a present `dock` with no terms is rejected.
+3. **Error cases (R12).** `invalidMissionTargets(kind:)`, `unknownMissionResource(kind:resource:)`, `invalidRewardBase(kind:)`, `invalidCityProfile(city:)`, `invalidTerms`, `invalidNegotiationSlots(_:)`, `invalidExchangeRate(_:)`. The dock-spot rule is left for slice e (task 5.4).
+4. **City profile check.** A profile is invalid when a `dock.tradable` resource is missing or any value (gold included) is below 0.
+5. **Terms check.** Exactly three terms, with hours and share both strictly increasing.
+6. **Resource ids are strings in the rule types** (`MissionKindRule.resource`, `DockRules.tradable`, `CityRule.profile`), like `ConstructionRules.pullPerDay`. Later slices convert with `ResourceType(rawValue:)`; `validate()` guarantees mission resources convert.
+7. **Courier targets** are stored in meters as the design gives them (1609.344, 4828.032, 8046.72).
+8. **`SeededRandom.unit()`** returns a `Decimal` of the top 53 bits over 2^53, as designed. `int(in:)` uses modulo; the bias is under 2^-50 for the ranges used.
+9. **`FeatureStore` lives in the app target** (`SlimCity/SlimCity/ViewModel/FeatureStore.swift`) and is symlinked into `SlimCityAppLogic`, like the other pure app-layer files. It is `internal`, so no public API changed. The Xcode project uses synchronized folders, so no project edit was needed.
+10. **Schema version 4** wipes playtest saves through `wipeIfSchemaChanged`, as the spec allows. Two tests that pinned `schemaVersion == 3` now pin 4.
