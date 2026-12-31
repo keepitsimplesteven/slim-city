@@ -30,7 +30,7 @@ Total 689 passed. All three exit 0.
 | R1.1 | 2.3, 4.4, 7.1 | App `MarketplaceModelTests.registryAndDelete`, `MissionBoardModelTests.registered`, `UISlotsTests`; `PresentationModels.swift` FeatureRegistry | Dock registration: code only (`DockModelTests` use it); sheet routing is Xcode |
 | R1.2 | 1.4 | App `FeatureStoreTests`, `MarketplaceModelTests.deleteErases`, `MissionBoardModelTests.deleteKeepsToday`, `DockServiceTests.deleteErases` | |
 | R1.3 | 6.4 | App `DockServiceTests.scaffoldDock`, `notBuilt`; `MissionBoardModelTests.noBoard` | Marketplace: buildings only open the screen when `open`; code only |
-| R1.4 | none | **none** | **Gap, not enforced.** See "Gaps" 1 |
+| R1.4 | none | Core `OnePerCityTests` (slice i) | ✔ Fixed in slice i (`town-i.md`). Was a gap, see "Gaps" 1 |
 | R1.5 | 5.2 | Core `TownDataTests`, `DockPlacementTests.realDataValid` | |
 | R2.1 | 2.1 | Core `MarketplaceTests.goldNotSold`; App `sellable` | |
 | R2.2 | 2.1 | Core `MarketplaceTests.fixedPrice` | |
@@ -115,11 +115,11 @@ Total 689 passed. All three exit 0.
 
 ### Requirements with no test
 
-R1.4 (no code either). Code only, no automated test: R3.5, R3.10, R3.14, R4.1 to R4.3 (device only), R5.4 (simulator), R5.7, R6.4 (interface only), R9.6, R10.1, R10.2, R10.4, R10.5. R2.8, R4.4, R5.6, R7.15 need none.
+Code only, no automated test: R3.5, R3.10, R3.14, R4.1 to R4.3 (device only), R5.4 (simulator), R5.7, R6.4 (interface only), R9.6, R10.1, R10.2, R10.4, R10.5. R2.8, R4.4, R5.6, R7.15 need none.
 
 ### Gaps (not fixed)
 
-1. **R1.4 one of each building per city is not enforced.** `Placement.validate` has no per-building limit (only `hallLimit` for the Hall). A player can build two Docks, two Marketplaces, two Mission boards. What the services do with a second one was not checked. Fix needs a data flag (for example `maxPerCity`), a new `PlacementError`, a build-menu message and tests. That changes the placement code and its UI, so it is left for the owner to decide (recommend: add it, as its own small slice).
+1. **(Fixed in slice i, `town-i.md`.) R1.4 one of each building per city is not enforced.** `Placement.validate` has no per-building limit (only `hallLimit` for the Hall). A player can build two Docks, two Marketplaces, two Mission boards. What the services do with a second one was not checked. Fix needs a data flag (for example `maxPerCity`), a new `PlacementError`, a build-menu message and tests. That changes the placement code and its UI, so it is left for the owner to decide (recommend: add it, as its own small slice).
 2. **R3.14 "asked at first run, not later".** The read set also gained `distanceWalkingRunning` (decision 35), so an install that was asked before sees the Health ask once more. Not a bug; recorded in the spec now.
 3. **R9.6** says "behind the same router". The screens are drawn inside `BuildingSheetView` (decision 58), which the router opens. Same outcome; wording left.
 4. No automated test covers `HealthKitMissionProvider`, the typed-in filter, the `TerrainLayer` water override, notifications delivery or any SwiftUI view. All need Xcode, simulator or a device and were not run.

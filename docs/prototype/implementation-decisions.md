@@ -702,3 +702,9 @@ Slice g (`town/g-views`).
 Slice h (`town/h-verify`).
 
 68. **Docs only.** No code changed. The drift table, the real test counts, the deploy result and the play-test checklist are in `docs/prototype/town-h.md`. R4.1 now names `distanceWalkingRunning` as a new read (decision 35). R1.4 (one of each building) is not enforced in code and is listed as a gap, not fixed.
+
+Slice i (`town/i-one-per-city`).
+
+69. **`maxPerCity` on the building definition.** Optional `Int` in `game-data.json`, decoded with `decodeIfPresent`, default `nil` (no limit). Set to 1 on `board`, `market`, `dock`. The Hall keeps its own `hallLimit` rule (checks `hallLevel > 0`), unchanged.
+70. **New `PlacementError.limitReached`.** Thrown in `Placement.check` for a new placement only (`ignoring == nil`), so a move or turn of the only one still works. It counts every building of that definition in the city in any status, so a scaffold counts. Deleting frees the slot. The check runs after the unlock check and before bounds, terrain and overlap.
+71. **Build-menu message:** "Only one of these per city." in `CityScreen.message`. It was not compiled (no Xcode build run).
