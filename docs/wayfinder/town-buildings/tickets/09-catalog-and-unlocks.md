@@ -48,3 +48,17 @@ Grilling round 1. Q3 was changed, Q4 and Q5 were deferred, Q7 was changed by the
 **Dock constants** in data: three terms at 24, 48 and 72 h with 25, 30 and 35%. `negotiationSlots` 3, `replyDelaySeconds` 5, `offersPerDay` 1 to 2, `offerExpiryHours` 24. The four cities and their profiles from ticket 06.
 
 **Hall requirements.** Unchanged. Hall level 4 needs the board. Level 5 needs the market and the bank. Level 3 still needs the mill and the quarry. The Dock is not required.
+
+## Amendment (owner checked the merged `prototype` branch)
+
+The dock asset exists on `prototype`: `SlimCity/SlimCity/Models/dock.usdz` and `art/layouts/dock.json`. The water terrain also landed (`water` type, an 18x18 map in `game-data.json`, flat blue water tiles). There is no `dock` entry in `game-data.json` yet.
+
+**Footprint (changed).** The asset is a pier, **2 wide and 3 tall** (2x3, rotatable), not 3x3. The footprint is 2x3, six tiles. The other numbers in the Dock block above stand: Hall level 3, one per city, placeholder cost.
+
+**Placement rule.** Legal when at least half of the footprint is water: 3 of 6 tiles. The other tiles must be plains. The terrain data is not changed by a dock. The terrain layer draws water under the whole footprint, so a half-on-water pier looks right. The pier stands on stilts (the model has pillars below ground level), which suits this look.
+
+**A clash with the terrain map.** Today the map has water only on the east edge. The grid is 10x10 at Hall level 1 and grows 2 per level, so level 3 is 14x14. Inside that range there is exactly one water tile. A pier needs 3 water tiles, so with today's map the dock cannot be placed until Hall level 5. Hall level 4 is no better: 4 water tiles in range, but they are not in a 3 of 6 shape except in one spot.
+
+**Fix, for `design.md` (map data only, no code).** Widen the water on the east edge so Hall level 3 can reach a pier spot. For example, in rows 8 to 10 (counting from 0), make columns 15 to 17 water in rows 8 and 10, and columns 14 to 17 water in row 9. Then a 2x3 pier on rows 8 to 10, columns 14 to 15, has 4 water tiles. The water stays one body that touches the map edge (terrain requirement R1a.2). The exact rows are a suggestion. The test is: at Hall level 3 at least one pier spot exists, and the terrain test confirms it.
+
+**Mindful permission, second look (changed).** iOS hides a denied read, so the app cannot know. The best signal it has is data: no Mindful Minutes sample in the last 30 days. Rule: when there is none, Reflection leaves the roll, and the board says "No Mindful Minutes found in the last 30 days. Do a Breathe session, or allow access in Settings, Health, Data Access, to get Reflection tasks." This is the owner's "note on the board" and works for both a denial and a user who never meditates. The first Reflection can appear the day after the first session. This replaces the "always in the roll, hint at 0" line above. Ticket 04's amendment is replaced too.

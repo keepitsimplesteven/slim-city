@@ -45,3 +45,7 @@ Grilling round 1. Q3 was changed by the owner; all other answers accepted. Quote
 ## Amendment (from ticket 09)
 
 iOS hides whether a Health read was denied. So Reflection cannot leave the roll on a denial, as written above. It always stays in the roll, and its card shows a hint while progress is 0. See ticket 09.
+
+## Amendment (from ticket 09)
+
+Superseded: see the second amendment in ticket 09. Reflection leaves the roll when no Mindful Minutes sample exists in the last 30 days.
