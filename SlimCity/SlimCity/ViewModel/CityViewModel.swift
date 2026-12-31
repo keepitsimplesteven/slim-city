@@ -795,6 +795,13 @@ public final class CityViewModel {
 
     public func clearError() { lastError = nil }
 
+    /// Replaces the stockpile and saves the city. For a feature that moves resources
+    /// itself, such as the Marketplace (R2.5). Workers see the new stock at once.
+    func setWallet(_ wallet: ResourceBundle) {
+        state.wallet = wallet
+        persistCity()
+    }
+
     // MARK: Debug intents (DEBUG builds only, R29)
     //
     // They go through the same state and store as real play. None of them edits
