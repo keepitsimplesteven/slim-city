@@ -41,6 +41,9 @@ final class AppContainer {
     private static let limiterKey = "slimcity.notificationLimiter"
 
     init() {
+        #if DEBUG
+        Self.debugLoadTimeOffset()
+        #endif
         // A bad bundled data file is a build mistake the Core tests catch.
         let data = (try? GameData.load()) ?? { fatalError("game-data.json is invalid") }()
         self.data = data
@@ -184,6 +187,28 @@ final class AppContainer {
     }
 
     func debugResetFeed() { fakeFeed.clear() }
+
+    private static let timeOffsetKey = "slimcity.debug.timeOffsetSeconds"
+
+    /// Loads the saved fast-forward offset. Called once at launch, before any clock is read.
+    static func debugLoadTimeOffset() {
+        DebugTimeOffset.seconds = max(0, UserDefaults.standard.double(forKey: timeOffsetKey))
+    }
+
+    /// Moves the game clock forward, keeps it across launches, then syncs so
+    /// builds, workers, food and contracts catch up. Forward only.
+    func debugFastForward(hours: Int) async {
+        guard hours > 0 else { return }
+        DebugTimeOffset.seconds += Double(hours) * 3600
+        UserDefaults.standard.set(DebugTimeOffset.seconds, forKey: Self.timeOffsetKey)
+        await syncNow()
+    }
+
+    /// Clears the offset. Only "Reset all" calls this, because it also wipes the log.
+    func debugResetTime() {
+        DebugTimeOffset.seconds = 0
+        UserDefaults.standard.removeObject(forKey: Self.timeOffsetKey)
+    }
 
     /// Task 6.6: 30 staged buildings on the real display, measured for 10 seconds.
     /// The result is printed (`STRESS_RESULT ...`, readable with `devicectl --console`)
