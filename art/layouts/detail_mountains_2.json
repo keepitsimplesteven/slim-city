@@ -1,0 +1,48 @@
+{
+ "id": "detail_mountains_2",
+ "modelName": "detail_mountains_2",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "d0",
+   "piece": "snow-detail-rocks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -0.1,
+   "y": 0,
+   "z": -0.1
+  },
+  {
+   "id": "d1",
+   "piece": "snow-detail-crystal",
+   "turn": 0,
+   "scale": 0.8,
+   "x": 0.25,
+   "y": 0,
+   "z": 0.2
+  }
+ ],
+ "stages": [
+  [
+   "d0",
+   "d1"
+  ],
+  [
+   "d0",
+   "d1"
+  ],
+  [
+   "d0",
+   "d1"
+  ],
+  [
+   "d0",
+   "d1"
+  ]
+ ],
+ "pack": "tower-defense"
+}

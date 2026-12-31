@@ -24,8 +24,8 @@ FENCE_OFFSET = 0.4625    # rail center offset from the Kenney fence piece origin
 
 
 class Layout:
-    def __init__(self, id_, w, h, ppt=2):
-        self.id, self.w, self.h, self.ppt = id_, w, h, ppt
+    def __init__(self, id_, w, h, ppt=2, pack=None, texture=None):
+        self.id, self.w, self.h, self.ppt, self.pack, self.texture = id_, w, h, ppt, pack, texture
         self.cell = 1.0 / ppt
         self.cw, self.ch = w * ppt, h * ppt
         self.parts = []
@@ -93,6 +93,10 @@ class Layout:
             "id": self.id, "modelName": self.id, "footprint": {"w": self.w, "h": self.h},
             "piecesPerTileSide": self.ppt, "parts": self.parts, "stages": stages,
         }
+        if self.pack:
+            data["pack"] = self.pack
+        if self.texture:
+            data["texture"] = self.texture
         os.makedirs(OUT, exist_ok=True)
         with open(os.path.join(OUT, self.id + ".json"), "w") as f:
             json.dump(data, f, indent=1)
@@ -194,6 +198,160 @@ def quarry():
     L.save([base + poles, base[:4] + rocks[:3] + poles, rocks + steps[:2], rocks + steps + cart])
 
 
+def carpenter_walls(floor, side, i):
+    if side == "south": return "wall-wood-door" if i == 1 else "wall-wood-window-shutters"
+    return "wall-wood-window-small" if i % 2 else "wall-wood"
+
+
+def carpenter():
+    """A wood workshop (4 x 3 cells) with a yard in front: planks, a saw blade and a cart."""
+    L = Layout("carpenter", 2, 2)
+    base = L.base("base", 0, 0, 4, 4)
+    poles = L.poles("pole", 0, 0, 4, 3, 1)
+    walls = L.ring_walls("w", 0, 0, 4, 3, 0, carpenter_walls)
+    roofs = L.roofs("roof", 0, 0, 4, 3, 1)
+    chim = [L.add("chimney", "chimney", 0.5, L.cell - 0.05, -0.5, 0, L.cell)]
+    yard = [
+        L.add("blade", "blade", L.cx(0), 0, L.cz(3), 0, L.cell),
+        L.add("plank0", "planks-half", L.cx(2), 0, L.cz(3), 0, L.cell),
+        L.add("plank1", "planks-half", L.cx(2), 0.05, L.cz(3), 0, L.cell),
+        L.add("plank2", "planks-half", L.cx(2), 0.1, L.cz(3), 0, L.cell),
+        L.add("cart", "cart-high", L.cx(3), 0, L.cz(3), 0, L.cell * 0.9),
+    ]
+    L.save([base[:2] + poles, base + walls[:8] + poles, walls + roofs[:2] + yard[:2], walls + roofs + chim + yard])
+
+
+def bank_walls(floor, side, i):
+    if side == "south": return "wall-door" if i in (1, 2) else "wall-window-stone"
+    return "wall-window-stone" if i % 2 else "wall"
+
+
+def bank():
+    """A stone bank (4 x 3 cells) with pillars and steps at the door and a flat vault roof."""
+    L = Layout("bank", 2, 2)
+    base = L.base("base", 0, 0, 4, 4)
+    poles = L.poles("pole", 0, 0, 4, 3, 1)
+    walls = L.ring_walls("w", 0, 0, 4, 3, 0, bank_walls)
+    roofs = L.roofs("roof", 0, 0, 4, 3, 1, piece="roof-point")
+    front = [
+        L.add("pillar_l", "pillar-stone", L.cx(0), 0, L.cz(3), 0, L.cell * 1.0),
+        L.add("pillar_r", "pillar-stone", L.cx(3), 0, L.cz(3), 0, L.cell * 1.0),
+        L.add("step_l", "stairs-stone", L.cx(1), 0, L.cz(3), -90, L.cell),
+        L.add("step_r", "stairs-stone", L.cx(2), 0, L.cz(3), -90, L.cell),
+        L.add("banner_l", "banner-green", L.cx(0) + 0.3, 0, L.cz(2) + 0.2, 0, L.cell),
+        L.add("lantern", "lantern", L.cx(3) - 0.2, 0, L.cz(3), 0, L.cell),
+    ]
+    L.save([base[:2] + poles, base + walls[:8] + poles, walls + roofs[:2] + front[:2], walls + roofs + front])
+
+
+def board():
+    """A mission board: two wood posts, a panel, a small roof, a banner and a lantern."""
+    L = Layout("board", 2, 2)
+    base = L.base("base", 0, 0, 4, 4)
+    posts = [L.add("post_l", "pillar-wood", -0.65, 0, 0.0, 0, 1.5), L.add("post_r", "pillar-wood", 0.65, 0, 0.0, 0, 1.5)]
+    panel = [L.add("panel", "wall-wood", 0.0, 0.25, -0.6, -90, 1.2)]
+    top = [L.add("roof", "roof-point", 0.0, 1.45, 0.0, 0, 1.3)]
+    deco = [L.add("banner", "banner-red", 0.55, 0.0, 0.5, 0, L.cell * 1.1),
+            L.add("lantern", "lantern", -0.55, 0, 0.5, 0, L.cell * 1.1),
+            L.add("hedge_l", "hedge", -0.9, 0, 0.0, 90, 1.0)]
+    L.save([base, base + posts, base + posts + panel, base + posts + panel + top + deco])
+
+
+def market():
+    """A market square: three stalls round a wheel, with a cart, a bench and lanterns."""
+    L = Layout("market", 3, 3)
+    base = L.base("base", 0, 0, 6, 6)
+    stalls = [L.add("stall_n", "stall-red", -0.9, 0, -1.0, 0, 1.0),
+              L.add("stall_e", "stall-green", 1.1, 0, -0.3, 0, 1.0),
+              L.add("stall_w", "stall-red", -1.1, 0, 0.6, 0, 1.0)]
+    fountain = [L.add("well", "wheel", 0.2, 0.0, 0.3, 0, 0.5)]
+    props = [L.add("cart", "cart", 1.0, 0, 1.0, 20, 0.6),
+             L.add("bench", "stall-bench", -0.2, 0, 1.15, 0, 0.8),
+             L.add("stool", "stall-stool", -0.7, 0, 1.15, 0, 0.8),
+             L.add("lantern_l", "lantern", -1.4, 0, -1.4, 0, 0.6),
+             L.add("lantern_r", "lantern", 1.4, 0, -1.4, 0, 0.6),
+             L.add("banner", "banner-red", 0.4, 0, -1.3, 0, 0.6)]
+    L.save([base, base + props[3:5], base + stalls + fountain, base + stalls + fountain + props])
+
+
+def road(id_, piece, turn=0):
+    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense")
+    part = [L.add("tile", piece, 0, TILE_SINK["tile"], 0, turn, 1.0)]   # sunk like the ground
+    L.save([part, part, part, part])
+
+
+def roads():
+    """Road tiles from the Tower Defense Kit: one model per way a road can join its neighbors."""
+    road("road", "tile-straight")
+    road("road_end", "tile-end")
+    road("road_corner", "tile-corner-round")
+    road("road_t", "tile-split")
+    road("road_cross", "tile-crossing")
+
+
+def dock():
+    """A dock, 2 x 3: a boat shed on the shore row (north) and a pier over the water (south two rows).
+    The pier deck sits a little above the ground on wood piles, with rails, a lantern and a cart of goods."""
+    L = Layout("dock", 2, 3)
+    shore = L.base("base", 0, 0, 4, 2)                                  # 2 planks on the shore tile
+    deck_y = 0.12
+    deck = [L.add(f"deck{k}", "planks", 0.0, deck_y, -0.25 + 0.5 * k, 0, 0.5) for k in range(4)]   # 1 tile wide
+    piles = [L.add(f"pile{k}_{s}", "pillar-wood", s * 0.22, -0.4, 0.0 + 0.5 * k, 0, 0.55)
+             for k in range(3) for s in (-1, 1)]
+    rails = [L.add(f"rail_{s}{k}", "fence", s * 0.25 - s * FENCE_OFFSET * 0.5, deck_y, 0.0 + 1.0 * k,
+                   SIDE_TURN["east" if s > 0 else "west"], 0.5) for k in range(2) for s in (-1, 1)]
+    walls = L.ring_walls("w", 0, 0, 4, 2, 0, lambda f, side, i: "wall-wood-door" if side == "south" and i in (1, 2)
+                         else ("wall-wood-window-small" if i % 2 else "wall-wood"))
+    roofs = L.roofs("roof", 0, 0, 4, 2, 1)
+    props = [L.add("lantern", "lantern", 0.3, deck_y, 1.3, 0, 0.5),
+             L.add("banner", "banner-green", -0.3, deck_y, 1.3, 0, 0.5),
+             L.add("cart", "cart", 0.0, deck_y + 0.03, 0.55, 0, 0.35)]
+    L.save([shore + piles, shore + piles + deck + walls[:6], walls + deck + piles + roofs[:1] + rails,
+            walls + roofs + deck + piles + rails + props])
+
+
+# Kenney tiles are 0.2 tall (tile-dirt 0.1). They are sunk so their top is at y = 0,
+# where buildings stand. Road tiles share the 0.2 base, so they sink the same.
+TILE_SINK = {"tile": -0.2, "snow-tile": -0.2, "tile-dirt": -0.1}
+
+
+def ground(id_, piece, texture=None):
+    """A bare terrain tile, top at y = 0."""
+    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense", texture=texture)
+    part = [L.add("tile", piece, 0, TILE_SINK[piece], 0, 0, 1.0)]
+    L.save([part] * 4)
+
+
+def detail(id_, pieces):
+    """Props that stand on a terrain tile: (piece, x, z, turn, scale). Hidden under buildings."""
+    L = Layout(id_, 1, 1, ppt=1, pack="tower-defense")
+    parts = [L.add(f"d{k}", piece, x, 0, z, turn, s) for k, (piece, x, z, turn, s) in enumerate(pieces)]
+    L.save([parts] * 4)
+
+
+def terrain():
+    """Terrain from the Tower Defense Kit: one ground tile per terrain and a few detail
+    sets per terrain. The app picks a set per cell from a fixed hash, so the look is
+    stable (see TerrainLook.swift). Water stays a flat color in the app."""
+    ground("ground_plains", "tile")
+    ground("ground_woods", "tile", texture="art/textures/woods-colormap.png")   # darker grass
+    ground("ground_fields", "tile-dirt")
+    ground("ground_mountains", "snow-tile")
+    detail("detail_plains_1", [("detail-rocks", 0.2, -0.15, 0, 0.45)])
+    detail("detail_plains_2", [("detail-tree", -0.22, 0.18, 0, 0.6)])
+    detail("detail_plains_3", [("detail-dirt", 0.1, 0.1, 40, 0.5)])
+    detail("detail_woods_1", [("detail-tree-large", 0.0, 0.0, 0, 1.0)])
+    detail("detail_woods_2", [("detail-tree-large", -0.2, -0.15, 0, 0.8), ("detail-tree", 0.22, 0.2, 30, 0.9)])
+    detail("detail_woods_3", [("detail-tree", -0.22, -0.22, 0, 0.9), ("detail-tree", 0.22, -0.2, 60, 0.8),
+                              ("detail-tree-large", -0.15, 0.2, 20, 0.7), ("detail-tree", 0.25, 0.25, 0, 0.7)])
+    detail("detail_woods_4", [("detail-tree-large", 0.1, -0.1, 10, 0.9), ("detail-rocks", -0.25, 0.25, 0, 0.4)])
+    detail("detail_fields_1", [("detail-dirt", 0.0, 0.0, 0, 0.5)])   # rare: fields stay mostly bare
+    detail("detail_mountains_1", [("snow-detail-rocks-large", 0.0, 0.0, 0, 1.0)])
+    detail("detail_mountains_2", [("snow-detail-rocks", -0.1, -0.1, 0, 1.0), ("snow-detail-crystal", 0.25, 0.2, 0, 0.8)])
+    detail("detail_mountains_3", [("snow-detail-crystal-large", 0.0, 0.0, 0, 0.9)])
+    detail("detail_mountains_4", [("snow-detail-rocks-large", 0.05, 0.0, 120, 0.8), ("snow-detail-rocks", -0.25, 0.25, 0, 0.5)])
+
+
 if __name__ == "__main__":
-    for build in (house, hall, farm, mill, quarry):
+    for build in (house, hall, farm, mill, quarry, carpenter, bank, board, market, roads, dock, terrain):
         build()

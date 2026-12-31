@@ -23,12 +23,12 @@ STRUCTURE = ("base", "pole", "w0_", "w1_", "roof", "fence")
 NOTES = []
 
 
-def bounds(part):
+def bounds(part, pieces=bh.PIECES):
     piece = part["piece"]
-    if piece not in _cache:
-        _cache[piece] = bh.load_obj(os.path.join(bh.PIECES, piece + ".obj"))[0]
+    if (pieces, piece) not in _cache:
+        _cache[(pieces, piece)] = bh.load_obj(os.path.join(pieces, piece + ".obj"))[0]
     s, t = part["scale"], part["turn"]
-    pts = [bh.turn_y(p[0] * s, p[1] * s, p[2] * s, t) for p in _cache[piece]]
+    pts = [bh.turn_y(p[0] * s, p[1] * s, p[2] * s, t) for p in _cache[(pieces, piece)]]
     xs = [p[0] + part["x"] for p in pts]
     zs = [p[2] + part["z"] for p in pts]
     return min(xs), max(xs), min(zs), max(zs)
@@ -38,7 +38,7 @@ def check(layout):
     errs = []
     hw, hh = layout["footprint"]["w"] / 2, layout["footprint"]["h"] / 2
     for part in layout["parts"]:
-        x0, x1, z0, z1 = bounds(part)
+        x0, x1, z0, z1 = bounds(part, bb.pieces_dir(layout))
         if x0 < -hw - TOL or x1 > hw + TOL or z0 < -hh - TOL or z1 > hh + TOL:
             msg = (f"{layout['id']}:{part['id']} outside footprint "
                    f"x[{x0:.2f},{x1:.2f}] z[{z0:.2f},{z1:.2f}] limit +-{hw}/+-{hh}")

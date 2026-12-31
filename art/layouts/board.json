@@ -1,0 +1,148 @@
+{
+ "id": "board",
+ "modelName": "board",
+ "footprint": {
+  "w": 2,
+  "h": 2
+ },
+ "piecesPerTileSide": 2,
+ "parts": [
+  {
+   "id": "base_0_0",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "base_0_2",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": -0.5,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "base_2_0",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": -0.5
+  },
+  {
+   "id": "base_2_2",
+   "piece": "planks",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0.5,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "post_l",
+   "piece": "pillar-wood",
+   "turn": 0,
+   "scale": 1.5,
+   "x": -0.65,
+   "y": 0,
+   "z": 0.0
+  },
+  {
+   "id": "post_r",
+   "piece": "pillar-wood",
+   "turn": 0,
+   "scale": 1.5,
+   "x": 0.65,
+   "y": 0,
+   "z": 0.0
+  },
+  {
+   "id": "panel",
+   "piece": "wall-wood",
+   "turn": -90,
+   "scale": 1.2,
+   "x": 0.0,
+   "y": 0.25,
+   "z": -0.6
+  },
+  {
+   "id": "roof",
+   "piece": "roof-point",
+   "turn": 0,
+   "scale": 1.3,
+   "x": 0.0,
+   "y": 1.45,
+   "z": 0.0
+  },
+  {
+   "id": "banner",
+   "piece": "banner-red",
+   "turn": 0,
+   "scale": 0.55,
+   "x": 0.55,
+   "y": 0.0,
+   "z": 0.5
+  },
+  {
+   "id": "lantern",
+   "piece": "lantern",
+   "turn": 0,
+   "scale": 0.55,
+   "x": -0.55,
+   "y": 0,
+   "z": 0.5
+  },
+  {
+   "id": "hedge_l",
+   "piece": "hedge",
+   "turn": 90,
+   "scale": 1.0,
+   "x": -0.9,
+   "y": 0,
+   "z": 0.0
+  }
+ ],
+ "stages": [
+  [
+   "base_0_0",
+   "base_0_2",
+   "base_2_0",
+   "base_2_2"
+  ],
+  [
+   "base_0_0",
+   "base_0_2",
+   "base_2_0",
+   "base_2_2",
+   "post_l",
+   "post_r"
+  ],
+  [
+   "base_0_0",
+   "base_0_2",
+   "base_2_0",
+   "base_2_2",
+   "post_l",
+   "post_r",
+   "panel"
+  ],
+  [
+   "base_0_0",
+   "base_0_2",
+   "base_2_0",
+   "base_2_2",
+   "post_l",
+   "post_r",
+   "panel",
+   "roof",
+   "banner",
+   "lantern",
+   "hedge_l"
+  ]
+ ]
+}

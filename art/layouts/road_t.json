@@ -1,0 +1,35 @@
+{
+ "id": "road_t",
+ "modelName": "road_t",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "tile",
+   "piece": "tile-split",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0,
+   "y": -0.2,
+   "z": 0
+  }
+ ],
+ "stages": [
+  [
+   "tile"
+  ],
+  [
+   "tile"
+  ],
+  [
+   "tile"
+  ],
+  [
+   "tile"
+  ]
+ ],
+ "pack": "tower-defense"
+}

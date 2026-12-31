@@ -1,0 +1,74 @@
+{
+ "id": "detail_woods_3",
+ "modelName": "detail_woods_3",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "d0",
+   "piece": "detail-tree",
+   "turn": 0,
+   "scale": 0.9,
+   "x": -0.22,
+   "y": 0,
+   "z": -0.22
+  },
+  {
+   "id": "d1",
+   "piece": "detail-tree",
+   "turn": 60,
+   "scale": 0.8,
+   "x": 0.22,
+   "y": 0,
+   "z": -0.2
+  },
+  {
+   "id": "d2",
+   "piece": "detail-tree-large",
+   "turn": 20,
+   "scale": 0.7,
+   "x": -0.15,
+   "y": 0,
+   "z": 0.2
+  },
+  {
+   "id": "d3",
+   "piece": "detail-tree",
+   "turn": 0,
+   "scale": 0.7,
+   "x": 0.25,
+   "y": 0,
+   "z": 0.25
+  }
+ ],
+ "stages": [
+  [
+   "d0",
+   "d1",
+   "d2",
+   "d3"
+  ],
+  [
+   "d0",
+   "d1",
+   "d2",
+   "d3"
+  ],
+  [
+   "d0",
+   "d1",
+   "d2",
+   "d3"
+  ],
+  [
+   "d0",
+   "d1",
+   "d2",
+   "d3"
+  ]
+ ],
+ "pack": "tower-defense"
+}

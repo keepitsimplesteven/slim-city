@@ -30,26 +30,75 @@ enum TerrainLayer {
         return SimpleMaterial(color: color, roughness: 1, isMetallic: false)
     }
 
-    /// One flat tile per cell of the map, a little smaller than the cell so the
-    /// grid lines show between them.
+    /// The entities of one cell, so the scene can hide a detail under a building
+    /// and the ground under a road (the road model brings its own ground).
+    struct Cell {
+        var ground: Entity?
+        var detail: Entity?
+    }
+
+    /// One tile per cell of the map. With the Kenney terrain models loaded, each
+    /// cell is a sunken ground tile (top at y = 0) plus maybe a detail set, picked
+    /// by `TerrainLook`. Without them, a flat colored tile a little smaller than
+    /// the cell, so the grid lines show. Water is always a flat sunken color.
     static func build(
-        map: TerrainMap, mapper: IsometricGridMapper, material: (Terrain) -> SimpleMaterial
-    ) -> Entity {
+        map: TerrainMap, mapper: IsometricGridMapper, material: (Terrain) -> SimpleMaterial,
+        factory: BuildingEntityFactory? = nil
+    ) -> (root: Entity, cells: [GridPosition: Cell]) {
         let root = Entity()
         root.name = "terrainRoot"
-        let inset = Float(mapper.tileSize) * 0.94
-        let mesh = MeshResource.generateBox(width: inset, height: 0.01, depth: inset)
+        let tileSize = Float(mapper.tileSize)
+        let inset = tileSize * 0.94
+        let flat = MeshResource.generateBox(width: inset, height: 0.01, depth: inset)
+        let water = MeshResource.generateBox(width: tileSize, height: 0.12, depth: tileSize)
+        let useModels = factory.map { f in TerrainLook.modelNames.allSatisfy { f.hasModelAsset(named: $0) } } ?? false
         var materials: [Terrain: SimpleMaterial] = [:]
+        var cells: [GridPosition: Cell] = [:]
         for (cell, terrain) in map.allCells {
             let mat = materials[terrain] ?? material(terrain)
             materials[terrain] = mat
             let center = mapper.worldCenter(of: cell)
-            let tile = ModelEntity(mesh: mesh, materials: [mat])
-            tile.name = "ground"
-            tile.position = SIMD3(Float(center.x), 0.005, Float(center.y))
-            root.addChild(tile)
+            let at = SIMD3(Float(center.x), 0, Float(center.y))
+            if terrain == .water {
+                let tile = ModelEntity(mesh: water, materials: [mat])
+                tile.name = "ground"
+                tile.position = at + SIMD3(0, -0.14, 0)          // top at -0.08, below the ground tiles
+                root.addChild(tile)
+                cells[cell] = Cell(ground: tile, detail: nil)
+                continue
+            }
+            guard useModels, let factory else {
+                let tile = ModelEntity(mesh: flat, materials: [mat])
+                tile.name = "ground"
+                tile.position = at + SIMD3(0, 0.005, 0)
+                root.addChild(tile)
+                cells[cell] = Cell(ground: tile, detail: nil)
+                continue
+            }
+            let look = TerrainLook.pick(terrain, at: cell)
+            let turn = simd_quatf(angle: Float(look.turnDegrees) * .pi / 180, axis: [0, 1, 0])
+            var entry = Cell()
+            for (name, isDetail) in [(look.ground, false), (look.detail, true)] {
+                guard let name else { continue }
+                let e = factory.entity(forModelName: name)
+                e.scale = SIMD3(repeating: tileSize)              // terrain is never shrunk like buildings
+                e.position = at
+                e.orientation = turn
+                e.name = isDetail ? "terrainDetail" : "ground"
+                root.addChild(e)
+                if isDetail { entry.detail = e } else { entry.ground = e }
+            }
+            cells[cell] = entry
         }
-        return root
+        return (root, cells)
+    }
+
+    /// Hides details under any building or scaffold, and the ground under roads.
+    static func update(_ cells: [GridPosition: Cell], covered: Set<GridPosition>, roads: Set<GridPosition>) {
+        for (pos, cell) in cells {
+            cell.detail?.isEnabled = !covered.contains(pos)
+            cell.ground?.isEnabled = !roads.contains(pos)
+        }
     }
 }
 

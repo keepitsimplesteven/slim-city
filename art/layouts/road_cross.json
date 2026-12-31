@@ -1,0 +1,35 @@
+{
+ "id": "road_cross",
+ "modelName": "road_cross",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "tile",
+   "piece": "tile-crossing",
+   "turn": 0,
+   "scale": 1.0,
+   "x": 0,
+   "y": -0.2,
+   "z": 0
+  }
+ ],
+ "stages": [
+  [
+   "tile"
+  ],
+  [
+   "tile"
+  ],
+  [
+   "tile"
+  ],
+  [
+   "tile"
+  ]
+ ],
+ "pack": "tower-defense"
+}

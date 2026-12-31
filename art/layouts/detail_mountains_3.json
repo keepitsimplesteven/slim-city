@@ -1,0 +1,35 @@
+{
+ "id": "detail_mountains_3",
+ "modelName": "detail_mountains_3",
+ "footprint": {
+  "w": 1,
+  "h": 1
+ },
+ "piecesPerTileSide": 1,
+ "parts": [
+  {
+   "id": "d0",
+   "piece": "snow-detail-crystal-large",
+   "turn": 0,
+   "scale": 0.9,
+   "x": 0.0,
+   "y": 0,
+   "z": 0.0
+  }
+ ],
+ "stages": [
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ],
+  [
+   "d0"
+  ]
+ ],
+ "pack": "tower-defense"
+}
