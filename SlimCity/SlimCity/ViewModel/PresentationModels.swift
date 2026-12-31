@@ -284,10 +284,9 @@ public struct SheetModel: Equatable, Sendable {
     }
 }
 
-/// Features that replace the stub sheet (R15.4, town R1.1). `missionBoard` and
-/// `dock` join as their slices land.
+/// Features that replace the stub sheet (R15.4, town R1.1).
 public enum FeatureRegistry {
-    public static let registered: Set<String> = ["marketplace", "missionBoard"]
+    public static let registered: Set<String> = ["marketplace", "missionBoard", "dock"]
     public static func isRegistered(_ featureId: String) -> Bool { registered.contains(featureId) }
 }
 
@@ -417,6 +416,8 @@ public struct OvernightView: Equatable, Sendable {
     public let stockLine: String?
     /// What each day paid, oldest first.
     public let days: [String]
+    /// One line per contract that settled in the gap, "You sent ... / You received ..." (town R7.14).
+    public let contracts: [String]
 
     public static func make(_ report: OvernightReport, data: GameData, calendar: Calendar) -> OvernightView {
         let time = DateFormatter()
@@ -436,7 +437,8 @@ public struct OvernightView: Equatable, Sendable {
         let days = report.dayPayouts.map { payout -> String in
             "\(payout.day.month)/\(payout.day.day): " + (list(payout.amount, data: data) ?? "under 1 of each")
         }
-        return OvernightView(scaffolds: lines, stockLine: stock, days: days)
+        let contracts = report.contracts.map { "\($0.sentLine) / \($0.receivedLine)" }
+        return OvernightView(scaffolds: lines, stockLine: stock, days: days, contracts: contracts)
     }
 
     /// "10 Wood, 3 Gold", whole numbers, or nil when every amount is under 1.

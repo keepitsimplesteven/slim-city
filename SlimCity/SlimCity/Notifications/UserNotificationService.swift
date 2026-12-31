@@ -30,6 +30,12 @@ public final class UserNotificationService: NotificationService, @unchecked Send
         case .foodShort:
             content.title = "Your people are hungry"
             content.body = "Food ran short. Get moving or build a farm."
+        case .dockOffer:
+            content.title = "A city sent you an offer"
+            content.body = "Open the Dock to accept, decline or counter."
+        case .contractEnded:
+            content.title = "A Dock contract ended"
+            content.body = "Open Slim City to see what you received."
         }
         let request = UNNotificationRequest(
             identifier: "slimcity.\(kind.rawValue)", content: content,
