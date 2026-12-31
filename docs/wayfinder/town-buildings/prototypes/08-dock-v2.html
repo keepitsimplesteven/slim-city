@@ -2,7 +2,7 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PROTOTYPE (throwaway): Dock screen round 2, ticket 08</title>
 <!-- Round 2, from the owner's feedback on B. No contract: you see only the list of cities.
-     Pick a city, send an offer (I give x, I want y, term). The city can accept, decline or counter.
+     Pick a city, send an offer (I need, I offer, For). The city can accept, decline or counter.
      Back and forth until both accept or someone cancels. Then the contract screen (B's second screen).
      The city's reply is a placeholder: use the side panel to force it. State is in memory. -->
 <style>
@@ -24,7 +24,7 @@ h2{margin:0 0 2px;font-size:18px} h3{margin:12px 0 4px;font-size:14px} .mute{col
 .card{background:#0004;border-radius:14px;padding:12px;margin-bottom:10px}.card.tap{cursor:pointer}
 .row{display:flex;align-items:center;gap:10px}.grow{flex:1}.ic{font-size:28px}
 .mini{display:inline-block;width:46px;height:6px;background:#0006;border-radius:3px;overflow:hidden;vertical-align:middle}.mini i{display:block;height:100%;background:var(--ok)}
-.sentence{font-size:16px;line-height:2.2}
+.field{display:flex;align-items:center;justify-content:space-between;padding:8px 2px;font-size:16px;border-bottom:1px solid #fff1}.field:last-child{border:0}.field span{font-weight:700}
 select{background:#0008;color:var(--ink);border:1px solid #fff3;border-radius:8px;padding:4px 6px;font:700 15px system-ui}
 .log{border-bottom:1px solid #fff1;padding:7px 0;font-size:13px}
 .route{display:flex;align-items:center;justify-content:space-between;text-align:center;margin:8px 0}
@@ -73,13 +73,14 @@ function tick(){if(S.c&&S.hours>=S.c.term&&!S.pending){const r=calc(S.c,S.c.term
 // ---- blocks ----
 const sel=(arr,v,on)=>`<select onchange="${on}">${arr.map(x=>`<option value="${x.v}" ${x.v==v?'selected':''}>${x.t}</option>`).join('')}</select>`;
 const resOpts=RES.map(r=>({v:r,t:ICON[r]+' '+r})), termOpts=TERMS.map((t,i)=>({v:i,t:t.h+' hours'}));
-const line=(o,c)=>`I give ${ICON[o.give]} <b>${o.give}</b>, I get ${ICON[o.get]} <b>${o.get}</b>, for <b>${TERMS[o.term].h} h</b> at <b>${TERMS[o.term].s}%</b>`;
+const line=(o)=>`I need ${ICON[o.get]} <b>${o.get}</b><br>I offer ${ICON[o.give]} <b>${o.give}</b><br>For <b>${TERMS[o.term].h} hours</b>`;
 function logList(){return S.log.length?S.log.map(l=>`<div class="log">With <b>${l.city}</b> (${l.term} h)<br>You sent ${ICON[l.give]} ${l.sent} ${l.give} / You received ${ICON[l.get]} ${l.got} ${l.get}</div>`).join(''):'<div class="mute">No contracts finished yet.</div>'}
 function head(sub){return `<div class="top"><div><h2>Dock</h2><div class="mute">${sub||'Trade with other cities'}</div></div></div>`}
-function builder(btnText,onsend){const d=S.draft,cn=city(S.neg?S.neg.city:S.pick);return `<div class="card sentence">I give
- ${sel(resOpts,d.give,"S.draft.give=this.value;draw()")} and I want ${sel(resOpts,d.get,"S.draft.get=this.value;draw()")} back from ${cn.name}, for
- ${sel(termOpts,d.term,"S.draft.term=+this.value;draw()")} at <b>${TERMS[d.term].s}%</b>.</div>
- <div class="mute">${cn.name} earns about ${Math.round(cityDay(cn,d.get))} ${d.get} a day, so you would get about ${Math.round(cityDay(cn,d.get)*TERMS[d.term].h/24*TERMS[d.term].s/100)}. Your own earnings are never touched.</div>
+function builder(btnText,onsend){const d=S.draft;return `<div class="card">
+ <div class="field"><span>I need</span>${sel(resOpts,d.get,"S.draft.get=this.value;draw()")}</div>
+ <div class="field"><span>I offer</span>${sel(resOpts,d.give,"S.draft.give=this.value;draw()")}</div>
+ <div class="field"><span>For</span>${sel(termOpts,d.term,"S.draft.term=+this.value;draw()")}</div></div>
+ <div class="mute">The longer the contract, the greater the share of goods you receive. Your own earnings are never touched.</div>
  <button class="btn go w" onclick="${onsend}">${btnText}</button>`}
 // ---- screens ----
 function screenList(){return head('Pick a city to trade with')+CITIES.map(c=>`<div class="card tap" onclick="S.pick='${c.id}';draw()"><div class="row"><div class="ic">${c.icon}</div>
@@ -96,7 +97,7 @@ function screenNeg(){const n=S.neg,c=city(n.city),last=n.thread[n.thread.length-
  <button class="btn w" onclick="reply('decline')">Decline</button><button class="btn bad w" onclick="cancelNeg()">Cancel negotiation</button>`}
 function screenContract(){const c=S.c,r=calc(c,Math.min(S.hours,c.term)),left=Math.max(0,c.term-S.hours);
  return head('Contract in place')+`<div class="route"><div class="node">🏠<div class="mute">You</div></div><div class="arrow">${ICON[c.give]} ${c.give} →<br>← ${ICON[c.get]} ${c.get}</div><div class="node">${city(c.city).icon}<div class="mute">${city(c.city).name}</div></div></div>
- <div class="card"><div class="row"><div class="grow"><b>${city(c.city).name}</b><div class="mute">${c.term} h contract at ${c.share}%</div></div><span class="pill">${left>=24?Math.floor(left/24)+'d ':''}${Math.round(left%24)}h left</span></div>
+ <div class="card"><div class="row"><div class="grow"><b>${city(c.city).name}</b><div class="mute">${c.term} hour contract</div></div><span class="pill">${left>=24?Math.floor(left/24)+'d ':''}${Math.round(left%24)}h left</span></div>
  <div class="bar"><i style="width:${Math.min(100,100*S.hours/c.term)}%"></i></div>
  <div style="margin:4px 0">📤 So far you sent ${ICON[c.give]} ${r.sent} ${c.give}</div><div style="margin:4px 0">📥 So far you will receive ${ICON[c.get]} ${r.got} ${c.get}</div>
  <div class="mute">You get the lump when the term ends.</div>
