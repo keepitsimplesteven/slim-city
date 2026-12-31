@@ -698,3 +698,7 @@ Slice g (`town/g-views`).
 65. **Mission card text.** `MissionCard.blurb` is a fixed English line per kind id (`patrol`, `courier`, `repairs`, `reflection`) in `MissionBoardModel`, copied from the prototype. Kind icons are SF Symbols (`figure.walk`, `figure.run`, `hammer.fill`, `leaf.fill`). City icons from data (`sunflower`, `pick`, `pine`, `crown`) map to SF Symbols in `DockView` (`sun.max.fill`, `hammer.fill`, `tree.fill`, `star.fill`). These are stand-ins; the art is the owner's call.
 66. **Notifications.** `NotificationPlanner.kinds` maps `offerArrived` to `dockOffer` and `contractEnded` or `contractWaiting` to `contractEnded`, each kind once per sync. `AppContainer.notify` already applies the limiter, so no limiter change. The text is generic (no city name), because `NotificationService.schedule` takes only the kind.
 67. **Daily summary.** `OvernightView.contracts` holds one line per settled contract, "You sent 25 wood to Ironhaven / You received 7 stone from Ironhaven", shown under the stockpile line.
+
+Slice h (`town/h-verify`).
+
+68. **Docs only.** No code changed. The drift table, the real test counts, the deploy result and the play-test checklist are in `docs/prototype/town-h.md`. R4.1 now names `distanceWalkingRunning` as a new read (decision 35). R1.4 (one of each building) is not enforced in code and is listed as a gap, not fixed.

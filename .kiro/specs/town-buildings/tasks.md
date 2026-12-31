@@ -93,6 +93,6 @@ Every UI task is **Xcode / simulator only**. Say so in the report.
 
 ## 8. Verify (slice h)
 
-- [ ] 8.1 Run all three headless test scripts. Report the real counts.
-- [ ] 8.2 Check the specs for drift: every R number in `requirements.md` has a task and a test or a stated reason it has none. Write the table in the slice report.
-- [ ] 8.3 Run `scripts/deploy-device.sh` and report the real result. Then the owner plays a day: the three missions, a Marketplace buy, a 24 hour contract, a half-on-water dock. The owner reviews the look by hand. Do not claim device checks you did not run.
+- [x] 8.1 Run all three headless test scripts. Report the real counts.
+- [x] 8.2 Check the specs for drift: every R number in `requirements.md` has a task and a test or a stated reason it has none. Write the table in the slice report.
+- [ ] 8.3 (build and install ran; launch refused, phone locked; owner play-test pending) Run `scripts/deploy-device.sh` and report the real result. Then the owner plays a day: the three missions, a Marketplace buy, a 24 hour contract, a half-on-water dock. The owner reviews the look by hand. Do not claim device checks you did not run.
