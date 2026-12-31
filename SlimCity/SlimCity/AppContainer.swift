@@ -17,6 +17,7 @@ final class AppContainer {
     let cityViewModel: CityViewModel
 
     private let persistence: PersistenceController?
+    private let dockService: DockService
     private let realHealth: any HealthDataProviding
     private let notifications: any NotificationService
     private var coordinator: LiveSyncCoordinator?
@@ -47,7 +48,21 @@ final class AppContainer {
         self.router = router
         let controller = try? PersistenceController()
         self.persistence = controller
-        self.cityViewModel = CityViewModel(data: data, store: controller, router: router)
+        let city = CityViewModel(data: data, store: controller, router: router)
+        self.cityViewModel = city
+        let dockService = DockService(store: controller, data: data)
+        self.dockService = dockService
+        // The three town buildings' screens (town R1.1). Each reads its own saved record.
+        city.marketplaceModel = MarketplaceModel(city: city, store: controller)
+        city.dockModel = DockModel(service: dockService, city: city)
+        #if canImport(HealthKit)
+        let missionHealth: any MissionHealthProviding = HealthKitMissionProvider(
+            strengthWorkoutTypes: data.missions.strengthWorkoutTypes,
+            skipTypedIn: data.hooks["typedInFilter"]?.on == true)
+        #else
+        let missionHealth: any MissionHealthProviding = UnavailableHealthProvider()
+        #endif
+        city.missionBoardModel = MissionBoardModel(city: city, health: missionHealth, store: controller)
 
         #if canImport(HealthKit)
         self.realHealth = HealthKitService()
@@ -86,6 +101,7 @@ final class AppContainer {
     private func rebuildCoordinator() {
         guard let persistence else { coordinator = nil; return }
         coordinator = LiveSyncCoordinator(provider: provider, store: persistence, data: data, calendar: calendar)
+        coordinator?.dock = dockService
     }
 
     /// Called on launch and when the app returns to the foreground (R27.1).
@@ -116,6 +132,8 @@ final class AppContainer {
         let outcome = await coordinator.sync()
         let kinds = cityViewModel.handle(outcome)
         await notify(kinds)
+        // The board's progress is read live from Health at each sync (town R3.4).
+        await cityViewModel.missionBoardModel?.refresh()
     }
 
     /// The refresh icon. Unlike `syncNow` it does not skip when a sync is running: it waits for that

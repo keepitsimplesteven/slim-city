@@ -111,6 +111,11 @@ public final class CityViewModel {
     /// Set by the app: runs a full Health read now, waiting for one already running (the refresh icon).
     public var forceSync: (@MainActor () async -> Void)?
     public var onHallPlaced: (@MainActor () -> Void)?
+    /// Set by the app: the screens' models for the three town buildings (town R1.1). Nil in tests
+    /// and previews that never open those screens.
+    public var marketplaceModel: MarketplaceModel?
+    public var missionBoardModel: MissionBoardModel?
+    public var dockModel: DockModel?
     private let store: PersistenceController?
     private let clock: Clock
     private let defaults: UserDefaults

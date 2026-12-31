@@ -1,0 +1,1 @@
+../../../SlimCity/SlimCity/ViewModel/DockModel.swift
