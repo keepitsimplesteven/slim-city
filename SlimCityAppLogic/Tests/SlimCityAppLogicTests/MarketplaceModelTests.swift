@@ -143,7 +143,7 @@ private func dataWithOpenMarket(file: StaticString = #filePath) throws -> GameDa
     json["buildings"] = buildings
     var terrain = try #require(json["terrain"] as? [String: Any])
     let side = try #require((terrain["rows"] as? [String])?.count)
-    terrain["rows"] = Array(repeating: String(repeating: "P", count: side), count: side)
+    terrain["rows"] = GameData.plainRows(side: side)
     json["terrain"] = terrain
     return try GameData.decode(JSONSerialization.data(withJSONObject: json))
 }
