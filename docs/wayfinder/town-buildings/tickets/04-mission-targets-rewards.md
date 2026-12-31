@@ -41,3 +41,7 @@ Grilling round 1. Q3 was changed by the owner; all other answers accepted. Quote
 - Town repairs: the day's total minutes from functional strength, traditional strength, HIIT and core workouts. The list is data.
 - Reflection: any Mindful Minutes session. Breathe cannot be told apart (ticket 03).
 - If the mindful permission is denied, Reflection leaves the roll and the three slots pick from the other three kinds.
+
+## Amendment (from ticket 09)
+
+iOS hides whether a Health read was denied. So Reflection cannot leave the roll on a denial, as written above. It always stays in the roll, and its card shows a hint while progress is 0. See ticket 09.

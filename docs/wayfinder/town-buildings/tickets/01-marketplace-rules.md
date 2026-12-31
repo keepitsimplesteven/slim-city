@@ -24,3 +24,7 @@ Grilling round 1. Q1 changed by the owner, Q2 amended by the owner, all else acc
 - **Exploit test.** Every buy is logged in the `marketplace` feature data: time, resource, amount, gold spent. Kept 7 days. The screen shows "Bought today" per resource.
 - **Needs the building.** Buying works only while a Marketplace is `ready`. Deleting it erases its log.
 - **Fog (not V1).** A cap on buying, perhaps 100% of your daily max per resource. Needs more iterations. Written on the map.
+
+## Amendment (from ticket 09)
+
+No Marketplace upgrades in V1. The rate is a fixed 5:1. It stays one number in data (`exchangeRate`) so an upgrade map can change it later.
