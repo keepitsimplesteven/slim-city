@@ -708,3 +708,15 @@ Slice i (`town/i-one-per-city`).
 69. **`maxPerCity` on the building definition.** Optional `Int` in `game-data.json`, decoded with `decodeIfPresent`, default `nil` (no limit). Set to 1 on `board`, `market`, `dock`. The Hall keeps its own `hallLimit` rule (checks `hallLevel > 0`), unchanged.
 70. **New `PlacementError.limitReached`.** Thrown in `Placement.check` for a new placement only (`ignoring == nil`), so a move or turn of the only one still works. It counts every building of that definition in the city in any status, so a scaffold counts. Deleting frees the slot. The check runs after the unlock check and before bounds, terrain and overlap.
 71. **Build-menu message:** "Only one of these per city." in `CityScreen.message`. It was not compiled (no Xcode build run).
+
+## Live progress
+
+Slice k (`town/k-live-progress`).
+
+1. **Display only, in memory.** `ConstructionProjection.project` (Core) runs `ConstructionReplay.run` with no events on a copy, from `lastPullAt` to now, with the same `BuildSpeed.scale` and mode as a real sync. `CityViewModel.projectedDisplay` holds the result; `displayState` returns it, or `state` when there is none. Nothing is written to `state`, `lastPullAt`, `food`, the log or the store, so a real sync replays from the saved `lastPullAt` and counts each pull once. `state`'s `didSet` clears the projection.
+2. **What is drawn from the projection:** the building sheet's bars and status line, the in-scene rings, and the header stock numbers. **What is not:** the "!" badge, ready flags, the food-zero warning, the hunger badge, food notices, the 3D art stage, the build-menu cap. They read `state`.
+3. **No "ready" from a projection.** `Result.display(over:)` keeps each scaffold's saved `status` and `ready` flag and shows a scaffold the replay finished as full bars. The finish list only asks the app for a real sync.
+4. **Early out.** `hasOpenScaffold` is one pass over the buildings; timed mode only. With none open, a tick does that pass and returns (and clears an old projection).
+5. **Timer.** `AppContainer` runs a 2 second `Task` loop only while `appIsActive` is true (its `didSet` starts and stops it, so both the launch path and `scenePhase` changes are covered). A tick is skipped while `syncing`, and in the view model while the first-run or stress scene shows. A projected finish starts `syncNow()` at most once per 30 seconds.
+6. **The 3D scene is not redrawn per tick.** `CitySceneView` observes `state`, not the projection, so its art stage changes at the next real sync.
+7. **Food in the projection.** The replay also eats food on its own clock, so the header food number follows it. `foodIsRed`, badges and notices still use the saved wallet.
