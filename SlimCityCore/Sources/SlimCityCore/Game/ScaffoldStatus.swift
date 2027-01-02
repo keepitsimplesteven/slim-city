@@ -29,7 +29,7 @@ public enum ScaffoldStatus {
             guard stock[type] >= need, let perDay = data.construction.pullPerDay[type.rawValue], perDay > 0, curve > 0 else {
                 return nil
             }
-            hours = max(hours, need * 24 / (perDay * curve))
+            hours = max(hours, need * 24 / (perDay * curve * BuildSpeed.scale))
         }
         return hours
     }

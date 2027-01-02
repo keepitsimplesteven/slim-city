@@ -26,9 +26,13 @@ public struct OvernightReport: Equatable, Sendable {
     /// What each day in the sync window paid, oldest first.
     public let dayPayouts: [DayPayout]
     public let foodEaten: Decimal
+    /// Contracts that settled in the gap, oldest first (R7.14).
+    public let contracts: [ContractLogEntry]
 
-    /// Nil when nothing was gained: no scaffold moved and nothing was earned.
-    public static func make(events: [EarnEvent], replay: ReplayResult) -> OvernightReport? {
+    /// Nil when nothing was gained: no scaffold moved, nothing was earned and no contract settled.
+    public static func make(
+        events: [EarnEvent], replay: ReplayResult, contracts: [ContractLogEntry] = []
+    ) -> OvernightReport? {
         var earned: [UUID: ResourceBundle] = [:]
         var pulled: [UUID: ResourceBundle] = [:]
         var ready: [UUID: Date] = [:]
@@ -49,7 +53,8 @@ public struct OvernightReport: Equatable, Sendable {
         for e in events { byDay[e.day] = (byDay[e.day] ?? .zero) + ResourceBundle([e.resource: e.amount]) }
         let days = byDay.keys.sorted().map { DayPayout(day: $0, amount: byDay[$0] ?? .zero) }
         let report = OvernightReport(
-            scaffolds: lines, toStockpile: replay.earnedToStock, dayPayouts: days, foodEaten: replay.foodReport.eaten)
-        return lines.isEmpty && replay.earnedToStock.isEmpty && days.isEmpty ? nil : report
+            scaffolds: lines, toStockpile: replay.earnedToStock, dayPayouts: days, foodEaten: replay.foodReport.eaten,
+            contracts: contracts)
+        return lines.isEmpty && replay.earnedToStock.isEmpty && days.isEmpty && contracts.isEmpty ? nil : report
     }
 }

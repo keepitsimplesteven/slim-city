@@ -9,6 +9,8 @@ public struct MissionCard: Equatable, Identifiable, Sendable {
     public let name: String
     /// "Easy", "Medium" or "Hard".
     public let tierTag: String
+    /// One line on what counts, such as "Walk the town walls".
+    public let blurb: String
     public let resource: ResourceType
     public let state: MissionState
     /// "4,200 / 7,500 steps".
@@ -91,7 +93,8 @@ public final class MissionBoardModel {
         return slots.map { slot in
             let fraction = slot.target > 0 ? min(1, NSDecimalNumber(decimal: slot.progress / slot.target).doubleValue) : 0
             return MissionCard(
-                id: slot.id, name: slot.kind.name, tierTag: Self.tierTags[min(slot.tier, 2)], resource: slot.resource,
+                id: slot.id, name: slot.kind.name, tierTag: Self.tierTags[min(slot.tier, 2)],
+                blurb: Self.blurbs[slot.kind.id] ?? "", resource: slot.resource,
                 state: slot.state,
                 progressText: "\(Self.format(slot.progress, slot.kind.metric)) / \(Self.format(slot.target, slot.kind.metric)) \(Self.unit(slot.kind.metric))",
                 fraction: slot.state == .active ? fraction : 1, reward: slot.reward)
@@ -174,6 +177,12 @@ public final class MissionBoardModel {
     // MARK: Formatting
 
     private static let tierTags = ["Easy", "Medium", "Hard"]
+    private static let blurbs = [
+        "patrol": "Walk the town walls",
+        "courier": "Run deliveries (running workouts)",
+        "repairs": "Strength, HIIT or core workout",
+        "reflection": "A mindful session",
+    ]
 
     private static func unit(_ metric: String) -> String {
         switch metric {

@@ -18,6 +18,8 @@ public enum PlacementError: Error, Equatable, Sendable {
     case terrain
     /// Only one Village Hall.
     case hallLimit
+    /// The building's `maxPerCity` is already reached (R1.4).
+    case limitReached
     /// An upgrade needs these building ids open first.
     case needsBuildings([String])
     case upgradeInProgress

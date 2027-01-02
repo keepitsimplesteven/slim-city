@@ -16,7 +16,7 @@ struct SceneOverlays: View {
     var body: some View {
         let _ = cameraTick
         ZStack {
-            ForEach(viewModel.state.buildings) { b in
+            ForEach(viewModel.displayState.buildings) { b in
                 if let def = viewModel.definition(of: b) {
                     BuildingMarkers(viewModel: viewModel, building: b, isFirstScaffold: b.id == firstScaffoldID)
                         .position(point(b.anchor, b.rotation, def, lift: 34 * markerScale))

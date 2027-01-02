@@ -1,10 +1,14 @@
 import Foundation
 import SlimCityCore
 
-/// The two local notifications (R26).
+/// The local notifications (R26, town R11).
 public enum NotificationKind: String, Codable, Sendable, CaseIterable {
     case buildReady
     case foodShort
+    /// A city sent a Dock offer.
+    case dockOffer
+    /// A Dock contract settled, or is held waiting for its city.
+    case contractEnded
 }
 
 /// Sends local notifications. The live one uses `UserNotifications`; tests use a
@@ -50,11 +54,20 @@ public struct NotificationLimiter: Equatable, Codable, Sendable {
 
 public enum NotificationPlanner {
     /// Which notifications a finished sync calls for: a build that became ready,
-    /// and food that ran short.
+    /// food that ran short, and what the Dock reports (a city offer, a contract that
+    /// ended or is pending). Each kind once; the limiter applies the per-day rule.
     public static func kinds(for report: SyncReport) -> [NotificationKind] {
         var kinds: [NotificationKind] = []
         if !report.readyIDs.isEmpty { kinds.append(.buildReady) }
         if report.foodReport.shortage { kinds.append(.foodShort) }
+        for notice in report.dockNotices {
+            let kind: NotificationKind
+            switch notice {
+            case .offerArrived: kind = .dockOffer
+            case .contractEnded, .contractWaiting: kind = .contractEnded
+            }
+            if !kinds.contains(kind) { kinds.append(kind) }
+        }
         return kinds
     }
 }

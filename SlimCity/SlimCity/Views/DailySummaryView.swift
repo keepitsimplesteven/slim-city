@@ -16,6 +16,7 @@ struct DailySummaryView: View {
                     Text(OvernightView.title).font(KUI.headline)
                     ForEach(away.scaffolds, id: \.self) { Text($0) }
                     if let stock = away.stockLine { Text(stock) }
+                    ForEach(away.contracts, id: \.self) { Text($0) }
                     ForEach(away.days, id: \.self) { Text($0).font(KUI.footnote).foregroundStyle(KUI.inkSoft) }
                 }
                 Rectangle().fill(KUI.ink.opacity(0.25)).frame(height: 2)

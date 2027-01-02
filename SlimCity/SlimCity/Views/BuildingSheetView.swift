@@ -13,7 +13,7 @@ struct BuildingSheetView: View {
     @State private var showUpgrades = false
 
     var body: some View {
-        if let b = viewModel.state.building(id), let def = viewModel.definition(of: b) {
+        if let b = viewModel.displayState.building(id), let def = viewModel.definition(of: b) {
             let model = viewModel.sheetModel(for: b)
             ScrollViewReader { proxy in
                 ScrollView {
@@ -23,6 +23,7 @@ struct BuildingSheetView: View {
                         // New buildings open on their own (R11). Only a finished upgrade waits for the tap.
                         if model.upgradeReady { readyPart(b).id(SheetPart.open.rawValue) }
                         if model.kind == .scaffold { scaffoldPart(b, title: "Building") }
+                        if model.kind == .open { featureBody(def) }
                         if model.kind == .open || model.kind == .stub { openCard(b, def, model) }
                         if model.upgradeInProgress, let s = b.scaffold { scaffoldPart(b, scaffold: s, title: "Upgrade").id(SheetPart.upgrade.rawValue) }
                     }
@@ -119,6 +120,23 @@ struct BuildingSheetView: View {
         case .food: return .red
         case .wood: return .green
         case .stone, .gold: return .blue
+        }
+    }
+
+    // MARK: Town features (town R1.1)
+
+    /// The screen of an open building whose `featureId` is registered. A missing model draws nothing.
+    @ViewBuilder
+    private func featureBody(_ def: BuildingDefinition) -> some View {
+        switch def.featureId {
+        case "marketplace":
+            if let m = viewModel.marketplaceModel { MarketplaceView(model: m, data: viewModel.data) }
+        case "missionBoard":
+            if let m = viewModel.missionBoardModel { MissionBoardView(model: m, data: viewModel.data) }
+        case "dock":
+            if let m = viewModel.dockModel { DockView(model: m, data: viewModel.data) }
+        default:
+            EmptyView()
         }
     }
 

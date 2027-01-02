@@ -15,6 +15,10 @@ public enum Placement {
                 throw .locked(level: definition.unlockLevel)
             }
         }
+        if ignoring == nil, let limit = definition.maxPerCity,
+           state.buildings.filter({ $0.definitionID == definition.id }).count >= limit {
+            throw .limitReached
+        }
         let cells = Grid.cells(definition.footprint, anchor: anchor, rotation: rotation)
         guard Grid.isInside(cells, Grid.bounds(data.grid, hallLevel: state.hallLevel)) else { throw .outOfBounds }
         try checkTerrain(definition, cells: cells, data: data)

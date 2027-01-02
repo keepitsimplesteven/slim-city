@@ -99,7 +99,7 @@ Rules that apply to every requirement:
 
 ### R4. Health reads for missions (T03)
 
-1. The app reads, per local day: steps; running workouts' distance; the minutes of the listed workout types; Mindful Minutes. Steps and workouts are already authorized. `mindfulSession` is a new read type, requested at first run.
+1. The app reads, per local day: steps; running workouts' distance; the minutes of the listed workout types; Mindful Minutes. Steps and workouts are already authorized. `mindfulSession` and `distanceWalkingRunning` are new read types, requested at first run. An install that was asked before sees the ask once more, because the read set changed (decision 35).
 2. Running distance comes from workout statistics (`distanceWalkingRunning` for `.running` workouts). `HKWorkout.totalDistance` is not used (deprecated).
 3. Steps use a statistics query so Watch and phone are not counted twice.
 4. A late-synced sample keeps its own times. Read-only. Delivery follows background delivery (about hourly at best). Missions are "as live as Health allows".

@@ -99,9 +99,9 @@ public struct MissionRecord: Codable, Equatable, Sendable {
 
 extension DayKey {
     /// `yyyy-MM-dd`: a stable text form for seeds and record keys.
-    var stamp: String { String(format: "%04d-%02d-%02d", year, month, day) }
+    public var stamp: String { String(format: "%04d-%02d-%02d", year, month, day) }
 
-    init?(stamp: String) {
+    public init?(stamp: String) {
         let parts = stamp.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         self.init(year: parts[0], month: parts[1], day: parts[2])

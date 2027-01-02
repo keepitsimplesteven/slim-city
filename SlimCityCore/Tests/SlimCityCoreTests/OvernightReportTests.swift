@@ -25,6 +25,30 @@ struct OvernightReportTests {
         ConstructionReplay.run(s, events: events, food: FoodState(lastFoodAt: t0), from: t0, to: h(hours), data: data())
     }
 
+    private func entry(_ received: Int) -> ContractLogEntry {
+        ContractLogEntry(
+            city: "ironhaven", cityName: "Ironhaven", termHours: 24, sentResource: .wood, sentAmount: 25,
+            receivedResource: .stone, receivedAmount: received, endedAt: h(5))
+    }
+
+    @Test("a settled contract alone makes a report, with its lines")
+    func contractOnly() throws {
+        let replay = run(CityState(wallet: ResourceBundle(), buildings: []), [], hours: 6)
+        #expect(OvernightReport.make(events: [], replay: replay) == nil)
+        let r = try #require(OvernightReport.make(events: [], replay: replay, contracts: [entry(7)]))
+        #expect(r.contracts.map(\.sentLine) == ["You sent 25 wood to Ironhaven"])
+        #expect(r.contracts.map(\.receivedLine) == ["You received 7 stone from Ironhaven"])
+    }
+
+    @Test("contracts ride along with a night's earnings")
+    func contractWithEarnings() throws {
+        let events = [EarnEvent(time: h(1), resource: .wood, amount: 20, day: d1)]
+        let replay = run(CityState(wallet: ResourceBundle(), buildings: []), events, hours: 6)
+        let r = try #require(OvernightReport.make(events: events, replay: replay, contracts: [entry(7), entry(9)]))
+        #expect(r.contracts.count == 2)
+        #expect(r.dayPayouts.count == 1)
+    }
+
     @Test("a night with earnings and pulls lists each scaffold's gains and when it became ready")
     func night() throws {
         let a = scaffold(30, workers: 1), b = scaffold(500, workers: 1)

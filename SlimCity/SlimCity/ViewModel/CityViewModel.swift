@@ -52,7 +52,16 @@ public struct HeaderModel: Equatable, Sendable {
 @Observable
 public final class CityViewModel {
     // MARK: City state
-    public private(set) var state: CityState
+    public private(set) var state: CityState {
+        // A projection belongs to the state it was made from.
+        didSet { projectedDisplay = nil }
+    }
+    /// The city as a sync with no new events would show it right now. Memory only, display only:
+    /// never saved, never read by any rule, and cleared whenever `state` changes.
+    private var projectedDisplay: CityState?
+    /// What the screens draw for scaffold bars, rings and stockpile numbers. Rules, badges and
+    /// the food warning keep reading `state`.
+    public var displayState: CityState { projectedDisplay ?? state }
     public private(set) var log: StateLog
     public private(set) var paid: PaidProgress
     public private(set) var food: FoodState?
@@ -111,6 +120,11 @@ public final class CityViewModel {
     /// Set by the app: runs a full Health read now, waiting for one already running (the refresh icon).
     public var forceSync: (@MainActor () async -> Void)?
     public var onHallPlaced: (@MainActor () -> Void)?
+    /// Set by the app: the screens' models for the three town buildings (town R1.1). Nil in tests
+    /// and previews that never open those screens.
+    public var marketplaceModel: MarketplaceModel?
+    public var missionBoardModel: MissionBoardModel?
+    public var dockModel: DockModel?
     private let store: PersistenceController?
     private let clock: Clock
     private let defaults: UserDefaults
@@ -181,7 +195,7 @@ public final class CityViewModel {
     public var header: HeaderModel {
         let people = People.summary(state, data: data)
         return HeaderModel(
-            wallet: Dictionary(uniqueKeysWithValues: ResourceType.allCases.map { ($0, state.wallet.display($0)) }),
+            wallet: Dictionary(uniqueKeysWithValues: ResourceType.allCases.map { ($0, displayState.wallet.display($0)) }),
             peopleUsed: people.stationed + people.working,
             peopleTotal: people.total,
             foodIsRed: state.wallet[.food] <= 0,
@@ -212,7 +226,7 @@ public final class CityViewModel {
 
     /// The status line for a scaffold: needs a worker, waiting on, or an hour count (R12).
     public func scaffoldStatus(_ scaffold: Scaffold) -> ScaffoldStatusModel {
-        ScaffoldStatusModel.make(scaffold, stock: state.wallet, data: data)
+        ScaffoldStatusModel.make(scaffold, stock: displayState.wallet, data: data)
     }
 
     /// The latest causes on a scaffold, from the log: earned from workouts, pulled from stock (R12).
@@ -789,6 +803,26 @@ public final class CityViewModel {
             try? store?.appendLog(change)
         }
         persistCity()
+    }
+
+    public func clearProjection() { projectedDisplay = nil }
+
+    /// One live-progress tick (every 2 seconds while the app is active). Fills `displayState` from a
+    /// replay on a copy and writes nothing else. Returns true when the projection shows a scaffold
+    /// finishing, so the app can run one real sync. Nothing is marked ready here.
+    @discardableResult
+    public func tickProjection() -> Bool {
+        guard !ephemeral, !needsFirstRun, ConstructionProjection.hasOpenScaffold(state, mode: constructionMode) else {
+            if projectedDisplay != nil { projectedDisplay = nil }
+            return false
+        }
+        let now = clock.now
+        let from = min(lastPullAt ?? lastSyncAt ?? trackingStartedAt ?? now, now)
+        let foodStart = food ?? FoodState(lastFoodAt: trackingStartedAt ?? now)
+        guard let result = ConstructionProjection.project(
+            state, food: foodStart, from: from, to: now, data: data, mode: constructionMode) else { return false }
+        projectedDisplay = result.display(over: state)
+        return !result.finishing.isEmpty
     }
 
     private func commit(_ result: ConstructionResult) {

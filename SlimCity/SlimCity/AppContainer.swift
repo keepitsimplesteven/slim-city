@@ -17,6 +17,7 @@ final class AppContainer {
     let cityViewModel: CityViewModel
 
     private let persistence: PersistenceController?
+    private let dockService: DockService
     private let realHealth: any HealthDataProviding
     private let notifications: any NotificationService
     private var coordinator: LiveSyncCoordinator?
@@ -26,7 +27,44 @@ final class AppContainer {
     private let calendar = Calendar.current
 
     /// False while the app is in the background, so a background wake may notify.
-    var appIsActive = false   // true once the app is in the foreground; a background wake leaves it false
+    var appIsActive = false {  // true once the app is in the foreground; a background wake leaves it false
+        didSet { if appIsActive != oldValue { updateLiveTick() } }
+    }
+
+    // MARK: Live progress
+    private var liveTickTask: Task<Void, Never>?
+    private var lastFinishSyncAt: Date?
+    private static let liveTickSeconds = 2.0
+    /// A projected finish asks for a real sync, at most this often.
+    private static let finishSyncGapSeconds: TimeInterval = 30
+
+    /// The 2 second timer runs only while the app is active.
+    private func updateLiveTick() {
+        if appIsActive {
+            guard liveTickTask == nil else { return }
+            liveTickTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(Self.liveTickSeconds))
+                    guard !Task.isCancelled else { return }
+                    self?.liveTick()
+                }
+            }
+        } else {
+            liveTickTask?.cancel()
+            liveTickTask = nil
+            cityViewModel.clearProjection()
+        }
+    }
+
+    /// Display-only. Skips while a sync runs; a projected finish triggers a real sync, throttled.
+    private func liveTick() {
+        guard !syncing else { return }
+        guard cityViewModel.tickProjection() else { return }
+        let now = Date()
+        if let last = lastFinishSyncAt, now.timeIntervalSince(last) < Self.finishSyncGapSeconds { return }
+        lastFinishSyncAt = now
+        Task { await syncNow() }
+    }
 
     #if DEBUG
     /// The fake Health feed for DEBUG builds (R17.4).
@@ -40,6 +78,9 @@ final class AppContainer {
     private static let limiterKey = "slimcity.notificationLimiter"
 
     init() {
+        #if DEBUG
+        Self.debugLoadBuildSpeed()
+        #endif
         // A bad bundled data file is a build mistake the Core tests catch.
         let data = (try? GameData.load()) ?? { fatalError("game-data.json is invalid") }()
         self.data = data
@@ -47,7 +88,21 @@ final class AppContainer {
         self.router = router
         let controller = try? PersistenceController()
         self.persistence = controller
-        self.cityViewModel = CityViewModel(data: data, store: controller, router: router)
+        let city = CityViewModel(data: data, store: controller, router: router)
+        self.cityViewModel = city
+        let dockService = DockService(store: controller, data: data)
+        self.dockService = dockService
+        // The three town buildings' screens (town R1.1). Each reads its own saved record.
+        city.marketplaceModel = MarketplaceModel(city: city, store: controller)
+        city.dockModel = DockModel(service: dockService, city: city)
+        #if canImport(HealthKit)
+        let missionHealth: any MissionHealthProviding = HealthKitMissionProvider(
+            strengthWorkoutTypes: data.missions.strengthWorkoutTypes,
+            skipTypedIn: data.hooks["typedInFilter"]?.on == true)
+        #else
+        let missionHealth: any MissionHealthProviding = UnavailableHealthProvider()
+        #endif
+        city.missionBoardModel = MissionBoardModel(city: city, health: missionHealth, store: controller)
 
         #if canImport(HealthKit)
         self.realHealth = HealthKitService()
@@ -86,6 +141,7 @@ final class AppContainer {
     private func rebuildCoordinator() {
         guard let persistence else { coordinator = nil; return }
         coordinator = LiveSyncCoordinator(provider: provider, store: persistence, data: data, calendar: calendar)
+        coordinator?.dock = dockService
     }
 
     /// Called on launch and when the app returns to the foreground (R27.1).
@@ -116,6 +172,8 @@ final class AppContainer {
         let outcome = await coordinator.sync()
         let kinds = cityViewModel.handle(outcome)
         await notify(kinds)
+        // The board's progress is read live from Health at each sync (town R3.4).
+        await cityViewModel.missionBoardModel?.refresh()
     }
 
     /// The refresh icon. Unlike `syncNow` it does not skip when a sync is running: it waits for that
@@ -166,6 +224,21 @@ final class AppContainer {
     }
 
     func debugResetFeed() { fakeFeed.clear() }
+
+    private static let buildSpeedKey = "slimcity.debug.buildSpeed"
+
+    /// Loads the saved build speed scale. Called once at launch.
+    static func debugLoadBuildSpeed() {
+        let saved = UserDefaults.standard.double(forKey: buildSpeedKey)
+        BuildSpeed.scale = saved > 0 ? Decimal(saved) : 1
+        UserDefaults.standard.removeObject(forKey: "slimcity.debug.timeOffsetSeconds")   // an earlier build kept one
+    }
+
+    /// Sets how fast workers build, and keeps it across launches.
+    func debugSetBuildSpeed(_ scale: Double) {
+        BuildSpeed.scale = Decimal(scale)
+        UserDefaults.standard.set(scale, forKey: Self.buildSpeedKey)
+    }
 
     /// Task 6.6: 30 staged buildings on the real display, measured for 10 seconds.
     /// The result is printed (`STRESS_RESULT ...`, readable with `devicectl --console`)
