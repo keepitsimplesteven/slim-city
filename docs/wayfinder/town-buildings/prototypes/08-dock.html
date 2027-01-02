@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE (throwaway): Dock screen, ticket 08</title>
+<!-- Question: how should the Dock look and behave? Pick a city, set a contract (send, receive, term),
+     watch it run, collect at the end, see the log. Three structurally different variants:
+     A cities first, B sentence builder, C tabs. Switch with the bar, the arrow keys, or ?variant=A|B|C.
+     State is in memory. Fake time: use the side panel. -->
+<style>
+:root{--bg:#3B9C74;--panel:#1f2a33;--ink:#f3f5f7;--mute:#9fb0bd;--accent:#ffd24a;--ok:#6fe39a;--bad:#ff5a5a}
+*{box-sizing:border-box}
+body{margin:0;background:#111;font:14px system-ui;color:var(--ink);display:flex;gap:16px;justify-content:center;align-items:flex-start;padding:10px}
+#app{position:relative;width:390px;height:780px;background:var(--bg);overflow:hidden;border-radius:28px;box-shadow:0 0 0 8px #000;flex:none}
+#hdr{position:absolute;top:0;left:0;right:0;padding:34px 8px 8px;display:flex;gap:6px;background:linear-gradient(#0008,#0000);z-index:5}
+.res{flex:1;background:var(--panel);border-radius:10px;padding:5px 6px;text-align:center;font-weight:600}
+.res small{display:block;color:var(--mute);font-weight:400;font-size:10px}
+#city{position:absolute;inset:100px 10px 0;opacity:.5;display:grid;place-items:center;font-size:60px}
+#sheet{position:absolute;left:0;right:0;bottom:0;top:120px;background:var(--panel);border-radius:20px 20px 0 0;padding:14px;z-index:30;overflow:auto}
+h2{margin:0 0 2px;font-size:18px} h3{margin:10px 0 4px;font-size:14px} .mute{color:var(--mute);font-size:12px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pill{background:#0005;border-radius:20px;padding:4px 10px;font-size:12px}
+.bar{height:10px;background:#0006;border-radius:5px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--ok)}
+.btn{border:0;border-radius:12px;padding:10px 16px;font:700 14px system-ui;cursor:pointer;background:#fff2;color:var(--ink)}
+.btn.go{background:var(--ok);color:#000}.btn.bad{background:#7a2b2b}.btn:disabled{opacity:.35;cursor:default}.btn.on{background:var(--accent);color:#000}
+.card{background:#0004;border-radius:14px;padding:12px;margin-bottom:10px}.card.sel{outline:2px solid var(--accent)}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1}.ic{font-size:28px}.gap{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{padding:6px 10px;border-radius:16px;background:#fff2;cursor:pointer;font-size:13px}.chip.on{background:var(--accent);color:#000;font-weight:700}
+.mini{display:inline-block;width:46px;height:6px;background:#0006;border-radius:3px;overflow:hidden;vertical-align:middle}.mini i{display:block;height:100%;background:var(--ok)}
+.sent{font-size:13px;margin:4px 0}
+.sentence{font-size:16px;line-height:2.2}
+select{background:#0008;color:var(--ink);border:1px solid #fff3;border-radius:8px;padding:4px 6px;font:700 15px system-ui}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs .btn{flex:1;padding:8px 4px;font-size:12px}
+.log{border-bottom:1px solid #fff1;padding:7px 0;font-size:13px}
+.route{display:flex;align-items:center;justify-content:space-between;text-align:center;margin:8px 0}
+.node{font-size:34px}.arrow{flex:1;font-size:12px;color:var(--mute)}
+#dbg{width:300px;background:#222;border-radius:14px;padding:12px;font-size:12px}
+#dbg label{display:block;margin:8px 0 2px;color:#bbb}#dbg input[type=range]{width:100%}#dbg button{margin:3px 3px 0 0}
+#sw{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);background:#fff;color:#000;border-radius:30px;padding:6px 8px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 16px #000a;z-index:99;font-weight:700}
+#sw button{border:0;background:#eee;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer}
+</style></head><body>
+<div id="app"><div id="hdr"></div><div id="city">⚓</div><div id="sheet"></div></div>
+<div id="dbg"></div>
+<div id="sw"><button onclick="step(-1)">‹</button><span id="swl"></span><button onclick="step(1)">›</button></div>
+<script>
+// ---- data (would be game-data.json) ----
+const RES=['food','wood','stone'], ICON={food:'🌾',wood:'🪵',stone:'🪨'}, RBASE={food:100,wood:30,stone:12};
+const CITIES=[
+ {id:'green',name:'Greenmere',icon:'🌻',tag:'Farmers',p:{food:1,wood:.4,stone:.5}},
+ {id:'iron',name:'Ironhaven',icon:'⛏️',tag:'Miners',p:{food:.5,wood:.6,stone:1}},
+ {id:'timber',name:'Timberfall',icon:'🌲',tag:'Loggers',p:{food:.6,wood:1,stone:.5}},
+ {id:'gold',name:'Goldcrest',icon:'👑',tag:'Traders',p:{food:.4,wood:.5,stone:.4}}];
+const TERMS=[{h:24,s:25},{h:48,s:30},{h:72,s:35}];
+// ---- state ----
+const S={stock:{food:0,wood:0,stone:0,gold:0},c:null,hours:0,pending:false,log:[],myRate:{food:4,wood:3,stone:1},
+ dock:true,confirm:false,draft:{city:'iron',send:'wood',recv:'stone',term:1}};
+const city=id=>CITIES.find(c=>c.id===id);
+const cityDay=(c,r)=>RBASE[r]*c.p[r];            // the city's day total (fake)
+function calc(c,h){return{sent:Math.round(S.myRate[c.send]*h*c.share/100*10)/10,got:Math.round(cityDay(city(c.city),c.recv)*h/24*c.share/100*10)/10}}
+function sign(){const d=S.draft,t=TERMS[d.term];S.c={city:d.city,send:d.send,recv:d.recv,term:t.h,share:t.s};S.hours=0;S.confirm=false;draw()}
+function cancel(){S.c=null;S.confirm=false;draw()}
+function tick(){if(S.c&&S.hours>=S.c.term&&!S.pending){const r=calc(S.c,S.c.term);S.stock[S.c.recv]+=Math.round(r.got);
+ S.log.unshift({city:city(S.c.city).name,send:S.c.send,recv:S.c.recv,sent:Math.round(r.sent),got:Math.round(r.got),term:S.c.term});S.c=null;S.hours=0}}
+// ---- shared blocks ----
+function active(){const c=S.c,r=calc(c,Math.min(S.hours,c.term)),left=Math.max(0,c.term-S.hours);
+ return `<div class="card"><div class="row"><div class="ic">${city(c.city).icon}</div><div class="grow"><b>${city(c.city).name}</b>
+ <div class="mute">${c.term} h contract at ${c.share}%</div></div><span class="pill">${left>=24?Math.floor(left/24)+'d ':''}${Math.round(left%24)}h left</span></div>
+ <div class="bar"><i style="width:${Math.min(100,100*S.hours/c.term)}%"></i></div>
+ <div class="sent">📤 So far you sent ${ICON[c.send]} ${r.sent} ${c.send} to ${city(c.city).name}</div>
+ <div class="sent">📥 So far you will receive ${ICON[c.recv]} ${r.got} ${c.recv}</div>
+ <div class="mute">You get the lump when the term ends. Your own earnings are never touched.</div>
+ ${S.pending&&S.hours>=c.term?'<div class="pill" style="margin-top:8px;display:inline-block">⏳ Waiting for '+city(c.city).name+'</div>':''}
+ <div style="margin-top:8px">${S.confirm?'<button class="btn bad" onclick="cancel()">Yes, cancel. I get nothing.</button> <button class="btn" onclick="S.confirm=false;draw()">Keep it</button>':'<button class="btn" onclick="S.confirm=true;draw()">Cancel contract</button>'}</div></div>`}
+function logList(){return S.log.length?S.log.map(l=>`<div class="log">With <b>${l.city}</b> (${l.term} h)<br>You sent ${ICON[l.send]} ${l.sent} ${l.send} / You received ${ICON[l.recv]} ${l.got} ${l.recv}</div>`).join(''):'<div class="mute">No contracts finished yet.</div>'}
+function termChips(){return `<div class="gap">${TERMS.map((t,i)=>`<span class="chip ${S.draft.term===i?'on':''}" onclick="S.draft.term=${i};draw()">${t.h} h at ${t.s}%</span>`).join('')}</div>`}
+function resChips(key){return `<div class="gap">${RES.map(r=>`<span class="chip ${S.draft[key]===r?'on':''}" onclick="S.draft.${key}='${r}';draw()">${ICON[r]} ${r}</span>`).join('')}</div>`}
+function summary(){const d=S.draft,t=TERMS[d.term];return `<div class="mute">You send ${d.send} and receive ${d.recv} from ${city(d.city).name} for ${t.h} h. The city earns about ${Math.round(cityDay(city(d.city),d.recv))} ${d.recv} a day, so you would get about ${Math.round(cityDay(city(d.city),d.recv)*t.h/24*t.s/100)}.</div>`}
+function head(){return `<div class="top"><div><h2>Dock</h2><div class="mute">Trade with other cities</div></div><span class="pill">${S.c?'1 of 1 contract':'No contract'}</span></div>`}
+// ---- variants ----
+const V={
+A:{name:'Cities first',html(){const d=S.draft;
+ if(S.c)return head()+active()+'<h3>Log</h3>'+logList();
+ return head()+`<h3>Choose a city</h3>`+CITIES.map(c=>`<div class="card ${d.city===c.id?'sel':''}" onclick="S.draft.city='${c.id}';draw()"><div class="row"><div class="ic">${c.icon}</div>
+ <div class="grow"><b>${c.name}</b> <span class="mute">${c.tag}</span><div class="mute">${RES.map(r=>ICON[r]+' <span class=mini><i style="width:'+c.p[r]*100+'%"></i></span>').join('  ')}</div></div></div></div>`).join('')+
+ `<h3>You send</h3>${resChips('send')}<h3>You receive</h3>${resChips('recv')}<h3>Term</h3>${termChips()}${summary()}
+ <button class="btn go" style="width:100%;margin-top:10px" onclick="sign()">Sign contract</button><h3>Log</h3>${logList()}`}},
+B:{name:'Sentence builder',html(){const d=S.draft;
+ if(S.c){const c=S.c;return head()+`<div class="route"><div class="node">🏠<div class="mute">You</div></div><div class="arrow">${ICON[c.send]} ${c.send} →<br>← ${ICON[c.recv]} ${c.recv}</div><div class="node">${city(c.city).icon}<div class="mute">${city(c.city).name}</div></div></div>`+active()+'<h3>Log</h3>'+logList()}
+ const opt=(arr,v,f)=>arr.map(x=>`<option value="${x.v}" ${x.v==v?'selected':''}>${x.t}</option>`).join('');
+ return head()+`<div class="card sentence">I send <select onchange="S.draft.send=this.value;draw()">${opt(RES.map(r=>({v:r,t:ICON[r]+' '+r})),d.send)}</select>
+ to <select onchange="S.draft.city=this.value;draw()">${opt(CITIES.map(c=>({v:c.id,t:c.icon+' '+c.name})),d.city)}</select>
+ and get <select onchange="S.draft.recv=this.value;draw()">${opt(RES.map(r=>({v:r,t:ICON[r]+' '+r})),d.recv)}</select>
+ back, for <select onchange="S.draft.term=+this.value;draw()">${opt(TERMS.map((t,i)=>({v:i,t:t.h+' hours'})),d.term)}</select>
+ at <b>${TERMS[d.term].s}%</b>.</div>${summary()}
+ <button class="btn go" style="width:100%;margin-top:10px" onclick="sign()">Sign contract</button><h3>Log</h3>${logList()}`}},
+C:{name:'Tabs',tab:0,html(){const t=V.C.tab,d=S.draft;
+ const tabs=`<div class="tabs">${['Cities','Contract','Log'].map((n,i)=>`<button class="btn ${t===i?'on':''}" onclick="V.C.tab=${i};draw()">${n}</button>`).join('')}</div>`;
+ let body='';
+ if(t===0)body=CITIES.map(c=>`<div class="card ${d.city===c.id?'sel':''}" onclick="S.draft.city='${c.id}';V.C.tab=1;draw()"><div class="row"><div class="ic">${c.icon}</div><div class="grow"><b>${c.name}</b><div class="mute">${c.tag}</div></div>
+ <div class="mute" style="text-align:right">${RES.map(r=>ICON[r]+' '+Math.round(c.p[r]*100)+'%').join('<br>')}</div></div></div>`).join('');
+ if(t===1)body=S.c?active():`<div class="card"><b>${city(d.city).icon} ${city(d.city).name}</b> <span class="mute">(change in Cities)</span><h3>You send</h3>${resChips('send')}<h3>You receive</h3>${resChips('recv')}<h3>Term</h3>${termChips()}${summary()}
+ <button class="btn go" style="width:100%;margin-top:10px" onclick="sign()">Sign contract</button></div>`;
+ if(t===2)body=logList();
+ return head()+tabs+body}}};
+// ---- shell ----
+let cur=(new URLSearchParams(location.search).get('variant')||'A').toUpperCase();const ks=Object.keys(V);
+function step(d){cur=ks[(ks.indexOf(cur)+d+ks.length)%ks.length];history.replaceState(0,'','?variant='+cur);draw()}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+function draw(){tick();
+ document.getElementById('hdr').innerHTML=['food','wood','stone'].map(r=>`<div class="res">${ICON[r]} ${S.stock[r]}<small>${r}</small></div>`).join('');
+ document.getElementById('sheet').innerHTML=S.dock?V[cur].html():'<div style="text-align:center;padding:30px;color:var(--mute)">No Dock built.<br>Build one to trade.</div>';
+ document.getElementById('swl').textContent=cur+' ('+V[cur].name+')';
+ document.getElementById('dbg').innerHTML=`<b>Fake time and earnings</b><label>Hours into the contract: ${S.hours}</label>
+ <input type=range min=0 max=76 value=${S.hours} oninput="S.hours=+this.value;draw()">
+ <label>Your wood per hour: ${S.myRate.wood}</label><input type=range min=0 max=10 value=${S.myRate.wood} oninput="S.myRate.wood=+this.value;draw()">
+ <label>Your food per hour: ${S.myRate.food}</label><input type=range min=0 max=10 value=${S.myRate.food} oninput="S.myRate.food=+this.value;draw()">
+ <div style="margin-top:8px"><button class=btn onclick="S.pending=!S.pending;draw()">City data: ${S.pending?'PENDING':'final'}</button>
+ <button class=btn onclick="S.dock=!S.dock;draw()">${S.dock?'Remove':'Build'} Dock</button></div>
+ <p class=mute>Drag hours past the term to settle. Pending holds the payout. Cancel early pays nothing. Gold is not tradable.</p>`}
+draw();
+</script></body></html>

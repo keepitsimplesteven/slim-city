@@ -1,0 +1,119 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE (throwaway): Dock screen round 2, ticket 08</title>
+<!-- Round 2, from the owner's feedback on B. No contract: you see only the list of cities.
+     Pick a city, send an offer (I need, I offer, For). The city can accept, decline or counter.
+     Back and forth until both accept or someone cancels. Then the contract screen (B's second screen).
+     The city's reply is a placeholder: use the side panel to force it. State is in memory. -->
+<style>
+:root{--bg:#3B9C74;--panel:#1f2a33;--ink:#f3f5f7;--mute:#9fb0bd;--accent:#ffd24a;--ok:#6fe39a;--bad:#ff5a5a}
+*{box-sizing:border-box}
+body{margin:0;background:#111;font:14px system-ui;color:var(--ink);display:flex;gap:16px;justify-content:center;align-items:flex-start;padding:10px}
+#app{position:relative;width:390px;height:780px;background:var(--bg);overflow:hidden;border-radius:28px;box-shadow:0 0 0 8px #000;flex:none}
+#hdr{position:absolute;top:0;left:0;right:0;padding:34px 8px 8px;display:flex;gap:6px;background:linear-gradient(#0008,#0000);z-index:5}
+.res{flex:1;background:var(--panel);border-radius:10px;padding:5px 6px;text-align:center;font-weight:600}
+.res small{display:block;color:var(--mute);font-weight:400;font-size:10px}
+#city{position:absolute;inset:100px 10px 0;opacity:.5;display:grid;place-items:center;font-size:60px}
+#sheet{position:absolute;left:0;right:0;bottom:0;top:120px;background:var(--panel);border-radius:20px 20px 0 0;padding:14px;z-index:30;overflow:auto}
+h2{margin:0 0 2px;font-size:18px} h3{margin:12px 0 4px;font-size:14px} .mute{color:var(--mute);font-size:12px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pill{background:#0005;border-radius:20px;padding:4px 10px;font-size:12px}
+.bar{height:10px;background:#0006;border-radius:5px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--ok)}
+.btn{border:0;border-radius:12px;padding:10px 16px;font:700 14px system-ui;cursor:pointer;background:#fff2;color:var(--ink)}
+.btn.go{background:var(--ok);color:#000}.btn.bad{background:#7a2b2b}.btn.on{background:var(--accent);color:#000}.btn.w{width:100%;margin-top:8px}
+.card{background:#0004;border-radius:14px;padding:12px;margin-bottom:10px}.card.tap{cursor:pointer}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1}.ic{font-size:28px}
+.mini{display:inline-block;width:46px;height:6px;background:#0006;border-radius:3px;overflow:hidden;vertical-align:middle}.mini i{display:block;height:100%;background:var(--ok)}
+.field{display:flex;align-items:center;justify-content:space-between;padding:8px 2px;font-size:16px;border-bottom:1px solid #fff1}.field:last-child{border:0}.field span{font-weight:700}
+select{background:#0008;color:var(--ink);border:1px solid #fff3;border-radius:8px;padding:4px 6px;font:700 15px system-ui}
+.log{border-bottom:1px solid #fff1;padding:7px 0;font-size:13px}
+.route{display:flex;align-items:center;justify-content:space-between;text-align:center;margin:8px 0}
+.node{font-size:34px}.arrow{flex:1;font-size:12px;color:var(--mute)}
+.thread{border-left:3px solid #fff2;padding-left:10px;margin:6px 0;font-size:13px}.thread.me{border-color:var(--accent)}.thread.them{border-color:var(--ok)}
+.diff{color:var(--accent);font-weight:700}
+#dbg{width:300px;background:#222;border-radius:14px;padding:12px;font-size:12px}
+#dbg label{display:block;margin:8px 0 2px;color:#bbb}#dbg input[type=range]{width:100%}#dbg button{margin:3px 3px 0 0}
+</style></head><body>
+<div id="app"><div id="hdr"></div><div id="city">⚓</div><div id="sheet"></div></div>
+<div id="dbg"></div>
+<script>
+// ---- data (would be game-data.json) ----
+const RES=['food','wood','stone'], ICON={food:'🌾',wood:'🪵',stone:'🪨'}, RBASE={food:100,wood:30,stone:12};
+const CITIES=[
+ {id:'green',name:'Greenmere',icon:'🌻',tag:'Farmers',p:{food:1,wood:.4,stone:.5}},
+ {id:'iron',name:'Ironhaven',icon:'⛏️',tag:'Miners',p:{food:.5,wood:.6,stone:1}},
+ {id:'timber',name:'Timberfall',icon:'🌲',tag:'Loggers',p:{food:.6,wood:1,stone:.5}},
+ {id:'gold',name:'Goldcrest',icon:'👑',tag:'Traders',p:{food:.4,wood:.5,stone:.4}}];
+const TERMS=[{h:24,s:25},{h:48,s:30},{h:72,s:35}];
+const city=id=>CITIES.find(c=>c.id===id), cityDay=(c,r)=>RBASE[r]*c.p[r];
+// ---- state ----
+// offer = {give, get, term(index)}  (give = what I send, get = what I receive)
+const S={stock:{food:0,wood:0,stone:0},pick:null,draft:{give:'wood',get:'stone',term:1},
+ neg:null,   // {city, thread:[{by,give,get,term}], turn:'them'|'me'}
+ c:null,hours:0,pending:false,log:[],myRate:{food:4,wood:3,stone:1},confirm:false,dock:true};
+const myRate=r=>S.myRate[r]||1;
+function calc(c,h){return{sent:Math.round(myRate(c.give)*h*c.share/100*10)/10,got:Math.round(cityDay(city(c.city),c.get)*h/24*c.share/100*10)/10}}
+const same=(a,b)=>a.give===b.give&&a.get===b.get&&a.term===b.term;
+// ---- flow ----
+function sendOffer(){const o={...S.draft};if(!S.neg)S.neg={city:S.pick,thread:[]};S.neg.thread.push({by:'me',...o});S.neg.turn='them';draw()}
+function reply(kind){const n=S.neg,last=n.thread[n.thread.length-1],c=city(n.city);
+ if(kind==='accept')return makeContract(last);
+ if(kind==='decline'){S.neg=null;S.pick=null;return draw()}
+ // counter (placeholder rule): they give their strongest resource, else a longer term
+ const best=RES.slice().sort((a,b)=>c.p[b]-c.p[a])[0];
+ const o={give:last.give,get:last.get===best?last.get:best,term:last.get===best?Math.min(2,last.term+1):last.term};
+ n.thread.push({by:'them',...o});n.turn='me';draw()}
+function acceptCounter(){makeContract(S.neg.thread[S.neg.thread.length-1])}
+function counterBack(){const l=S.neg.thread[S.neg.thread.length-1];S.draft={give:l.give,get:l.get,term:l.term};S.neg.turn='edit';draw()}
+function cancelNeg(){S.neg=null;S.pick=null;draw()}
+function makeContract(o){const t=TERMS[o.term];S.c={city:S.neg.city,give:o.give,get:o.get,term:t.h,share:t.s};S.hours=0;S.neg=null;S.confirm=false;draw()}
+function cancelContract(){S.c=null;S.pick=null;S.confirm=false;draw()}
+function tick(){if(S.c&&S.hours>=S.c.term&&!S.pending){const r=calc(S.c,S.c.term);S.stock[S.c.get]+=Math.round(r.got);
+ S.log.unshift({city:city(S.c.city).name,give:S.c.give,get:S.c.get,sent:Math.round(r.sent),got:Math.round(r.got),term:S.c.term});S.c=null;S.hours=0;S.pick=null}}
+// ---- blocks ----
+const sel=(arr,v,on)=>`<select onchange="${on}">${arr.map(x=>`<option value="${x.v}" ${x.v==v?'selected':''}>${x.t}</option>`).join('')}</select>`;
+const resOpts=RES.map(r=>({v:r,t:ICON[r]+' '+r})), termOpts=TERMS.map((t,i)=>({v:i,t:t.h+' hours'}));
+const line=(o)=>`I need ${ICON[o.get]} <b>${o.get}</b><br>I offer ${ICON[o.give]} <b>${o.give}</b><br>For <b>${TERMS[o.term].h} hours</b>`;
+function logList(){return S.log.length?S.log.map(l=>`<div class="log">With <b>${l.city}</b> (${l.term} h)<br>You sent ${ICON[l.give]} ${l.sent} ${l.give} / You received ${ICON[l.get]} ${l.got} ${l.get}</div>`).join(''):'<div class="mute">No contracts finished yet.</div>'}
+function head(sub){return `<div class="top"><div><h2>Dock</h2><div class="mute">${sub||'Trade with other cities'}</div></div></div>`}
+function builder(btnText,onsend){const d=S.draft;return `<div class="card">
+ <div class="field"><span>I need</span>${sel(resOpts,d.get,"S.draft.get=this.value;draw()")}</div>
+ <div class="field"><span>I offer</span>${sel(resOpts,d.give,"S.draft.give=this.value;draw()")}</div>
+ <div class="field"><span>For</span>${sel(termOpts,d.term,"S.draft.term=+this.value;draw()")}</div></div>
+ <div class="mute">The longer the contract, the greater the share of goods you receive. Your own earnings are never touched.</div>
+ <button class="btn go w" onclick="${onsend}">${btnText}</button>`}
+// ---- screens ----
+function screenList(){return head('Pick a city to trade with')+CITIES.map(c=>`<div class="card tap" onclick="S.pick='${c.id}';draw()"><div class="row"><div class="ic">${c.icon}</div>
+ <div class="grow"><b>${c.name}</b> <span class="mute">${c.tag}</span><div class="mute">${RES.map(r=>ICON[r]+' <span class=mini><i style="width:'+c.p[r]*100+'%"></i></span>').join('  ')}</div></div><span class="mute">›</span></div></div>`).join('')+'<h3>Log</h3>'+logList()}
+function screenOffer(){const c=city(S.pick);return head('Offer to '+c.name)+`<div class="route"><div class="node">🏠<div class="mute">You</div></div><div class="arrow">${ICON[S.draft.give]} →<br>← ${ICON[S.draft.get]}</div><div class="node">${c.icon}<div class="mute">${c.name}</div></div></div>`+
+ builder('Send offer','sendOffer()')+`<button class="btn w" onclick="S.pick=null;draw()">‹ Back to cities</button>`}
+function thread(n){return n.thread.map((t,i)=>`<div class="thread ${t.by}"><div class="mute">${t.by==='me'?'You offered':city(n.city).name+' proposed'}</div>${line(t)}</div>`).join('')}
+function screenNeg(){const n=S.neg,c=city(n.city),last=n.thread[n.thread.length-1];
+ if(n.turn==='edit')return head('Counter to '+c.name)+thread(n)+'<h3>Your counter</h3>'+builder('Send counter-offer','sendOffer()')+`<button class="btn bad w" onclick="cancelNeg()">Cancel negotiation</button>`;
+ if(n.turn==='them')return head('Waiting for '+c.name)+thread(n)+`<div class="card"><div class="row"><div class="ic">${c.icon}</div><div class="grow"><b>${c.name} is reviewing your offer</b><div class="mute">They can accept, decline or counter.</div></div></div></div><button class="btn bad w" onclick="cancelNeg()">Cancel offer</button>`;
+ const prev=n.thread[n.thread.length-2],ch=k=>prev&&prev[k]!==last[k]?' diff':'';
+ return head(c.name+' replied')+thread(n)+`<div class="card"><b>${c.name} proposes a change</b><div class="mute">Changed: ${['give','get','term'].filter(k=>prev&&prev[k]!==last[k]).map(k=>k==='term'?'the term':k==='get'?'what you get':'what you give').join(', ')||'nothing'}</div></div>
+ <button class="btn go w" onclick="acceptCounter()">Accept and sign</button><button class="btn on w" onclick="counterBack()">Counter back</button>
+ <button class="btn w" onclick="reply('decline')">Decline</button><button class="btn bad w" onclick="cancelNeg()">Cancel negotiation</button>`}
+function screenContract(){const c=S.c,r=calc(c,Math.min(S.hours,c.term)),left=Math.max(0,c.term-S.hours);
+ return head('Contract in place')+`<div class="route"><div class="node">🏠<div class="mute">You</div></div><div class="arrow">${ICON[c.give]} ${c.give} →<br>← ${ICON[c.get]} ${c.get}</div><div class="node">${city(c.city).icon}<div class="mute">${city(c.city).name}</div></div></div>
+ <div class="card"><div class="row"><div class="grow"><b>${city(c.city).name}</b><div class="mute">${c.term} hour contract</div></div><span class="pill">${left>=24?Math.floor(left/24)+'d ':''}${Math.round(left%24)}h left</span></div>
+ <div class="bar"><i style="width:${Math.min(100,100*S.hours/c.term)}%"></i></div>
+ <div style="margin:4px 0">📤 So far you sent ${ICON[c.give]} ${r.sent} ${c.give}</div><div style="margin:4px 0">📥 So far you will receive ${ICON[c.get]} ${r.got} ${c.get}</div>
+ <div class="mute">You get the lump when the term ends.</div>
+ ${S.pending&&S.hours>=c.term?'<div class="pill" style="margin-top:8px;display:inline-block">⏳ Waiting for '+city(c.city).name+'</div>':''}
+ <div style="margin-top:8px">${S.confirm?'<button class="btn bad" onclick="cancelContract()">Yes, cancel. I get nothing.</button> <button class="btn" onclick="S.confirm=false;draw()">Keep it</button>':'<button class="btn" onclick="S.confirm=true;draw()">Cancel contract</button>'}</div></div><h3>Log</h3>`+logList()}
+// ---- shell ----
+function draw(){tick();
+ document.getElementById('hdr').innerHTML=RES.map(r=>`<div class="res">${ICON[r]} ${S.stock[r]}<small>${r}</small></div>`).join('');
+ const s=!S.dock?'<div style="text-align:center;padding:30px;color:var(--mute)">No Dock built.<br>Build one to trade.</div>':S.c?screenContract():S.neg?screenNeg():S.pick?screenOffer():screenList();
+ document.getElementById('sheet').innerHTML=s;
+ const w=S.neg&&S.neg.turn==='them';
+ document.getElementById('dbg').innerHTML=`<b>Fake the city</b><div class=mute>${w?'The city is reviewing. Force its reply:':'Send an offer to see its reply buttons.'}</div>
+ <div>${w?'<button class="btn go" onclick="reply(\'accept\')">Accept</button><button class="btn on" onclick="reply(\'counter\')">Counter</button><button class="btn bad" onclick="reply(\'decline\')">Decline</button>':''}</div>
+ <label>Hours into the contract: ${S.hours}</label><input type=range min=0 max=76 value=${S.hours} oninput="S.hours=+this.value;draw()">
+ <label>Your wood per hour: ${S.myRate.wood}</label><input type=range min=0 max=10 value=${S.myRate.wood} oninput="S.myRate.wood=+this.value;draw()">
+ <div style="margin-top:8px"><button class=btn onclick="S.pending=!S.pending;draw()">City data: ${S.pending?'PENDING':'final'}</button><button class=btn onclick="S.dock=!S.dock;draw()">${S.dock?'Remove':'Build'} Dock</button></div>
+ <p class=mute>The counter rule here is a placeholder: the city asks for its strongest resource, else a longer term.</p>`}
+draw();
+</script></body></html>
