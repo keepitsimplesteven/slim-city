@@ -93,6 +93,7 @@ extension GameData {
         }
 
         try validateTerrain(maxLevel: maxLevel)
+        try validateTerrainShareSpots()
 
         for badge in badges where !Self.knownBadgeIDs.contains(badge.id) {
             throw GameDataError.unknownBadge(badge.id)
@@ -107,6 +108,40 @@ extension GameData {
         }
         for name in Self.requiredHooks.sorted() where hooks[name] == nil {
             throw GameDataError.missingHook(name)
+        }
+        try validateTown()
+    }
+
+    /// R12: the town building blocks. An absent (empty) block is skipped.
+    private func validateTown() throws {
+        if missions != .empty, missions.kinds.count < 3 { throw GameDataError.tooFewMissionKinds(missions.kinds.count) }
+        for kind in missions.kinds {
+            let t = kind.targets
+            if t.count != 3 || !(t[0] < t[1] && t[1] < t[2]) {
+                throw GameDataError.invalidMissionTargets(kind: kind.id)
+            }
+            if ResourceType(rawValue: kind.resource) == nil {
+                throw GameDataError.unknownMissionResource(kind: kind.id, resource: kind.resource)
+            }
+            if kind.rewardBase <= 0 { throw GameDataError.invalidRewardBase(kind: kind.id) }
+        }
+        if marketplace != .empty, marketplace.exchangeRate <= 0 {
+            throw GameDataError.invalidExchangeRate(marketplace.exchangeRate)
+        }
+        if dock != .empty {
+            if dock.negotiationSlots < 1 { throw GameDataError.invalidNegotiationSlots(dock.negotiationSlots) }
+            let terms = dock.terms
+            if terms.count != 3
+                || !(terms[0].hours < terms[1].hours && terms[1].hours < terms[2].hours)
+                || !(terms[0].share < terms[1].share && terms[1].share < terms[2].share)
+            {
+                throw GameDataError.invalidTerms
+            }
+            for city in dock.cities {
+                let ok = dock.tradable.allSatisfy { (city.profile[$0] ?? -1) >= 0 }
+                    && city.profile.values.allSatisfy { $0 >= 0 }
+                if !ok { throw GameDataError.invalidCityProfile(city: city.id) }
+            }
         }
     }
 
@@ -133,6 +168,25 @@ extension GameData {
             }
         }
         if !fits { throw GameDataError.hallHasNoPlainsSpot }
+    }
+
+    /// R5.5, R12: a building that needs a terrain share (the Dock) has at least one
+    /// legal spot, in any turn, inside the grid at its unlock level.
+    private func validateTerrainShareSpots() throws {
+        for b in buildings where b.terrainRequired != nil {
+            let bounds = Grid.bounds(grid, hallLevel: b.unlockLevel)
+            let found = (bounds.minRow...bounds.maxRow).contains { row in
+                (bounds.minColumn...bounds.maxColumn).contains { column in
+                    (0..<4).contains { rotation in
+                        let anchor = GridPosition(column: column, row: row)
+                        let cells = Grid.cells(b.footprint, anchor: anchor, rotation: rotation)
+                        return Grid.isInside(cells, bounds)
+                            && (try? Placement.checkTerrain(b, cells: cells, data: self)) != nil
+                    }
+                }
+            }
+            if !found { throw GameDataError.noTerrainShareSpot(building: b.id) }
+        }
     }
 
     private func validateConstruction() throws {

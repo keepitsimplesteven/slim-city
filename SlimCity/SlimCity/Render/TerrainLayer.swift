@@ -35,6 +35,22 @@ enum TerrainLayer {
     struct Cell {
         var ground: Entity?
         var detail: Entity?
+        /// Water terrain already, so a dock needs no override here.
+        var isWater = false
+        /// A water tile drawn over this cell's ground while a dock stands on it (R5.4). Made on first use.
+        var waterOverride: Entity?
+    }
+
+    /// The sunken flat water tile: top at -0.08, below the ground tiles.
+    private static func waterMesh(tileSize: Float) -> MeshResource {
+        MeshResource.generateBox(width: tileSize, height: 0.12, depth: tileSize)
+    }
+
+    private static func waterTile(mesh: MeshResource, material: SimpleMaterial, at center: SIMD3<Float>) -> ModelEntity {
+        let tile = ModelEntity(mesh: mesh, materials: [material])
+        tile.name = "ground"
+        tile.position = center + SIMD3(0, -0.14, 0)
+        return tile
     }
 
     /// One tile per cell of the map. With the Kenney terrain models loaded, each
@@ -50,7 +66,7 @@ enum TerrainLayer {
         let tileSize = Float(mapper.tileSize)
         let inset = tileSize * 0.94
         let flat = MeshResource.generateBox(width: inset, height: 0.01, depth: inset)
-        let water = MeshResource.generateBox(width: tileSize, height: 0.12, depth: tileSize)
+        let water = waterMesh(tileSize: tileSize)
         let useModels = factory.map { f in TerrainLook.modelNames.allSatisfy { f.hasModelAsset(named: $0) } } ?? false
         var materials: [Terrain: SimpleMaterial] = [:]
         var cells: [GridPosition: Cell] = [:]
@@ -60,11 +76,9 @@ enum TerrainLayer {
             let center = mapper.worldCenter(of: cell)
             let at = SIMD3(Float(center.x), 0, Float(center.y))
             if terrain == .water {
-                let tile = ModelEntity(mesh: water, materials: [mat])
-                tile.name = "ground"
-                tile.position = at + SIMD3(0, -0.14, 0)          // top at -0.08, below the ground tiles
+                let tile = waterTile(mesh: water, material: mat, at: at)
                 root.addChild(tile)
-                cells[cell] = Cell(ground: tile, detail: nil)
+                cells[cell] = Cell(ground: tile, detail: nil, isWater: true)
                 continue
             }
             guard useModels, let factory else {
@@ -98,6 +112,37 @@ enum TerrainLayer {
         for (pos, cell) in cells {
             cell.detail?.isEnabled = !covered.contains(pos)
             cell.ground?.isEnabled = !roads.contains(pos)
+        }
+    }
+}
+
+extension TerrainLayer {
+    /// Draws water under these cells (the footprint of every placed or being-placed dock, R5.4)
+    /// and hides their ground and detail. A cell that is not in the set shows its map look again.
+    /// Call it after `update`, which sets the ground and detail of every cell from buildings and roads.
+    /// The map data does not change (R5.3).
+    static func setWaterOverride(
+        _ override: Set<GridPosition>, cells: inout [GridPosition: Cell], root: Entity,
+        mapper: IsometricGridMapper, material: (Terrain) -> SimpleMaterial = placeholderMaterial(for:)
+    ) {
+        let mesh = waterMesh(tileSize: Float(mapper.tileSize))
+        let waterMaterial = material(.water)
+        for pos in Array(cells.keys) {
+            guard var cell = cells[pos], !cell.isWater else { continue }
+            if override.contains(pos) {
+                if cell.waterOverride == nil {
+                    let center = mapper.worldCenter(of: pos)
+                    let tile = waterTile(mesh: mesh, material: waterMaterial, at: SIMD3(Float(center.x), 0, Float(center.y)))
+                    root.addChild(tile)
+                    cell.waterOverride = tile
+                    cells[pos] = cell
+                }
+                cell.waterOverride?.isEnabled = true
+                cell.ground?.isEnabled = false
+                cell.detail?.isEnabled = false
+            } else {
+                cell.waterOverride?.isEnabled = false
+            }
         }
     }
 }

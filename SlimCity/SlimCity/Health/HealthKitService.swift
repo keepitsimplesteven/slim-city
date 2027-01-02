@@ -28,9 +28,16 @@ public final class HealthKitService: HealthDataProviding, @unchecked Sendable {
     private let energyType = HKQuantityType(.activeEnergyBurned)
     private let exerciseType = HKQuantityType(.appleExerciseTime)
     private let standType = HKCategoryType(.appleStandHour)
+    private let mindfulType = HKCategoryType(.mindfulSession)
+    private let runDistanceType = HKQuantityType(.distanceWalkingRunning)
 
+    /// Includes Mindful Minutes and walking/running distance for the Mission board, so the
+    /// first-run ask covers them (town R3.14). They are asked once, not later.
     private var readTypes: Set<HKObjectType> {
-        [HKObjectType.activitySummaryType(), HKObjectType.workoutType(), stepType, energyType, exerciseType, standType]
+        [
+            HKObjectType.activitySummaryType(), HKObjectType.workoutType(), stepType, energyType, exerciseType,
+            standType, mindfulType, runDistanceType,
+        ]
     }
 
     /// Sample types that can wake the app. The activity summary cannot.

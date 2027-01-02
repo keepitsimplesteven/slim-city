@@ -276,7 +276,7 @@ struct CarouselTests {
         #expect(farm.cost == ResourceBundle(wood: 24, gold: 30))
         let mill = try #require(vm.menu.first { $0.id == "mill" })
         #expect(mill.lockedUntilLevel == 2)
-        #expect(vm.menu.map(\.id) == ["house", "farm", "mill", "quarry", "carpenter", "board", "market", "bank", "records", "road"])
+        #expect(vm.menu.map(\.id) == ["house", "farm", "mill", "quarry", "carpenter", "board", "dock", "market", "bank", "records", "road"])
     }
 
     @Test("with nothing buildable the carousel is still all locked rows")
@@ -284,7 +284,7 @@ struct CarouselTests {
         let vm = makeVM()
         vm.beginPlacement(GameData.hallID)
         vm.confirmPlacement()                    // Hall is ready, not opened: level 1 still unlocks house and farm
-        #expect(vm.menu.filter { $0.lockedUntilLevel != nil }.count == 8)
+        #expect(vm.menu.filter { $0.lockedUntilLevel != nil }.count == 9)
     }
 
     @Test("tapping an entry starts placement and closes the carousel; a locked one is refused")
@@ -411,9 +411,10 @@ struct BuildingSheetTests {
         #expect(vm.sheetModel(for: farm).kind == .scaffold)
         #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: 0, row: 0), status: .ready)).kind == .ready)
         #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "farm", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .open)
-        #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "board", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .stub)
+        #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "board", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .open)
+        #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "market", anchor: GridPosition(column: 0, row: 0), status: .open)).kind == .open)
         #expect(vm.sheetModel(for: PlacedBuilding(definitionID: "board", anchor: GridPosition(column: 0, row: 0), status: .ready)).kind == .ready)
-        #expect(FeatureRegistry.registered.isEmpty)
+        #expect(FeatureRegistry.registered == ["marketplace", "missionBoard"])
     }
 
     @Test("an open building with an upgrade running uses the open body plus the upgrade part")
@@ -822,7 +823,7 @@ struct Feedback1Tests {
         #expect(choice.unlocks.contains("Unlocks: Lumber mill, Quarry, Carpenter's Workshop, Road"))  // from unlockLevel in data
         #expect(choice.unlocks.contains("Build area: 12 x 12 (now 10 x 10)"))
         let lv3 = try #require(vm.upgradeChoices(for: hall.id).first { $0.node.id == "hall.3" })
-        #expect(lv3.unlocks.contains("Unlocks: Mission board"))
+        #expect(lv3.unlocks.contains("Unlocks: Mission board, Dock"))
         #expect(lv3.needs == ["Lumber mill", "Quarry"])
     }
 

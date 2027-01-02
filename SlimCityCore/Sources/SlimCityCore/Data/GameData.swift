@@ -174,6 +174,17 @@ public struct GameData: Equatable, Codable, Sendable {
     public let hooks: [String: Hook]
     public let terrain: TerrainRules
     public let connection: ConnectionRules
+    /// Town buildings (R10.6). A file without these blocks loads with empty rules,
+    /// and `validate()` skips an empty block.
+    public var missions: MissionRules = .empty
+    public var marketplace: MarketplaceRules = .empty
+    public var dock: DockRules = .empty
+
+    fileprivate enum CodingKeys: String, CodingKey {
+        case schemaVersion, resources, earning, construction, people, logRetentionDays, grid, costGrowth
+        case buildings, badges, hints, onboarding, hud, art, hooks, terrain, connection
+        case missions, marketplace, dock
+    }
 
     public var catalog: BuildingCatalog { BuildingCatalog(definitions: buildings) }
 
@@ -187,5 +198,32 @@ public struct GameData: Equatable, Codable, Sendable {
     public func dailyCap(for type: ResourceType) -> Decimal? {
         guard let rule = rule(for: type) else { return earning.cap }
         return rule.overflowRate == nil ? earning.cap : nil
+    }
+}
+
+// In an extension so the memberwise initializer stays (tests use it).
+extension GameData {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
+        resources = try c.decode([String: ResourceRule].self, forKey: .resources)
+        earning = try c.decode(EarningRules.self, forKey: .earning)
+        construction = try c.decode(ConstructionRules.self, forKey: .construction)
+        people = try c.decode(PeopleRules.self, forKey: .people)
+        logRetentionDays = try c.decode(Int.self, forKey: .logRetentionDays)
+        grid = try c.decode(GridRules.self, forKey: .grid)
+        costGrowth = try c.decode(Decimal.self, forKey: .costGrowth)
+        buildings = try c.decode([BuildingDefinition].self, forKey: .buildings)
+        badges = try c.decode([BadgeRule].self, forKey: .badges)
+        hints = try c.decode([HintRule].self, forKey: .hints)
+        onboarding = try c.decode(OnboardingScript.self, forKey: .onboarding)
+        hud = try c.decode(HudRules.self, forKey: .hud)
+        art = try c.decode(ArtRules.self, forKey: .art)
+        hooks = try c.decode([String: Hook].self, forKey: .hooks)
+        terrain = try c.decode(TerrainRules.self, forKey: .terrain)
+        connection = try c.decode(ConnectionRules.self, forKey: .connection)
+        missions = try c.decodeIfPresent(MissionRules.self, forKey: .missions) ?? .empty
+        marketplace = try c.decodeIfPresent(MarketplaceRules.self, forKey: .marketplace) ?? .empty
+        dock = try c.decodeIfPresent(DockRules.self, forKey: .dock) ?? .empty
     }
 }

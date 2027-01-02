@@ -101,12 +101,23 @@ public enum HealthDataError: Error, Equatable, Sendable {
     case queryFailed(String)
 }
 
+/// The extra Health reads the Mission board needs (town R4). Kept apart from
+/// `HealthDataProviding` so the ring sync does not change.
+public protocol MissionHealthProviding: Sendable {
+    /// Steps, running distance, strength minutes and Mindful Minutes for one local day.
+    func missionTotals(for day: DayKey) async throws -> MissionTotals
+    /// True if any mindfulSession sample ends on or after `since`.
+    func hasMindfulSamples(since: Date) async throws -> Bool
+}
+
 /// Fallback for platforms without HealthKit: reports unavailable, no data.
-public struct UnavailableHealthProvider: HealthDataProviding {
+public struct UnavailableHealthProvider: HealthDataProviding, MissionHealthProviding {
     public init() {}
     public var isHealthDataAvailable: Bool { false }
     public func authorizationStatus() async -> HealthAuthorizationStatus { .denied }
     public func requestAuthorization() async throws -> HealthAuthorizationStatus { .denied }
     public func days(from start: DayKey, to end: DayKey) async throws -> [HealthDay] { [] }
     public func startObserving(onWake: @escaping @Sendable () async -> Void) async throws {}
+    public func missionTotals(for day: DayKey) async throws -> MissionTotals { MissionTotals() }
+    public func hasMindfulSamples(since: Date) async throws -> Bool { false }
 }

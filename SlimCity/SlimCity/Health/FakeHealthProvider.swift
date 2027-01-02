@@ -86,3 +86,32 @@ public final class FakeHealthProvider: HealthDataProviding, @unchecked Sendable 
         await callback?()
     }
 }
+
+/// Mission Health reads you fill by hand, for tests and DEBUG builds.
+public final class FakeMissionHealth: MissionHealthProviding, @unchecked Sendable {
+    private let lock = NSLock()
+    private var days: [DayKey: MissionTotals] = [:]
+    private var mindful = true
+    private var failing = false
+
+    public init() {}
+
+    public func missionTotals(for day: DayKey) async throws -> MissionTotals {
+        try lock.withLock {
+            if failing { throw HealthDataError.queryFailed("fake") }
+            return days[day] ?? MissionTotals()
+        }
+    }
+
+    public func hasMindfulSamples(since: Date) async throws -> Bool {
+        try lock.withLock {
+            if failing { throw HealthDataError.queryFailed("fake") }
+            return mindful
+        }
+    }
+
+    public func set(_ totals: MissionTotals, on day: DayKey) { lock.withLock { days[day] = totals } }
+    public func setHasMindful(_ value: Bool) { lock.withLock { mindful = value } }
+    /// Makes every read throw, as a failed query does.
+    public func setFailing(_ value: Bool) { lock.withLock { failing = value } }
+}

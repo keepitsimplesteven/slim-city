@@ -25,7 +25,7 @@ enum T {
                 workerCapacity: def.workerCapacity, effects: [add] + def.effects, upgrades: def.upgrades,
                 featureId: def.featureId, art: def.art, allowedTerrain: def.allowedTerrain,
                 terrainBonus: def.terrainBonus, connectedEffects: def.connectedEffects,
-                instantBuild: def.instantBuild)
+                instantBuild: def.instantBuild, terrainRequired: def.terrainRequired)
         }
         let plain = GameData(replacingTerrain: TerrainRules(legend: realData.terrain.legend, rows: rows), of: realData)
         return GameData(replacingBuildings: buildings, of: plain)

@@ -124,6 +124,25 @@ public struct TerrainBonus: Equatable, Codable, Sendable, Hashable {
     }
 }
 
+/// A minimum share of a footprint that must stand on one terrain (R5.2).
+public struct TerrainShare: Equatable, Codable, Sendable, Hashable {
+    public let terrain: Terrain
+    public let atLeast: Decimal
+
+    public init(terrain: Terrain, atLeast: Decimal) {
+        self.terrain = terrain
+        self.atLeast = atLeast
+    }
+
+    /// `ceil(atLeast x cellCount)`: 3 of 6 at one half.
+    public func requiredCells(of cellCount: Int) -> Int {
+        var exact = atLeast * Decimal(cellCount)
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &exact, 0, .up)
+        return NSDecimalNumber(decimal: rounded).intValue
+    }
+}
+
 /// Where connections run to (R6.5).
 public struct ConnectionRules: Equatable, Codable, Sendable {
     /// The building id every connection runs to. The Village Hall.

@@ -608,3 +608,63 @@ Slice f (`terrain/f-app-views`).
 34. **New message.** `PlacementError.terrain` reads "That cannot be built on this ground." Wording is the owner's to settle.
 35. **Badge icon.** The `link` badge icon maps to the system symbol `link`.
 36. **App build.** `xcodebuild` for the iOS Simulator (generic destination, no signing) succeeds on this slice, which also covers slices a to e in the app target. It compiles. Nothing was run.
+
+## Town buildings
+
+Slice a (`town/a-data`).
+
+1. **Optional blocks.** `GameData` is not hand-decoded today, so the `decodeIfPresent` the spec asks for needed an `init(from:)`. It sits in an extension of `GameData` so the memberwise initializer (used by the test helpers) stays. `missions`, `marketplace` and `dock` are `var`s that default to `.empty`.
+2. **Empty means skipped.** `validate()` skips a block equal to `.empty` (absent from the file). A block that is present is checked in full, so a present `dock` with no terms is rejected.
+3. **Error cases (R12).** `invalidMissionTargets(kind:)`, `unknownMissionResource(kind:resource:)`, `invalidRewardBase(kind:)`, `invalidCityProfile(city:)`, `invalidTerms`, `invalidNegotiationSlots(_:)`, `invalidExchangeRate(_:)`. The dock-spot rule is left for slice e (task 5.4).
+4. **City profile check.** A profile is invalid when a `dock.tradable` resource is missing or any value (gold included) is below 0.
+5. **Terms check.** Exactly three terms, with hours and share both strictly increasing.
+6. **Resource ids are strings in the rule types** (`MissionKindRule.resource`, `DockRules.tradable`, `CityRule.profile`), like `ConstructionRules.pullPerDay`. Later slices convert with `ResourceType(rawValue:)`; `validate()` guarantees mission resources convert.
+7. **Courier targets** are stored in meters as the design gives them (1609.344, 4828.032, 8046.72).
+8. **`SeededRandom.unit()`** returns a `Decimal` of the top 53 bits over 2^53, as designed. `int(in:)` uses modulo; the bias is under 2^-50 for the ranges used.
+9. **`FeatureStore` lives in the app target** (`SlimCity/SlimCity/ViewModel/FeatureStore.swift`) and is symlinked into `SlimCityAppLogic`, like the other pure app-layer files. It is `internal`, so no public API changed. The Xcode project uses synchronized folders, so no project edit was needed.
+10. **Schema version 4** wipes playtest saves through `wipeIfSchemaChanged`, as the spec allows. Two tests that pinned `schemaVersion == 3` now pin 4.
+
+Slice b (`town/b-marketplace`).
+
+11. **Buy order of checks.** `Marketplace.buy` throws `notSellable` (resource not in `marketplace.sells`), then `noAmount` (`n <= 0`), then `notEnoughGold`. Gold is excluded by data, not by code.
+12. **Cost rounds once.** `goldCost` rounds up the whole amount (`n x rate x goldBase / base_r`), not per unit. Three wood cost 50, not 51.
+13. **`MarketLog` takes `now` from the caller.** `append` drops entries older than `StateLog.cutoff(now:retentionDays:)`. `boughtToday` uses `Calendar.isDate(_:inSameDayAs:)`, so it follows the phone's local day like the rings.
+14. **`CityViewModel.setWallet(_:)`** is a new internal method: it sets the stockpile and saves the city. `MarketplaceModel` uses it so the buy shows to workers at once (R2.5). No log entry is written to the state log, since a buy is not a construction change.
+15. **`MarketplaceModel` lives in the app target** (`SlimCity/SlimCity/ViewModel/MarketplaceModel.swift`, symlinked into `SlimCityAppLogic`). It takes the `CityViewModel`, an optional `PersistenceController`, a `Clock` and a `Calendar`. The count starts at 1, has a floor of 0 and no top (a buy cap is out of scope).
+16. **Save order.** City first (`setWallet`), then the `marketplace` record. Save failures are ignored with `try?`, like the rest of `CityViewModel`.
+17. **Registry.** Slice b adds only `marketplace` to `FeatureRegistry.registered`. `missionBoard` joins in slice c to d, `dock` in task 7.1. Until the view slice (7.3) the Marketplace sheet shows the open card and no "Coming soon" line, and has no screen yet.
+18. **Existing test changed.** `UISlotsTests` pinned `FeatureRegistry.registered.isEmpty`. It now pins `["marketplace"]` and checks that an open `market` building is `.open` while an open `board` is still `.stub`.
+
+Slice c (`town/c-missions-core`).
+
+19. **Files.** All of slice c is in `SlimCityCore/Sources/SlimCityCore/Missions/MissionEngine.swift`. No data change: the `missions` block from slice a is used as is.
+20. **`collect` takes the slots.** `MissionEngine.collect(kind:day:record:slots:)` reads the reward from a slot list the caller built with the multipliers at the moment of the tap (R3.7). It throws `unknownMission`, `notDone` (card still active) or `alreadyCollected`. It sets `done` and `collected` together, so it works on a card that reached its target before `settle` ran.
+21. **`multiplier` is a closure** `(ResourceType) -> Decimal` passed to `slots`. The call that gets the product `workerMultiplier x connectedMultiplier x otherMultiplier` from `EarningEngine.Breakdown` is left to slice d (task 4.3, still marked confirm).
+22. **Day text form.** `DayKey` had none, so `DayKey.stamp` (`yyyy-MM-dd`, internal) is the seed text (`missions|2026-03-15`) and the record key. Changing it changes every roll.
+23. **Roll shape.** `roll` removes Reflection (any kind with metric `mindfulMinutes`) when unavailable, shuffles the rest with `SeededRandom`, and takes the first three. The order is the tier order. With fewer than three kinds in data it returns fewer; `validate()` does not check the kind count.
+24. **Rounding.** Reward rounds with `NSDecimalRound(.plain)`, which is half up for positive numbers (62.5 gives 63).
+25. **Pruning.** `MissionRecord.pruned(now:retentionDays:calendar:)` keeps days on or after the day of `StateLog.cutoff`. A key that does not parse is dropped. `keepingOnly(day:)` is the board-delete rewrite (R3.12); wiring it into delete is task 4.4.
+
+Slice d (`town/d-missions-health`).
+
+26. **Validation.** `GameData.validate()` throws `GameDataError.tooFewMissionKinds(count)` when a present `missions` block lists fewer than three kinds. An absent block is still skipped. It does not check that three kinds remain after Reflection drops out; the bundled data has four.
+27. **Multiplier call.** `EarningEngine.breakdown(type, in: city.state, data: city.data)` (the call `resourcePopover` uses) gives `workerMultiplier x connectedMultiplier x otherMultiplier`, read each time the cards or Collect are built. With no producer the parts are 1.
+28. **Board built.** `MissionBoardModel.isBuilt` is true when a building with `featureId` `missionBoard` has status `.open`. Without one, `cards` is empty, `emptyText` shows and `refresh()` reads nothing (R3.4).
+29. **Failed reads.** A failed totals read gives zero totals and `readFailed`; the next `refresh()` retries. A failed Mindful read keeps Reflection in (design 4.2). `done` flags already saved stay.
+30. **Hours left.** "N h left" (rounded up), and "N min left" in the last hour. Distance shows as miles with one decimal, steps and minutes as whole numbers.
+31. **Strings.** The empty, all-done, multipliers, Reflection-note and read-failed lines are constants on `MissionBoardModel`, not data.
+32. **Refresh wiring.** The model has `refresh()`. Calling it at each sync and when the board opens, and creating the model with a real `HealthKitMissionProvider`, comes with the screen (slice g). Slice d adds no `AppContainer` change.
+33. **Delete.** `CityViewModel.eraseFeature` rewrites the `missionBoard` record to today's flags (`keepingOnly`), or deletes it when nothing is left for today. Other features still call `deleteFeature`.
+34. **Registry.** `missionBoard` joins `FeatureRegistry.registered`. `UISlotsTests` now expects an open `board` to be `.open`, not `.stub`. Like the Marketplace, the open board has no screen until slice g.
+35. **Spec gap, read types.** Design 4.2 says steps and workouts are already authorized. `distanceWalkingRunning` was not, and the per-workout distance query needs it. It joins `mindfulSession` in `HealthKitService.readTypes`. Side effect: an install that was asked before sees the first-run style ask once more on the next foreground, because the read set changed.
+36. **Typed-in filter.** `HealthKitMissionProvider` takes `skipTypedIn` (the `typedInFilter` hook value). It excludes objects whose `HKMetadataKeyWasUserEntered` is true with a NOT predicate, so an object without the key counts. Not checked on a device.
+
+Slice e (`town/e-dock-placement`).
+
+37. **`TerrainShare` lives in `Terrain.swift`** beside `TerrainBonus`. `requiredCells(of:)` rounds `atLeast x count` up with `NSDecimalRound`, so 0.5 of 6 is 3 and of 5 is 3. `Placement.checkTerrain` is now `internal` (was `private`) so `validate()` can reuse it.
+38. **Dock row order.** The `dock` building sits after `board` in `game-data.json` (both unlock at level 3). The build menu follows data order, so it shows Dock between Mission board and Market.
+39. **Art copy.** Parts and stages were copied from `art/layouts/dock.json` by a one-off script that inserted the building as text. `scripts/build_building.py --update-data` was not used: it rewrites the whole file with `json.dump` and reflows the hand-formatted `missions` block. `dock.usdz` was already in `SlimCity/SlimCity/Models/` and the Xcode project uses synchronized folders, so nothing was registered.
+40. **Map rows.** The design's suggested rows were used unchanged and every terrain test still passes. Final rows (0-based array index, 18 characters): row 8 `PMPPPPPPPPPPPPP~~~`, row 9 `MMPPFFFFPPPPPP~~~~`, row 10 `MMPFFFFFPPPPPPP~~~`. In cell coordinates the pier at anchor (5, -1), 2 wide and 3 tall, has 4 water tiles at Hall level 3 (bounds -7 to 6).
+41. **Validation rule.** `GameDataError.noTerrainShareSpot(building:)`. `validate()` checks every building with `terrainRequired` over the grid at its `unlockLevel`, in all four turns, using `Placement.checkTerrain`. It does not check overlap with other buildings or funding.
+42. **Existing tests changed.** `TerrainTests`: "no building stands on water" now allows only `dock`; "one pool touching the edge passes" got a pool that also holds a dock spot; "a map with no water passes" calls `validateWater()` only, since `validate()` now refuses a map with no dock spot. AppLogic test data with an all-plains map now keeps a 3x3 pool at rows 8 to 10 on the east edge (`GameData.plainRows`), so it still validates. `GameDataTests`, `ArtDataTests` and `UISlotsTests` list the dock.
+43. **Water override (5.5).** `TerrainLayer.setWaterOverride(_:cells:root:mapper:material:)` is static like the rest of `TerrainLayer`, not a method on state. It lazily adds one water tile per overridden cell, hides that cell's ground and detail, and disables the tile again when the cell leaves the set. `CitySceneController.rebuild` calls it right after `TerrainLayer.update`, with the footprints of placed docks (by building id `dock`) and of a dock preview. Because `rebuild` recomputes every time, a moved or deleted dock restores the map.

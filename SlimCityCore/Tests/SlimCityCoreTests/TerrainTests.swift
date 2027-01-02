@@ -77,13 +77,15 @@ struct TerrainTests {
 
     @Test("one pool touching the edge passes")
     func waterOk() throws {
-        let rows = plains(setting: [(5, 17, "~"), (5, 16, "~"), (6, 16, "~")])
+        // The pool also gives the Dock a spot at Hall level 3 (R5.5), so the whole file validates.
+        let rows = plains(setting: [(5, 17, "~"), (5, 16, "~"), (6, 16, "~"), (9, 17, "~"), (9, 16, "~"), (9, 15, "~"), (9, 14, "~"), (8, 15, "~"), (10, 15, "~"), (8, 16, "~"), (7, 16, "~"), (7, 17, "~")])
         try map(rows).validate()
     }
 
     @Test("a map with no water passes")
     func noWater() throws {
-        try map(plains(setting: [])).validate()
+        // Only the water rule: with no water at all the Dock has no spot (R5.5), which `validate()` refuses.
+        try map(plains(setting: [])).terrainMap.validateWater()
     }
 
     @Test("two separate pools fail")
@@ -180,9 +182,15 @@ struct TerrainTests {
         #expect(bank.terrainBonus == nil)
     }
 
-    @Test("no building stands on water yet")
-    func noWaterBuildings() {
-        for def in data.buildings { #expect(!def.allowedTerrain.contains(.water), "\(def.id)") }
+    @Test("only the Dock may stand on water, and only with half its footprint in it (R5.2)")
+    func onlyDockOnWater() throws {
+        for def in data.buildings where def.id != "dock" { #expect(!def.allowedTerrain.contains(.water), "\(def.id)") }
+        let dock = try #require(data.catalog.definition(for: "dock"))
+        #expect(dock.allowedTerrain == [.water, .plains])
+        #expect(dock.terrainRequired == TerrainShare(terrain: .water, atLeast: Decimal(string: "0.5")!))
+        #expect(dock.footprint == Footprint(w: 2, h: 3))
+        #expect(dock.unlockLevel == 3 && dock.featureId == "dock" && dock.workerCapacity == 0)
+        #expect(dock.baseCost == ResourceBundle(wood: 60, stone: 12, gold: 90))
     }
 
     @Test("the road: 1x1, plains, instant, 3 wood at 1.1x, unlocks at Hall level 2")
